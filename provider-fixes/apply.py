@@ -21,4 +21,17 @@ for name, expected in files.items():
 for name in files:
     (site / name).parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(root / name, site / name)
+# Files a reviewed fix retires. Each must still be the published original.
+removed = root / "removed-sha256.json"
+gone = json.loads(removed.read_text()) if removed.exists() else {}
+for name, expected in gone.items():
+    target = site / name
+    if name in files:
+        raise SystemExit(f"Removed file is also an overlay file: {name}")
+    if hashlib.sha256(target.read_bytes()).hexdigest() != expected:
+        raise SystemExit(f"Baseline mismatch: {name}")
+for name in gone:
+    (site / name).unlink()
 print(f"Applied {len(files)} reviewed provider source files")
+if gone:
+    print(f"Removed {len(gone)} retired provider source files")
