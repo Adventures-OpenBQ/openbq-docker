@@ -12,7 +12,7 @@ The bundle combines upstream fixes with local provider repairs:
 - Canonical EIA WPSR workbooks, separate retail frequencies, propagated parsing errors, HTTPS browser/RSS links and the current international CSV portal.
 - Dallas working-paper PDF locations, Federal Reserve DDP request compatibility, and explicit Nasdaq vendor/all-symbol failure handling with successful mixed results retained.
 
-Upstream reference: [openbq-org/OpenBB](https://github.com/openbq-org/OpenBB). Additional ports reference PRs 7833, 7857, 7583, 7620, 7758, 7762, 7796, 7807, 7808, 7818, 7820, 7823, 7827, 7831, 7834, 7835, 7836, 7840, 7843, 7856, 7859 and 7871. Overlapping fixes are combined rather than replacing a file with competing snapshots. Original provider copyright and Apache-2.0 notices are retained.
+Upstream reference: [openbq-org/OpenBB](https://github.com/openbq-org/OpenBB). Additional ports reference PRs 7833, 7857, 7583, 7620, 7758, 7762, 7796, 7807, 7808, 7818, 7820, 7823, 7827, 7831, 7834, 7835, 7836, 7840, 7843, 7856, 7859, 7871 and 7872. Overlapping fixes are combined rather than replacing a file with competing snapshots. Original provider copyright and Apache-2.0 notices are retained.
 
 ## Browser and document contracts
 
@@ -48,3 +48,4 @@ Remove an overlay only when the pinned published package demonstrably contains i
 
 ## Upstream fixes carried on November 29, 2026
 - **Cboe, upstream PR 7871.** Settlement files come from `www-api.cboe.com`; Cboe Europe indices have daily history again; EU snapshots take name and currency from the directory; a cache entry this Python cannot read is a miss; Cboe's HTML 403 block page raises a named error. Merged onto the existing overlay files, keeping the local request headers and the local failed-status check.
+- **CFTC, upstream PRs 7833 (as merged) and 7872.** The overlay held an earlier revision of PR 7833. An FX print is now left out of its own market by its record, in the curve, the near prints and the fallback pool, and only when it is on the pair's tape. A pair's only print is unpriceable instead of being valued against itself, and a second print that shares an identifier is kept.

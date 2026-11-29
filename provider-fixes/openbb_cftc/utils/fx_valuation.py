@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING
 from openbb_cftc.utils.dtcc import qualified_keys
 
 if TYPE_CHECKING:
-    from openbb_cftc.utils.fx_vol import ObservationCurve
+    from openbb_cftc.utils.fx_vol import LeftOut, PairCurve, SpotPool
 
 PRICEABLE_FORWARDS = frozenset({"Forward", "Non-Deliverable Forward"})
 OPTION_FAMILIES = frozenset({"Van", "NDO"})
@@ -266,9 +266,30 @@ def _pair_subset(
     return memo[key]
 
 
+def _on_tape(
+    fx_records: Iterable[dict],
+    trade: dict,
+    curve_date: dateType,
+    memo: dict,
+    record: dict,
+) -> bool:
+    """Whether a print is among the pair's prints of the day."""
+    key = f"fx-ids:{trade['base']}/{trade['quote']}:{curve_date.isoformat()}"
+
+    if key not in memo:
+        memo[key] = {
+            (peer.get("Dissemination Identifier") or "").strip()
+            for peer in _pair_subset(fx_records, trade, curve_date, memo)
+        }
+
+    identifier = (record.get("Dissemination Identifier") or "").strip()
+
+    return not identifier or identifier in memo[key]
+
+
 def _pair_curve(
     fx_records: Iterable[dict], trade: dict, curve_date: dateType, memo: dict
-) -> "ObservationCurve":
+) -> "PairCurve":
     """Return the pair's forward curve for the day, built once and shared by its prints."""
     from openbb_cftc.utils.fx_vol import pair_curve
 
@@ -284,6 +305,26 @@ def _pair_curve(
     return memo[key]
 
 
+def _spot_pool(
+    fx_records: Iterable[dict], trade: dict, curve_date: dateType, memo: dict
+) -> "SpotPool":
+    """Return the pair's spot-dated forwards for the day, read once and shared by its prints."""
+    from openbb_cftc.utils.fx_vol import MARKET_MIN_NOTIONAL, SpotPool
+
+    key = f"fx-pool:{trade['base']}/{trade['quote']}:{curve_date.isoformat()}"
+
+    if key not in memo:
+        memo[key] = SpotPool(
+            fx_records,
+            trade["base"],
+            trade["quote"],
+            curve_date,
+            MARKET_MIN_NOTIONAL,
+        )
+
+    return memo[key]
+
+
 def fx_market(
     fx_records: Iterable[dict],
     rates_records: Iterable[dict],
@@ -291,30 +332,53 @@ def fx_market(
     curve_date: dateType,
     min_trades: int = 1,
     memo: dict | None = None,
+    record: dict | None = None,
 ) -> dict | None:
-    """Return the pair's shared market for a trade, its own print left out of the curve."""
-    from openbb_cftc.utils.fx_vol import build_market, market_discount
+    """Return the pair's market for a trade, without the trade's own print when its record is given."""
+    from openbb_cftc.utils.fx_vol import (
+        MARKET_MIN_NOTIONAL,
+        _pool_rate,
+        build_market,
+        market_discount,
+    )
 
     memo = {} if memo is None else memo
+
+    if record is not None and not _on_tape(fx_records, trade, curve_date, memo, record):
+        record = None
+
     curve = _pair_curve(fx_records, trade, curve_date, memo)
-    own = trade["dissemination_identifier"]
-    shared = own not in curve
+    view: PairCurve | LeftOut = curve
+    exclusive = False
+
+    if record is not None:
+        left = curve.without(record)
+        exclusive = (
+            left.candidate
+            or _pool_rate(
+                record, trade["base"], trade["quote"], curve_date, MARKET_MIN_NOTIONAL
+            )
+            is not None
+        )
+        view = left if exclusive else curve
+
     key = f"fx-market:{trade['pair']}:{curve_date.isoformat()}:{min_trades}"
 
-    if shared and key in memo:
+    if not exclusive and key in memo:
         return memo[key]
 
     market = build_market(
-        curve,
+        view,
         fx_records,
         trade["base"],
         trade["quote"],
         curve_date,
         market_discount(rates_records, curve_date, min_trades, memo),
-        own,
+        record if exclusive else None,
+        _spot_pool(fx_records, trade, curve_date, memo),
     )
 
-    if shared:
+    if not exclusive:
         if market is not None:
             market["key"] = key
 
@@ -345,17 +409,14 @@ def option_vol(
     market: dict,
     curve_date: dateType,
     memo: dict | None = None,
+    record: dict | None = None,
 ) -> float | None:
-    """Implied volatility for a trade, read from its cell of the empirical surface."""
-    from statistics import median
-
+    """Return a trade's implied vol from the pair's options, without its own when its record is given."""
     from openbb_cftc.utils.constants import MAJOR_FX_PAIRS
     from openbb_cftc.utils.fx_vol import (
-        _snap_strike,
-        _tenor_of,
+        OptionSurface,
         extract_vanilla_options,
         price_options,
-        surface_points,
     )
 
     family = trade.get("option_family")
@@ -364,13 +425,17 @@ def option_vol(
         return None
 
     memo = {} if memo is None else memo
+
+    if record is not None and not _on_tape(fx_records, trade, curve_date, memo, record):
+        record = None
+
     key = f"fx-options:{market['key']}:{family}" if market.get("key") else None
     # Pairs off the surface's pip table sit on its moneyness grid, as its NDF pairs do.
     spec = MAJOR_FX_PAIRS.get(trade.get("pair") or "", {})
     pip, moneyness = spec.get("pip", 1.0), "pip" not in spec or bool(spec.get("ndf"))
 
     if key is not None and key in memo:
-        priced, points = memo[key]
+        surface = memo[key]
     else:
         options = extract_vanilla_options(
             _pair_subset(fx_records, trade, curve_date, memo),
@@ -383,28 +448,30 @@ def option_vol(
         priced = price_options(
             options, market["spot"], market["df_quote"], market["df_base"]
         )
-        points = surface_points(priced, market["spot"], pip, moneyness)
+        surface = OptionSurface(priced, market["spot"], pip, moneyness)
 
         if key is not None:
-            memo[key] = priced, points
+            memo[key] = surface
 
-    if not priced:
-        return None
+    own = None
 
-    at_expiry = points.get(_tenor_of(trade["days"]) or "", [])
-    offset = _snap_strike(trade["strike"], market["spot"], pip, moneyness)
-    vols = [vol for step, vol in at_expiry if step == offset] or [
-        vol for _, vol in at_expiry
-    ]
+    if record is not None:
+        mine = price_options(
+            extract_vanilla_options(
+                [record],
+                trade["base"],
+                trade["quote"],
+                curve_date,
+                market["spot"],
+                family=family,
+            ),
+            market["spot"],
+            market["df_quote"],
+            market["df_base"],
+        )
+        own = mine[0] if mine else None
 
-    if vols:
-        return median(vols)
-
-    # No option priced in the trade's expiry bucket: the nearest expiry's vols.
-    nearest = min(abs(o["tenor_days"] - trade["days"]) for o in priced)
-    at_tenor = [o for o in priced if abs(o["tenor_days"] - trade["days"]) == nearest]
-
-    return median(o["implied_vol"] for o in at_tenor)
+    return surface.vol(trade["days"], trade["strike"], own)
 
 
 def value_fx_option(trade: dict, market: dict, vol: float) -> dict:
@@ -461,7 +528,9 @@ def value_fx_trade(
         return None
 
     memo = {} if memo is None else memo
-    market = fx_market(fx_records, rates_records, trade, curve_date, min_trades, memo)
+    market = fx_market(
+        fx_records, rates_records, trade, curve_date, min_trades, memo, record
+    )
 
     if market is None:
         return None
@@ -480,7 +549,7 @@ def value_fx_trade(
     if trade["trade_type"] == "fx_forward":
         return {**trade, **value_fx_forward(trade, market)}
 
-    vol = option_vol(fx_records, trade, market, curve_date, memo)
+    vol = option_vol(fx_records, trade, market, curve_date, memo, record)
 
     if vol is None:
         return None
