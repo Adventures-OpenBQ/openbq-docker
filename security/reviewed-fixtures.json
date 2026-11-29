@@ -148,5 +148,17 @@
     "rule": "generic-api-key",
     "content_sha256": "3dc97f4ec9390fd16dce0b2785921eeed9eb9b8f3b07228c9807e356af23cce3",
     "reason": "Fresh whole-file review against root-approved46fb0557: exactly one disk-layout assertion changes from percent-encoded JSON file to .state.sqlite; every other byte, including official RFC6455 section1.3 sample handshake nonce context, identical. Nonce base64 independently decodes to public the sample nonce. Exact normalized full file only; historical rows retained; no detector or known-key changes."
+  },
+  {
+    "path": "provider-fixes/original-sha256.json",
+    "rule": "generic-api-key",
+    "content_sha256": "d46103de0087cb8af88845784225f1b7502cc8793f8adce6bac1e8437ea321b0",
+    "reason": "Reviewed source-integrity manifest after the upstream OpenBB PR 7871 (Cboe) carry: all 138 values are null (new overlay files) or 64-hex SHA256 digests of the published openbb 2.0.x originals under openbb_ paths. Prior entries keep their exact values; the added values are digests of files this carry overlays. No credential. Exact whole-file hash, path and rule only; no wildcard."
+  },
+  {
+    "path": "provider-fixes/original-sha256.json",
+    "rule": "generic-api-key",
+    "content_sha256": "037e269b81656a8156c9da4be917568a4aeaceb55f76bd0cda5200d1e21544a9",
+    "reason": "Reviewed source-integrity manifest after the upstream OpenBB PR 7871, 7872 and 7869 carry: all 157 values are null (new overlay files) or 64-hex SHA256 digests of the published openbb 2.0.x originals under openbb_ paths. Prior entries keep their exact values; the added values are digests of files this carry overlays. No credential. Exact whole-file hash, path and rule only; no wildcard."
   }
 ]
