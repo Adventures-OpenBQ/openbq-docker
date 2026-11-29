@@ -30,11 +30,10 @@ class BrowserUrls(unittest.IsolatedAsyncioTestCase):
             payload = await self.payload(None)
         self.assertEqual(payload['endpoint'], 'http://127.0.0.1:6900/api/v1/eia/electricity_browser')
 
-    async def test_international_uses_current_official_csv_data_portal(self):
-        response = await browsers.render_browser('international', 'dark', False, {'path': '/api/v1/eia/international_browser'})
-        payload = json.loads(re.search(r'<script id="browser-data" type="application/json">(.*?)</script>', response.body.decode(), re.S).group(1))
-        self.assertEqual(payload['path'], 'international/data/')
-        self.assertIn('/eia_proxy/international/data/', payload['home'])
+    async def test_retired_international_browser_is_not_offered(self):
+        # Upstream OpenBB #7869: EIA retired the browser; its CSV files are served
+        # by the obb.eia.international commands instead.
+        self.assertNotIn('international', browsers.EIA_DATA_BROWSERS)
 
     async def test_home_navigation_does_not_leave_a_blank_frame_waiting_for_paint(self):
         response = await browsers.render_browser('electricity', 'dark', False, {'path': '/api/v1/eia/electricity_browser'})

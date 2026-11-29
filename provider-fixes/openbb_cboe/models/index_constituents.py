@@ -206,7 +206,7 @@ class CboeIndexConstituentsFetcher(
 
         from openbb_core.provider.utils.helpers import amake_request
 
-        from openbb_cboe.utils.helpers import get_au_index_constituents
+        from openbb_cboe.utils.helpers import get_au_index_constituents, json_callback
 
         if query.symbol in get_args(CONSTITUENTS_AU):
             return await get_au_index_constituents(query.symbol, session=query.session)
@@ -218,7 +218,7 @@ class CboeIndexConstituentsFetcher(
         from aiohttp import ClientResponseError
 
         try:
-            data = await amake_request(url)
+            data = await amake_request(url, response_callback=json_callback)
         except ClientResponseError as error:
             # Cboe answers 403 for an index it publishes no constituents file for.
             if error.status in (403, 404):
