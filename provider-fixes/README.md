@@ -25,3 +25,4 @@ Validation errors from QueryParams subclasses with short names such as BalanceQu
 
 ## Upstream fixes carried on November 29, 2026
 - **Cboe, upstream PR 7871.** Settlement files come from `www-api.cboe.com`; Cboe Europe indices have daily history again; EU snapshots take name and currency from the directory; a cache entry this Python cannot read is a miss; Cboe's HTML 403 block page raises a named error. Merged onto the existing overlay files, keeping the local request headers and the local failed-status check.
+- **CFTC, upstream PRs 7833 (as merged) and 7872.** The overlay held an earlier revision of PR 7833. An FX print is now left out of its own market by its record, in the curve, the near prints and the fallback pool, and only when it is on the pair's tape. A pair's only print is unpriceable instead of being valued against itself, and a second print that shares an identifier is kept.
