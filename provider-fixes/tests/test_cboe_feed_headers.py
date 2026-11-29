@@ -38,7 +38,8 @@ class FeedHeaders(IsolatedAsyncioTestCase):
         self.assertEqual(session.get.call_args.kwargs['timeout'],23)
 
     async def test_error_status_is_rejected_before_decoding_or_consumer_get(self):
-        response=SimpleNamespace(status=403,headers={'Content-Type':'text/html'},raise_for_status=Mock(side_effect=RuntimeError('HTTP403')),text=AsyncMock(return_value='<html>Denied</html>'))
+        # An HTML 403 is Cboe's block page and has its own error (test_cboe_upstream_7871.py).
+        response=SimpleNamespace(status=403,headers={'Content-Type':'application/xml'},raise_for_status=Mock(side_effect=RuntimeError('HTTP403')),text=AsyncMock(return_value='<html>Denied</html>'))
         with self.assertRaisesRegex(RuntimeError,'HTTP403'):await helpers.response_callback(response,None)
         response.text.assert_not_called()
 
