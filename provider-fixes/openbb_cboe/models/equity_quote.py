@@ -196,6 +196,7 @@ class CboeEquityQuoteFetcher(
             TICKER_EXCEPTIONS,
             get_company_directory,
             get_index_directory,
+            json_callback,
         )
 
         symbols = query.symbol.split(",")
@@ -232,7 +233,9 @@ class CboeEquityQuoteFetcher(
         if not any(key.lower() == "referer" for key in headers):
             headers["Referer"] = "https://www.cboe.com/"
         request_kwargs = {**kwargs, "headers": headers}
-        responses = await amake_requests(urls, **request_kwargs)
+        responses = await amake_requests(
+            urls, response_callback=json_callback, **request_kwargs
+        )
 
         if not responses:
             raise EmptyDataError()
@@ -272,7 +275,9 @@ class CboeEquityQuoteFetcher(
                     ]
 
         iv = DataFrame()
-        iv_responses = await amake_requests(iv_urls, **request_kwargs)
+        iv_responses = await amake_requests(
+            iv_urls, response_callback=json_callback, **request_kwargs
+        )
 
         if iv_responses:
             iv = DataFrame([d["data"] for d in iv_responses])
