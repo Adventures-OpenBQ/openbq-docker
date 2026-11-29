@@ -17,7 +17,6 @@ NEWEST_PAGE = {
         "electricity_grid_interchange",
         "electricity_inventory_of_operable_generators",
         "ieo",
-        "international",
         "nuclear_outages_facility_level_nuclear_outages",
         "nuclear_outages_generator_level_nuclear_outages",
         "petroleum_consumption_sales_prime_supplier_sales_volumes",
@@ -52,7 +51,7 @@ def params(widget_id):
 
 class EiaNewestPageTest(unittest.TestCase):
     def test_listed_widgets_default_to_newest_5000_rows(self):
-        self.assertEqual(len(NEWEST_PAGE), 27)
+        self.assertEqual(len(NEWEST_PAGE), 26)
         for widget_id in sorted(NEWEST_PAGE):
             with self.subTest(widget_id):
                 p = params(widget_id)
@@ -61,7 +60,7 @@ class EiaNewestPageTest(unittest.TestCase):
 
     def test_other_eia_widgets_keep_their_defaults(self):
         others = [w for w in WIDGETS if w.startswith("eia_") and w not in NEWEST_PAGE]
-        self.assertEqual(len(others), 192)
+        self.assertEqual(len(others), 200)
         for widget_id in others:
             with self.subTest(widget_id):
                 p = params(widget_id)
