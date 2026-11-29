@@ -118,5 +118,17 @@
     "rule": "generic-api-key",
     "content_sha256": "0fd5368e4e7291bec788770dfe4d03da9cceb8b7ebbc1b8933ff2d6e3d8bc951",
     "reason": "Exact historical public provider source provenance/121-file SHA256 manifest. All digests recomputed against immutable backend Git source and all source blobs equal primary Adventures-OpenBQ/openbq-eodhd GitHub tree5c54b403513ef5759a9c1d461da54669e2a6d91c. API module path/digest matches are integrity hashes, not service credentials. Exact historical normalized full file only."
+  },
+  {
+    "path": "provider-fixes/original-sha256.json",
+    "rule": "generic-api-key",
+    "content_sha256": "d46103de0087cb8af88845784225f1b7502cc8793f8adce6bac1e8437ea321b0",
+    "reason": "Reviewed source-integrity manifest after the upstream OpenBB PR 7871 (Cboe) carry: all 138 values are null (new overlay files) or 64-hex SHA256 digests of the published openbb 2.0.x originals under openbb_ paths. Prior entries keep their exact values; the added values are digests of files this carry overlays. No credential. Exact whole-file hash, path and rule only; no wildcard."
+  },
+  {
+    "path": "provider-fixes/original-sha256.json",
+    "rule": "generic-api-key",
+    "content_sha256": "037e269b81656a8156c9da4be917568a4aeaceb55f76bd0cda5200d1e21544a9",
+    "reason": "Reviewed source-integrity manifest after the upstream OpenBB PR 7871, 7872 and 7869 carry: all 157 values are null (new overlay files) or 64-hex SHA256 digests of the published openbb 2.0.x originals under openbb_ paths. Prior entries keep their exact values; the added values are digests of files this carry overlays. No credential. Exact whole-file hash, path and rule only; no wildcard."
   }
 ]
