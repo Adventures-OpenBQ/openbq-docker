@@ -9,10 +9,10 @@ The bundle combines upstream fixes with local provider repairs:
 - CFTC lookback bounds and priceable swap report selection; Cboe cache concurrency, option strategies and required public CDN headers; Fama–French archive/table selection; Deribit exchange expiries; numerical indicators and DataFrame/date round trips.
 - SEC taxonomy, 13F, adviser blanks and SIC headers; FFIEC taxonomy-cache validation, report datatypes and cold report sessions.
 - IMF names and multi-dataset inputs; Treasury CSV preservation; reachable Benzinga RSS defaults; anonymous BLS series with optional registered keys; NY Fed core-trend ISO dates.
-- Canonical EIA WPSR workbooks, separate retail frequencies, propagated parsing errors, HTTPS browser/RSS links and the current international CSV portal.
+- Canonical EIA WPSR workbooks, separate retail frequencies, propagated parsing errors, HTTPS browser/RSS links, and International Energy Statistics commands in place of the retired International browser.
 - Dallas working-paper PDF locations, Federal Reserve DDP request compatibility, and explicit Nasdaq vendor/all-symbol failure handling with successful mixed results retained.
 
-Upstream reference: [openbq-org/OpenBB](https://github.com/openbq-org/OpenBB). Additional ports reference PRs 7833, 7857, 7583, 7620, 7758, 7762, 7796, 7807, 7808, 7818, 7820, 7823, 7827, 7831, 7834, 7835, 7836, 7840, 7843, 7856 and 7859. Overlapping fixes are combined rather than replacing a file with competing snapshots. Original provider copyright and Apache-2.0 notices are retained.
+Upstream reference: [openbq-org/OpenBB](https://github.com/openbq-org/OpenBB). Additional ports reference PRs 7833, 7857, 7583, 7620, 7758, 7762, 7796, 7807, 7808, 7818, 7820, 7823, 7827, 7831, 7834, 7835, 7836, 7840, 7843, 7856, 7859, 7871, 7872 and 7869. Overlapping fixes are combined rather than replacing a file with competing snapshots. Original provider copyright and Apache-2.0 notices are retained.
 
 ## Browser and document contracts
 
@@ -47,3 +47,8 @@ Qualify the final image with fresh containers and state through its Tailscale HT
 Remove an overlay only when the pinned published package demonstrably contains its correction and the affected acceptance checks pass.
 
 V3 retains its own pinned Video Library, EconDB and Yahoo Finance extension sources, BDOBB example dashboards and provider-key panel. The shared provider corrections do not replace those version-specific sources.
+
+## Upstream fixes carried on November 29, 2026
+- **Cboe, upstream PR 7871.** Settlement files come from `www-api.cboe.com`; Cboe Europe indices have daily history again; EU snapshots take name and currency from the directory; a cache entry this Python cannot read is a miss; Cboe's HTML 403 block page raises a named error. Merged onto the existing overlay files, keeping the local request headers and the local failed-status check.
+- **CFTC, upstream PRs 7833 (as merged) and 7872.** The overlay held an earlier revision of PR 7833. An FX print is now left out of its own market by its record, in the curve, the near prints and the fallback pool, and only when it is on the pair's tape. A pair's only print is unpriceable instead of being valued against itself, and a second print that shares an identifier is kept.
+- **EIA, upstream PR 7869.** Nine International Energy Statistics commands read EIA's published CSV files. The retired International browser is removed, including the local entry that pointed it at the CSV portal, and so is the APIv2 international command. `removed-sha256.json` lists published files a carried fix retires; `apply.py` checks each hash before deleting it.
