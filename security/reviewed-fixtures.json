@@ -82,5 +82,17 @@
     "rule": "generic-api-key",
     "content_sha256": "90d60bf108ae2249fd5d43ffec0e1b9ff5647aedf74c58703b5161e302c3bea4",
     "reason": "Reviewed FRED lifecycle maintenance source-integrity manifest: all 131 values are null or64-hex guarded original source SHA256 under openbb_ paths. All prior entries retain exact values; sole added guard is independently fetched published openbb-fred2.0.0 rate_limiter.py SHA2561062386b3d2281700f5a3604e61a651cb7f3797e84360e3881b2b694c7f76024. Exact normalized whole-file hash/path/rule only; no credential or wildcard."
+  },
+  {
+    "path": "provider-fixes/original-sha256.json",
+    "rule": "generic-api-key",
+    "content_sha256": "aeaab7feabd4c73a665ac32a61a92630a30efea57a6b09298edee75a2972c352",
+    "reason": "Reviewed source-integrity manifest after the upstream OpenBB PR 7871 (Cboe) carry: all 135 values are null (new overlay files) or 64-hex SHA256 digests of the published openbb 2.0.x originals under openbb_ paths. Prior entries keep their exact values; the added values are digests of files this carry overlays. No credential. Exact whole-file hash, path and rule only; no wildcard."
+  },
+  {
+    "path": "provider-fixes/original-sha256.json",
+    "rule": "generic-api-key",
+    "content_sha256": "9b8b3873b40612e0677fa8422d82aad6a4c650a036c2da8cffbef2d9a4972f8b",
+    "reason": "Reviewed source-integrity manifest after the upstream OpenBB PR 7871, 7872 and 7869 carry: all 154 values are null (new overlay files) or 64-hex SHA256 digests of the published openbb 2.0.x originals under openbb_ paths. Prior entries keep their exact values; the added values are digests of files this carry overlays. No credential. Exact whole-file hash, path and rule only; no wildcard."
   }
 ]
