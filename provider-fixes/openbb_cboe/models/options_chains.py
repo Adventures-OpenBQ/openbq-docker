@@ -82,6 +82,7 @@ class CboeOptionsChainsFetcher(
             with_cboe_headers,
             get_company_directory,
             get_index_directory,
+            json_callback,
         )
 
         symbol = query.symbol.replace("^", "").split(",")[0].upper()
@@ -98,7 +99,9 @@ class CboeOptionsChainsFetcher(
             else f"https://cdn.cboe.com/api/global/delayed_quotes/options/{symbol}.json"
         )
 
-        return await amake_request(quotes_url, **with_cboe_headers(kwargs))  # ty: ignore[invalid-return-type]
+        return await amake_request(  # ty: ignore[invalid-explicit-return]
+            quotes_url, response_callback=json_callback, **with_cboe_headers(kwargs)
+        )
 
     @staticmethod
     def transform_data(
