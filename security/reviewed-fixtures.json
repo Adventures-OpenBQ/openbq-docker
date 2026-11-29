@@ -88,5 +88,17 @@
     "rule": "generic-api-key",
     "content_sha256": "9e59db7d3ea70f76ab143e557bd40c34cf1757b9c1689baf365032eda97ec84c",
     "reason": "132-entry source-integrity manifest. Independently verified131 exact original source SHA256 values against pristine pinned ODP packages and1 new path absent. New FRED cache source digest c9f78ae60139b4c5e5dda7b3949d3d7550d2277e80d8dbcc39f20e7d98c1e373 caused the detector match; it is a verified published source hash, not a credential. Exact full normalized file only."
+  },
+  {
+    "path": "provider-fixes/original-sha256.json",
+    "rule": "generic-api-key",
+    "content_sha256": "34054dfe84448975487b9596561c5cb81f6d2006892a14cd030714036525d107",
+    "reason": "Reviewed source-integrity manifest after the upstream OpenBB PR 7871 (Cboe) carry: all 136 values are null (new overlay files) or 64-hex SHA256 digests of the published openbb 2.0.x originals under openbb_ paths. Prior entries keep their exact values; the added values are digests of files this carry overlays. No credential. Exact whole-file hash, path and rule only; no wildcard."
+  },
+  {
+    "path": "provider-fixes/original-sha256.json",
+    "rule": "generic-api-key",
+    "content_sha256": "e4da982358303de2f011e1e20dfa07626e6717216198837f5bb8857b821f3645",
+    "reason": "Reviewed source-integrity manifest after the upstream OpenBB PR 7871, 7872 and 7869 carry: all 155 values are null (new overlay files) or 64-hex SHA256 digests of the published openbb 2.0.x originals under openbb_ paths. Prior entries keep their exact values; the added values are digests of files this carry overlays. No credential. Exact whole-file hash, path and rule only; no wildcard."
   }
 ]
