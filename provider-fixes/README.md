@@ -22,3 +22,6 @@ NY Fed SOFR, EFFR and OBFR return fractional rates. Their rate, target-range, pe
 The provider serves a static `assets/regional/ny_widgets.json` catalogue in preference to generated column definitions. Apply the same correction there and in the router metadata; testing only the router does not qualify `/widgets.json`. Both copies are covered by the pristine-package hash guard and the rate-unit regression tests.
 
 Validation errors from QueryParams subclasses with short names such as BalanceQuery are also client-input errors when their locations are present in the query. They return 422 with query locations, including rejected balance-sheet TTM requests; provider Data validation errors retain 500. The named-query value and enum regressions live in test_core.py.
+
+## Upstream fixes carried on November 29, 2026
+- **Cboe, upstream PR 7871.** Settlement files come from `www-api.cboe.com`; Cboe Europe indices have daily history again; EU snapshots take name and currency from the directory; a cache entry this Python cannot read is a miss; Cboe's HTML 403 block page raises a named error. Merged onto the existing overlay files, keeping the local request headers and the local failed-status check.
