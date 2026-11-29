@@ -103,7 +103,11 @@ class CboeIndexSnapshotsData(IndexSnapshotsData):
 
 
 async def _with_index_names(rows: list[dict]) -> list[dict]:
-    """Name each index from the published directory."""
+    """Name each index, and give its currency, from the published directory.
+
+    European quotes carry the venue symbol, ``BUK100P-SL``, and the directory's
+    symbol in ``index``.
+    """
     from openbb_cboe.utils.helpers import get_index_directory
 
     if not rows:
@@ -114,19 +118,21 @@ async def _with_index_names(rows: list[dict]) -> list[dict]:
     except Exception:  # noqa: BLE001
         return rows
 
-    names = {
-        str(symbol): str(name)
-        for symbol, name in zip(directory["index_symbol"], directory["name"])
-        if isinstance(name, str) and name
-    }
+    directory = directory.set_index("index_symbol")
 
     for row in rows:
         symbol = str(row.get("symbol") or "").replace("^", "")
-        name = names.get(symbol)
         row["symbol"] = symbol
+        index = str(row.get("index") or symbol)
 
-        if name:
-            row["name"] = name
+        if index not in directory.index:
+            continue
+
+        for field in ("name", "currency"):
+            value = directory.at[index, field] if field in directory else None
+
+            if isinstance(value, str) and value:
+                row[field] = value
 
     return rows
 
@@ -154,7 +160,13 @@ class CboeIndexSnapshotsFetcher(
         from openbb_core.provider.utils.helpers import amake_request
         from openbb_cboe.utils.helpers import with_cboe_headers
 
-        data = await amake_request(REGION_URLS[query.region], **with_cboe_headers(kwargs))
+        from openbb_cboe.utils.helpers import json_callback
+
+        data = await amake_request(
+            REGION_URLS[query.region],
+            response_callback=json_callback,
+            **with_cboe_headers(kwargs),
+        )
         rows = data.get("data", []) if isinstance(data, dict) else data
 
         return await _with_index_names(rows)
@@ -192,7 +204,8 @@ class CboeIndexSnapshotsFetcher(
         records = df.to_dict(orient="records")
 
         for record in records:
-            if not isinstance(record.get("name"), str):
-                record.pop("name", None)
+            for field in ("name", "currency"):
+                if not isinstance(record.get(field), str):
+                    record.pop(field, None)
 
         return [CboeIndexSnapshotsData.model_validate(d) for d in records]

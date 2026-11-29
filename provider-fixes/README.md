@@ -4,7 +4,7 @@ This release keeps the published OpenBB provider versions and applies reviewed c
 
 The overlay combines earlier release-line repairs with current upstream corrections: source moves and response shapes; provider-loop isolation and deadlines; credential-safe errors and input validation; CFTC lookback bounds; Cboe cache concurrency and option strategies; Fama–French archive/table selection; SEC taxonomy and 13F parsing; Deribit exchange-expiry dates; DataFrame/date round trips; numerical indicators; custom certificate paths; IMF port names; Treasury CSV preservation; and the reachable Benzinga RSS default feed; and FFIEC taxonomy-cache validation with authoritative report datatype recovery; and SEC adviser blank-value preservation and SIC table-header parsing; and bounded, contract-compatible TMX UDF chart history; and IMF multi-dataset REST input normalization; and anonymous BLS series access with optional registered-key support; and NY Fed core-trend ISO date parsing; and canonical EIA WPSR price workbooks with separate retail frequencies and propagated parsing errors. Delayed Cboe quote and volatility requests include the site Referer required by the current CDN while preserving caller request options. Required query parameters and provider credentials are distinct from release acceptance requirements; the catalogue has no mandatory-widget flag.
 
-Upstream reference: [openbq-org/OpenBB](https://github.com/openbq-org/OpenBB). Additional ports reference PRs 7833, 7857, 7583, 7620, 7758, 7762, 7796, 7807, 7808, 7818, 7820, 7823, 7827, 7831, 7834, 7835, 7836, 7840, 7843, 7856 and 7859. Overlapping fixes are combined rather than replacing a file with competing snapshots. Original provider copyright and Apache-2.0 notices are retained.
+Upstream reference: [openbq-org/OpenBB](https://github.com/openbq-org/OpenBB). Additional ports reference PRs 7833, 7857, 7583, 7620, 7758, 7762, 7796, 7807, 7808, 7818, 7820, 7823, 7827, 7831, 7834, 7835, 7836, 7840, 7843, 7856, 7859, 7871, 7872 and 7869. Overlapping fixes are combined rather than replacing a file with competing snapshots. Original provider copyright and Apache-2.0 notices are retained.
 
 Offline source regressions run against the built image with this directory mounted read-only. The Cboe upstream cache suite additionally needs pytest; that test tooling is not part of the production image. A passing offline suite is not a live provider regression, reader installation pass or registered-key acceptance.
 
@@ -68,9 +68,8 @@ A real-model schema/columns/serialized-record regression covers this contract;
 the actual served catalogue and sidecar browser reference-rate check are
 qualified independently.
 
-The retired International overview/world destination is replaced with EIA's
-current official international/data/ CSV portal. The description explicitly
-reflects downloadable data rather than promising the removed interactive app.
+The retired International browser is removed. The `obb.eia.international`
+commands read EIA's published CSV files instead (upstream PR 7869).
 
 The RSS bridge reloads only when feed/theme actually change, preventing a
 connect→same-parameters→reload loop. Four JavaScript protocol regressions run
@@ -168,3 +167,8 @@ Remove an overlay only when the pinned published package demonstrably contains i
 V6 retains its own pinned Video Library, EconDB and Yahoo Finance extension sources, BDOBB example dashboards, calendar/fiscal-year routes, managed-table service and provider-key panel. The shared provider corrections do not replace those version-specific sources.
 
 V6 retains the `federal_reserve_` tool prefix in FFIEC and New York static MCP widget metadata so its in-process MCP catalogue matches the widget tool IDs.
+
+## Upstream fixes carried on November 29, 2026
+- **Cboe, upstream PR 7871.** Settlement files come from `www-api.cboe.com`; Cboe Europe indices have daily history again; EU snapshots take name and currency from the directory; a cache entry this Python cannot read is a miss; Cboe's HTML 403 block page raises a named error. Merged onto the existing overlay files, keeping the local request headers and the local failed-status check.
+- **CFTC, upstream PRs 7833 (as merged) and 7872.** The overlay held an earlier revision of PR 7833. An FX print is now left out of its own market by its record, in the curve, the near prints and the fallback pool, and only when it is on the pair's tape. A pair's only print is unpriceable instead of being valued against itself, and a second print that shares an identifier is kept.
+- **EIA, upstream PR 7869.** Nine International Energy Statistics commands read EIA's published CSV files. The retired International browser is removed, including the local entry that pointed it at the CSV portal, and so is the APIv2 international command. `removed-sha256.json` lists published files a carried fix retires; `apply.py` checks each hash before deleting it.
