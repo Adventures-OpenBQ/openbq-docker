@@ -38,7 +38,7 @@ class RouteShape(unittest.TestCase):
                     {'provider':'imf','dataflows':' CPI ; PCPS '},
                 ]:
                     with self.subTest(params=params):
-                        response=client.get('/api/v1/imf/available_indicators',params=params)
+                        response=client.get('/api/v1/economy/available_indicators',params=params)
                         self.assertEqual(response.status_code,200)
                         rows=response.json()['results']
                         self.assertEqual(len(rows),139)

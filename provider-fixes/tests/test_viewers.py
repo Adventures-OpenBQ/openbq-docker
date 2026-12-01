@@ -37,7 +37,7 @@ class UsdaWeatherBulletinEmptySelectionTest(unittest.TestCase):
         from openbb_core.api.rest_api import app
 
         client = TestClient(app, raise_server_exceptions=False)
-        endpoint = "/api/v1/usda/weather_bulletins_download?provider=usda"
+        endpoint = "/api/v1/commodity/weather_bulletins_download?provider=usda"
         for body in ({"urls": None}, {}):
             with self.subTest(body=body):
                 response = client.post(endpoint, json=body)

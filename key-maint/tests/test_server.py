@@ -238,7 +238,7 @@ class TestEffectiveCredentials:
             if request.url.host == "api.eia.gov":
                 assert request.url.params["api_key"] == "DEMO_KEY"
             else:
-                assert request.url.path == "/api/v1/eia/short_term_energy_outlook"
+                assert request.url.path == "/api/v1/commodity/short_term_energy_outlook"
             return httpx.Response(200, json={"results": [{"value": 1}]})
 
         client_class = httpx.AsyncClient
