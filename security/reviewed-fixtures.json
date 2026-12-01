@@ -168,6 +168,672 @@
     "reason": "Reviewed source-integrity manifest after adopting the OpenBB domain extensions: all 169 values are null (12, absent from the pristine packages as declared) or 64-hex SHA256 digests (157, each independently verified against a fresh install of requirements.lock) of the published openbb 2.0.x originals under openbb_ paths. Prior entries keep their exact values; the 12 added values are digests of the SEC, TMX, ECB and USDA files this change overlays. No credential. Exact whole-file hash, path and rule only; no wildcard."
   },
   {
+    "path": "source-map/sha256/7753d7557d0928743100cf1845615aa8be186b031a44b96a54cb642ae59bd897",
+    "rule": "generic-api-key",
+    "content_sha256": "7753d7557d0928743100cf1845615aa8be186b031a44b96a54cb642ae59bd897",
+    "reason": "Independently downloaded public plotly.js 3.7.0 source package/src/traces/sankey/render.js from https://registry.npmjs.org/plotly.js/-/plotly.js-3.7.0.tgz, registry integrity verified, exact source SHA256 7753d7557d0928743100cf1845615aa8be186b031a44b96a54cb642ae59bd897. The generic pattern matches public JavaScript code/identifiers, not a private credential. Only this exact complete source block and generic-api-key rule; changed source bytes, all other rules and every other map field remain scanned."
+  },
+  {
+    "path": "source-map/sha256/956eba26ffeb23576f29f70813c272c2915722b3b19bf00f86718c335b313da0",
+    "rule": "generic-api-key",
+    "content_sha256": "956eba26ffeb23576f29f70813c272c2915722b3b19bf00f86718c335b313da0",
+    "reason": "Independently downloaded public @tauri-apps/api 2.12.4 source package/core.js from https://registry.npmjs.org/@tauri-apps/api/-/api-2.12.4.tgz, registry integrity verified, exact source SHA256 956eba26ffeb23576f29f70813c272c2915722b3b19bf00f86718c335b313da0. The generic pattern matches public JavaScript code/identifiers, not a private credential. Only this exact complete source block and generic-api-key rule; changed source bytes, all other rules and every other map field remain scanned."
+  },
+  {
+    "path": "obq-regression-v9-v10-api-20261201.tar!blobs/sha256/10ef85ca9a36584c59878df8d715116f02827c8f6c2a961d5dc1657016d0b8d7!usr/local/lib/python3.12/site-packages/google/protobuf/descriptor_pb2.py",
+    "rule": "generic-api-key",
+    "content_sha256": "3c01edd3fc6f21f4b368fdee5d6754e92c3f671629b4001ab2fa8d09adcd9587",
+    "reason": "Exact protobuf 7.36.2 official wheel generated descriptor module: serialized public schema string detector collision, not credential configuration. Exact normalized input/path/rule only."
+  },
+  {
+    "path": "obq-regression-v9-v10-api-20261201.tar!blobs/sha256/1d30a239b89deef93559f91e5b31dbea2e153d07193addcf18f8adb5fa611989!usr/local/lib/python3.12/site-packages/authlib/oauth1/rfc5849/__pycache__/parameters.cpython-312.pyc",
+    "rule": "generic-api-key",
+    "content_sha256": "41d69e32656a482c1dfd8cb383ccb0dc50919024d3b61b2a1bbff3217fd752b4",
+    "reason": "CPython 3.12.13 recompilation of independently public-byte-matched source obq-regression-v9-v10-api-20261201.tar!blobs/sha256/1d30a239b89deef93559f91e5b31dbea2e153d07193addcf18f8adb5fa611989!usr/local/lib/python3.12/site-packages/authlib/oauth1/rfc5849/parameters.py (SHA256 f4e715270b43e0d74de23cebe23fca2b437a582aaa52f209c6d6ad0828823a60) reproduces the complete code object recursively, including code, constants, names, positions and exception tables; compatible magic, timestamp flags and exact source-size header verified, with no execution. The public source classification carries to its exact generated constant; this review binds only this exact path/rule/hash."
+  },
+  {
+    "path": "obq-regression-v9-v10-api-20261201.tar!blobs/sha256/1d30a239b89deef93559f91e5b31dbea2e153d07193addcf18f8adb5fa611989!usr/local/lib/python3.12/site-packages/authlib/oauth1/rfc5849/parameters.py",
+    "rule": "generic-api-key",
+    "content_sha256": "f4e715270b43e0d74de23cebe23fca2b437a582aaa52f209c6d6ad0828823a60",
+    "reason": "Exact Authlib 1.9.1 official PyPI module bytes. Published OAuth RFC documentation uses synthetic protocol-example signature/token values; these findings are public documentation examples. Exact normalized input/path/rule only."
+  },
+  {
+    "path": "obq-regression-v9-v10-api-20261201.tar!blobs/sha256/1d30a239b89deef93559f91e5b31dbea2e153d07193addcf18f8adb5fa611989!usr/local/lib/python3.12/site-packages/authlib/oauth2/rfc6749/parameters.py",
+    "rule": "generic-api-key",
+    "content_sha256": "9ff1fdd362c78cd591e722027f7864e36910f37b32c5f5e36c3cb0c615bf6102",
+    "reason": "Exact Authlib 1.9.1 official PyPI module bytes. Published OAuth RFC documentation uses synthetic protocol-example signature/token values; these findings are public documentation examples. Exact normalized input/path/rule only."
+  },
+  {
+    "path": "obq-regression-v9-v10-api-20261201.tar!blobs/sha256/1d30a239b89deef93559f91e5b31dbea2e153d07193addcf18f8adb5fa611989!usr/local/lib/python3.12/site-packages/authlib/oauth2/rfc6749/grants/client_credentials.py",
+    "rule": "generic-api-key",
+    "content_sha256": "96c2a63fa0103fefeb9a26bf364f446ae9c6f4a118aa23d91406212fa4da0d79",
+    "reason": "Exact Authlib 1.9.1 official PyPI module bytes. Published OAuth RFC documentation uses synthetic protocol-example signature/token values; these findings are public documentation examples. Exact normalized input/path/rule only."
+  },
+  {
+    "path": "obq-regression-v9-v10-api-20261201.tar!blobs/sha256/1d30a239b89deef93559f91e5b31dbea2e153d07193addcf18f8adb5fa611989!usr/local/lib/python3.12/site-packages/authlib/oauth2/rfc6749/grants/implicit.py",
+    "rule": "generic-api-key",
+    "content_sha256": "692d4c917eda3668e1ba3a9534f8a0239e8e097ccdfa503b23cf28bae207e390",
+    "reason": "Exact Authlib 1.9.1 official PyPI module bytes. Published OAuth RFC documentation uses synthetic protocol-example signature/token values; these findings are public documentation examples. Exact normalized input/path/rule only."
+  },
+  {
+    "path": "obq-regression-v9-v10-api-20261201.tar!blobs/sha256/1d30a239b89deef93559f91e5b31dbea2e153d07193addcf18f8adb5fa611989!usr/local/lib/python3.12/site-packages/authlib/oauth2/rfc6749/grants/resource_owner_password_credentials.py",
+    "rule": "generic-api-key",
+    "content_sha256": "5d78ca1841b0819945dae8632945930eec01b9adf8f2b8e91bfba35f4979028a",
+    "reason": "Exact Authlib 1.9.1 official PyPI module bytes. Published OAuth RFC documentation uses synthetic protocol-example signature/token values; these findings are public documentation examples. Exact normalized input/path/rule only."
+  },
+  {
+    "path": "obq-regression-v9-v10-api-20261201.tar!blobs/sha256/1d30a239b89deef93559f91e5b31dbea2e153d07193addcf18f8adb5fa611989!usr/local/lib/python3.12/site-packages/authlib/oauth2/rfc6749/__pycache__/parameters.cpython-312.pyc",
+    "rule": "generic-api-key",
+    "content_sha256": "b9e6c1f0fa39b2644e011388aa53618130a8aa7e316ec7dfe25046dc6c1085a2",
+    "reason": "CPython 3.12.13 recompilation of independently public-byte-matched source obq-regression-v9-v10-api-20261201.tar!blobs/sha256/1d30a239b89deef93559f91e5b31dbea2e153d07193addcf18f8adb5fa611989!usr/local/lib/python3.12/site-packages/authlib/oauth2/rfc6749/parameters.py (SHA256 9ff1fdd362c78cd591e722027f7864e36910f37b32c5f5e36c3cb0c615bf6102) reproduces the complete code object recursively, including code, constants, names, positions and exception tables; compatible magic, timestamp flags and exact source-size header verified, with no execution. The public source classification carries to its exact generated constant; this review binds only this exact path/rule/hash."
+  },
+  {
+    "path": "obq-regression-v9-v10-api-20261201.tar!blobs/sha256/1d30a239b89deef93559f91e5b31dbea2e153d07193addcf18f8adb5fa611989!usr/local/lib/python3.12/site-packages/authlib/oauth2/rfc6750/token.py",
+    "rule": "generic-api-key",
+    "content_sha256": "7a4cecd216ecb6b7023ce725b8e2ba0fe80416a1899380a089ef0ecde2b6753c",
+    "reason": "Exact Authlib 1.9.1 official PyPI module bytes. Published OAuth RFC documentation uses synthetic protocol-example signature/token values; these findings are public documentation examples. Exact normalized input/path/rule only."
+  },
+  {
+    "path": "obq-regression-v9-v10-api-20261201.tar!blobs/sha256/1d30a239b89deef93559f91e5b31dbea2e153d07193addcf18f8adb5fa611989!usr/local/lib/python3.12/site-packages/authlib/oauth2/rfc6749/grants/__pycache__/refresh_token.cpython-312.pyc",
+    "rule": "generic-api-key",
+    "content_sha256": "a2669c4c98d05b51f8d8911509c31c8b28c889e5a635eabfa45e9d31db3389ed",
+    "reason": "CPython 3.12.13 recompilation of independently public-byte-matched source obq-regression-v9-v10-api-20261201.tar!blobs/sha256/1d30a239b89deef93559f91e5b31dbea2e153d07193addcf18f8adb5fa611989!usr/local/lib/python3.12/site-packages/authlib/oauth2/rfc6749/grants/refresh_token.py (SHA256 6a04803acafd874853a6679c313edd0e62580a95595de10578eb4dd34d58cc11) reproduces the complete code object recursively, including code, constants, names, positions and exception tables; compatible magic, timestamp flags and exact source-size header verified, with no execution. The public source classification carries to its exact generated constant; this review binds only this exact path/rule/hash."
+  },
+  {
+    "path": "obq-regression-v9-v10-api-20261201.tar!blobs/sha256/1d30a239b89deef93559f91e5b31dbea2e153d07193addcf18f8adb5fa611989!usr/local/lib/python3.12/site-packages/authlib/oauth2/rfc6749/grants/__pycache__/resource_owner_password_credentials.cpython-312.pyc",
+    "rule": "generic-api-key",
+    "content_sha256": "951a9ab85add66446381787b656c74490c216602b9add710365077119088586e",
+    "reason": "CPython 3.12.13 recompilation of independently public-byte-matched source obq-regression-v9-v10-api-20261201.tar!blobs/sha256/1d30a239b89deef93559f91e5b31dbea2e153d07193addcf18f8adb5fa611989!usr/local/lib/python3.12/site-packages/authlib/oauth2/rfc6749/grants/resource_owner_password_credentials.py (SHA256 5d78ca1841b0819945dae8632945930eec01b9adf8f2b8e91bfba35f4979028a) reproduces the complete code object recursively, including code, constants, names, positions and exception tables; compatible magic, timestamp flags and exact source-size header verified, with no execution. The public source classification carries to its exact generated constant; this review binds only this exact path/rule/hash."
+  },
+  {
+    "path": "obq-regression-v9-v10-api-20261201.tar!blobs/sha256/1d30a239b89deef93559f91e5b31dbea2e153d07193addcf18f8adb5fa611989!usr/local/lib/python3.12/site-packages/authlib/oauth2/rfc6749/grants/__pycache__/client_credentials.cpython-312.pyc",
+    "rule": "generic-api-key",
+    "content_sha256": "f5c2b668a28269bb8a639ebb796ea0e556c368043a4e8cd1489214840b1f0075",
+    "reason": "CPython 3.12.13 recompilation of independently public-byte-matched source obq-regression-v9-v10-api-20261201.tar!blobs/sha256/1d30a239b89deef93559f91e5b31dbea2e153d07193addcf18f8adb5fa611989!usr/local/lib/python3.12/site-packages/authlib/oauth2/rfc6749/grants/client_credentials.py (SHA256 96c2a63fa0103fefeb9a26bf364f446ae9c6f4a118aa23d91406212fa4da0d79) reproduces the complete code object recursively, including code, constants, names, positions and exception tables; compatible magic, timestamp flags and exact source-size header verified, with no execution. The public source classification carries to its exact generated constant; this review binds only this exact path/rule/hash."
+  },
+  {
+    "path": "obq-regression-v9-v10-api-20261201.tar!blobs/sha256/1d30a239b89deef93559f91e5b31dbea2e153d07193addcf18f8adb5fa611989!usr/local/lib/python3.12/site-packages/authlib/oauth2/rfc6750/__pycache__/token.cpython-312.pyc",
+    "rule": "generic-api-key",
+    "content_sha256": "38d070643851896c8f8ee8bccd4462a38f93f9615778d440acc383b41abb2257",
+    "reason": "CPython 3.12.13 recompilation of independently public-byte-matched source obq-regression-v9-v10-api-20261201.tar!blobs/sha256/1d30a239b89deef93559f91e5b31dbea2e153d07193addcf18f8adb5fa611989!usr/local/lib/python3.12/site-packages/authlib/oauth2/rfc6750/token.py (SHA256 7a4cecd216ecb6b7023ce725b8e2ba0fe80416a1899380a089ef0ecde2b6753c) reproduces the complete code object recursively, including code, constants, names, positions and exception tables; compatible magic, timestamp flags and exact source-size header verified, with no execution. The public source classification carries to its exact generated constant; this review binds only this exact path/rule/hash."
+  },
+  {
+    "path": "obq-regression-v9-v10-api-20261201.tar!blobs/sha256/1d30a239b89deef93559f91e5b31dbea2e153d07193addcf18f8adb5fa611989!usr/local/lib/python3.12/site-packages/authlib/oauth2/rfc6749/grants/refresh_token.py",
+    "rule": "generic-api-key",
+    "content_sha256": "6a04803acafd874853a6679c313edd0e62580a95595de10578eb4dd34d58cc11",
+    "reason": "Exact Authlib 1.9.1 official PyPI module bytes. Published OAuth RFC documentation uses synthetic protocol-example signature/token values; these findings are public documentation examples. Exact normalized input/path/rule only."
+  },
+  {
+    "path": "obq-regression-v9-v10-api-20261201.tar!blobs/sha256/1d30a239b89deef93559f91e5b31dbea2e153d07193addcf18f8adb5fa611989!usr/local/lib/python3.12/site-packages/authlib/oauth2/rfc6749/grants/__pycache__/implicit.cpython-312.pyc",
+    "rule": "generic-api-key",
+    "content_sha256": "c0ed143163126f6181f4377fa98c13fb3cb33ac2bef3ac45e8950c3ae2fe79ef",
+    "reason": "CPython 3.12.13 recompilation of independently public-byte-matched source obq-regression-v9-v10-api-20261201.tar!blobs/sha256/1d30a239b89deef93559f91e5b31dbea2e153d07193addcf18f8adb5fa611989!usr/local/lib/python3.12/site-packages/authlib/oauth2/rfc6749/grants/implicit.py (SHA256 692d4c917eda3668e1ba3a9534f8a0239e8e097ccdfa503b23cf28bae207e390) reproduces the complete code object recursively, including code, constants, names, positions and exception tables; compatible magic, timestamp flags and exact source-size header verified, with no execution. The public source classification carries to its exact generated constant; this review binds only this exact path/rule/hash."
+  },
+  {
+    "path": "obq-regression-v9-v10-api-20261201.tar!blobs/sha256/1d30a239b89deef93559f91e5b31dbea2e153d07193addcf18f8adb5fa611989!usr/local/lib/python3.12/site-packages/authlib/oauth2/rfc6749/grants/__pycache__/authorization_code.cpython-312.pyc",
+    "rule": "generic-api-key",
+    "content_sha256": "fe2e2eb1dc323b3cf7e2176126b348a9479424efaab26017ab186f899b221ba9",
+    "reason": "CPython 3.12.13 recompilation of independently public-byte-matched source obq-regression-v9-v10-api-20261201.tar!blobs/sha256/1d30a239b89deef93559f91e5b31dbea2e153d07193addcf18f8adb5fa611989!usr/local/lib/python3.12/site-packages/authlib/oauth2/rfc6749/grants/authorization_code.py (SHA256 5201a26d069c94879634cac0592428b09aadfde5b6d0024a3d1d7e615b6a3205) reproduces the complete code object recursively, including code, constants, names, positions and exception tables; compatible magic, timestamp flags and exact source-size header verified, with no execution. The public source classification carries to its exact generated constant; this review binds only this exact path/rule/hash."
+  },
+  {
+    "path": "obq-regression-v9-v10-api-20261201.tar!blobs/sha256/1d30a239b89deef93559f91e5b31dbea2e153d07193addcf18f8adb5fa611989!usr/local/lib/python3.12/site-packages/authlib/oauth2/rfc6749/grants/authorization_code.py",
+    "rule": "generic-api-key",
+    "content_sha256": "5201a26d069c94879634cac0592428b09aadfde5b6d0024a3d1d7e615b6a3205",
+    "reason": "Exact Authlib 1.9.1 official PyPI module bytes. Published OAuth RFC documentation uses synthetic protocol-example signature/token values; these findings are public documentation examples. Exact normalized input/path/rule only."
+  },
+  {
+    "path": "obq-regression-v9-v10-api-20261201.tar!blobs/sha256/1d30a239b89deef93559f91e5b31dbea2e153d07193addcf18f8adb5fa611989!usr/local/lib/python3.12/site-packages/authlib/oauth1/rfc5849/authorization_server.py",
+    "rule": "generic-api-key",
+    "content_sha256": "cbebc343bf7e0858c2974e55f6462a4c3845742182319f7063d4baea63239817",
+    "reason": "Exact Authlib 1.9.1 official PyPI module bytes. Published OAuth RFC documentation uses synthetic protocol-example signature/token values; these findings are public documentation examples. Exact normalized input/path/rule only."
+  },
+  {
+    "path": "obq-regression-v9-v10-api-20261201.tar!blobs/sha256/1d30a239b89deef93559f91e5b31dbea2e153d07193addcf18f8adb5fa611989!usr/local/lib/python3.12/site-packages/authlib/oauth1/rfc5849/signature.py",
+    "rule": "generic-api-key",
+    "content_sha256": "47fbb0e6713c1275a1dabae79094973d5aab6512e8f1736d72189cc07dd5c530",
+    "reason": "Exact Authlib 1.9.1 official PyPI module bytes. Published OAuth RFC documentation uses synthetic protocol-example signature/token values; these findings are public documentation examples. Exact normalized input/path/rule only."
+  },
+  {
+    "path": "obq-regression-v9-v10-api-20261201.tar!blobs/sha256/1d30a239b89deef93559f91e5b31dbea2e153d07193addcf18f8adb5fa611989!usr/local/lib/python3.12/site-packages/authlib/oauth1/rfc5849/__pycache__/authorization_server.cpython-312.pyc",
+    "rule": "generic-api-key",
+    "content_sha256": "296bd9f58fe1be6bb26c7174b71940b6b0ab3706f08e1ab207cdfdc38237431a",
+    "reason": "CPython 3.12.13 recompilation of independently public-byte-matched source obq-regression-v9-v10-api-20261201.tar!blobs/sha256/1d30a239b89deef93559f91e5b31dbea2e153d07193addcf18f8adb5fa611989!usr/local/lib/python3.12/site-packages/authlib/oauth1/rfc5849/authorization_server.py (SHA256 cbebc343bf7e0858c2974e55f6462a4c3845742182319f7063d4baea63239817) reproduces the complete code object recursively, including code, constants, names, positions and exception tables; compatible magic, timestamp flags and exact source-size header verified, with no execution. The public source classification carries to its exact generated constant; this review binds only this exact path/rule/hash."
+  },
+  {
+    "path": "obq-regression-v9-v10-api-20261201.tar!blobs/sha256/1d30a239b89deef93559f91e5b31dbea2e153d07193addcf18f8adb5fa611989!usr/local/lib/python3.12/site-packages/authlib/oauth1/rfc5849/__pycache__/signature.cpython-312.pyc",
+    "rule": "generic-api-key",
+    "content_sha256": "365915dc4feaca541a44e3c782946cbac2ff4b117e91c829c5ff76f52c70cc00",
+    "reason": "CPython 3.12.13 recompilation of independently public-byte-matched source obq-regression-v9-v10-api-20261201.tar!blobs/sha256/1d30a239b89deef93559f91e5b31dbea2e153d07193addcf18f8adb5fa611989!usr/local/lib/python3.12/site-packages/authlib/oauth1/rfc5849/signature.py (SHA256 47fbb0e6713c1275a1dabae79094973d5aab6512e8f1736d72189cc07dd5c530) reproduces the complete code object recursively, including code, constants, names, positions and exception tables; compatible magic, timestamp flags and exact source-size header verified, with no execution. The public source classification carries to its exact generated constant; this review binds only this exact path/rule/hash."
+  },
+  {
+    "path": "obq-regression-v9-v10-api-20261201.tar!blobs/sha256/1d30a239b89deef93559f91e5b31dbea2e153d07193addcf18f8adb5fa611989!usr/local/lib/python3.12/site-packages/cryptography/hazmat/bindings/_rust/openssl/hpke.pyi",
+    "rule": "generic-api-key",
+    "content_sha256": "a7f8462e7e981fe11aac91755796d4b14b638a9be2100a5c4793b4b141c92ed7",
+    "reason": "Exact locked official PyPI module bytes; key/private_key type annotation or key-class identifier is mistaken for a credential assignment. No secret literal at the reviewed public code locations. Exact normalized input/path/rule only."
+  },
+  {
+    "path": "obq-regression-v9-v10-api-20261201.tar!blobs/sha256/1d30a239b89deef93559f91e5b31dbea2e153d07193addcf18f8adb5fa611989!usr/local/lib/python3.12/site-packages/dns/dnssecalgs/mldsa.py",
+    "rule": "generic-api-key",
+    "content_sha256": "f0876697d6fddddccbcf0aa69e4e650e5c57722466c2f13789a4c5ed93386c31",
+    "reason": "Exact locked official PyPI module bytes; key/private_key type annotation or key-class identifier is mistaken for a credential assignment. No secret literal at the reviewed public code locations. Exact normalized input/path/rule only."
+  },
+  {
+    "path": "obq-regression-v9-v10-api-20261201.tar!blobs/sha256/1d30a239b89deef93559f91e5b31dbea2e153d07193addcf18f8adb5fa611989!usr/local/lib/python3.12/site-packages/dns/dnssecalgs/eddsa.py",
+    "rule": "generic-api-key",
+    "content_sha256": "200970b24d63068b9d8ec79d9efa0447fa9214a0a93adfc5be3f5fdfef6dc7cf",
+    "reason": "Exact locked official PyPI module bytes; key/private_key type annotation or key-class identifier is mistaken for a credential assignment. No secret literal at the reviewed public code locations. Exact normalized input/path/rule only."
+  },
+  {
+    "path": "obq-regression-v9-v10-api-20261201.tar!blobs/sha256/1d30a239b89deef93559f91e5b31dbea2e153d07193addcf18f8adb5fa611989!usr/local/lib/python3.12/site-packages/cryptography/hazmat/primitives/serialization/ssh.py",
+    "rule": "private-key-header",
+    "content_sha256": "162b177bf9d429d3c67ea10d5612a99a86b399a23ca87f067be5466dcd1dca4c",
+    "reason": "Exact cryptography 50.0.2 official wheel source: SSH serialization parser begin-marker byte constant, not private key material. Exact normalized input/path/rule only."
+  },
+  {
+    "path": "obq-regression-v9-v10-api-20261201.tar!blobs/sha256/1d30a239b89deef93559f91e5b31dbea2e153d07193addcf18f8adb5fa611989!usr/local/lib/python3.12/site-packages/cryptography/hazmat/primitives/serialization/__pycache__/ssh.cpython-312.pyc",
+    "rule": "private-key-header",
+    "content_sha256": "6661fbfc5462110f9e9efa49215d282266ec01d5692c530ba15435f04d406714",
+    "reason": "CPython 3.12.13 recompilation of independently public-byte-matched source obq-regression-v9-v10-api-20261201.tar!blobs/sha256/1d30a239b89deef93559f91e5b31dbea2e153d07193addcf18f8adb5fa611989!usr/local/lib/python3.12/site-packages/cryptography/hazmat/primitives/serialization/ssh.py (SHA256 162b177bf9d429d3c67ea10d5612a99a86b399a23ca87f067be5466dcd1dca4c) reproduces the complete code object recursively, including code, constants, names, positions and exception tables; compatible magic, timestamp flags and exact source-size header verified, with no execution. The public source classification carries to its exact generated constant; this review binds only this exact path/rule/hash."
+  },
+  {
+    "path": "obq-regression-v9-v10-api-20261201.tar!blobs/sha256/1d30a239b89deef93559f91e5b31dbea2e153d07193addcf18f8adb5fa611989!usr/local/lib/python3.12/site-packages/fastmcp/contrib/component_manager/README.md",
+    "rule": "curl-auth-header",
+    "content_sha256": "2ab8581d746a93a216f23fe4815eee7e6978896e8a1f08fb3d1bedf860206a85",
+    "reason": "Exact fastmcp-slim 4.1.2 official PyPI README bytes; published curl Authorization documentation with three token template placeholders, not operator credentials. Exact normalized input/path/rule only."
+  },
+  {
+    "path": "obq-regression-v9-v10-api-20261201.tar!blobs/sha256/1d30a239b89deef93559f91e5b31dbea2e153d07193addcf18f8adb5fa611989!usr/local/lib/python3.12/site-packages/fastmcp/server/auth/providers/google.py",
+    "rule": "generic-api-key",
+    "content_sha256": "e78968f8a95b6a322b73969074781396caad32ac764ad6ea7b590d55aa84a2a3",
+    "reason": "Exact fastmcp-slim 4.1.2 official PyPI Google OAuth provider module; public OAuth configuration example/default API identifiers and placeholders, not operator credentials. Exact normalized input/path/rule only."
+  },
+  {
+    "path": "obq-regression-v9-v10-api-20261201.tar!blobs/sha256/1d30a239b89deef93559f91e5b31dbea2e153d07193addcf18f8adb5fa611989!usr/local/lib/python3.12/site-packages/fastmcp/server/auth/providers/__pycache__/google.cpython-312.pyc",
+    "rule": "generic-api-key",
+    "content_sha256": "d88bedb5b1f6e7fa6989b0e97c0e58fa7675fb48114059c82faeaacf98eb1298",
+    "reason": "CPython 3.12.13 recompilation of independently public-byte-matched source obq-regression-v9-v10-api-20261201.tar!blobs/sha256/1d30a239b89deef93559f91e5b31dbea2e153d07193addcf18f8adb5fa611989!usr/local/lib/python3.12/site-packages/fastmcp/server/auth/providers/google.py (SHA256 e78968f8a95b6a322b73969074781396caad32ac764ad6ea7b590d55aa84a2a3) reproduces the complete code object recursively, including code, constants, names, positions and exception tables; compatible magic, timestamp flags and exact source-size header verified, with no execution. The public source classification carries to its exact generated constant; this review binds only this exact path/rule/hash."
+  },
+  {
+    "path": "obq-regression-v9-v10-api-20261201.tar!blobs/sha256/1d30a239b89deef93559f91e5b31dbea2e153d07193addcf18f8adb5fa611989!usr/local/lib/python3.12/site-packages/jwt/algorithms.py",
+    "rule": "generic-api-key",
+    "content_sha256": "31e174916a77d17f4ed9dbcd3b869e9264a146aaf8d97f02d9b43bf828fe0441",
+    "reason": "Exact locked official PyPI module bytes; key/private_key type annotation or key-class identifier is mistaken for a credential assignment. No secret literal at the reviewed public code locations. Exact normalized input/path/rule only."
+  },
+  {
+    "path": "obq-regression-v9-v10-api-20261201.tar!blobs/sha256/1d30a239b89deef93559f91e5b31dbea2e153d07193addcf18f8adb5fa611989!usr/local/lib/python3.12/site-packages/numpy/random/tests/test_generator_mt19937.py",
+    "rule": "generic-api-key",
+    "content_sha256": "853efa839354a0358e2d157c953e23e19ca4d4a452730b644c9d38ccad2f9931",
+    "reason": "Exact NumPy 2.5.3 official wheel test source: expected deterministic random-generator output digest strings, not API credentials. Exact normalized input/path/rule only."
+  },
+  {
+    "path": "obq-regression-v9-v10-api-20261201.tar!blobs/sha256/1d30a239b89deef93559f91e5b31dbea2e153d07193addcf18f8adb5fa611989!usr/local/lib/python3.12/site-packages/openbb_ecb/assets/ecb_cache.json.xz!ecb_cache.json",
+    "rule": "generic-api-key",
+    "content_sha256": "c99b15210b2c481b42a8159231fad2fb0fb33816a80f8320136f0a1dca83bfa1",
+    "reason": "Exact locked official OpenBB provider wheel asset and its decompressed bytes independently matched. Parsed JSON contains public statistical dataflow/structure/codelist/concept metadata maps (ECB 13, IMF 11, OECD 16 top-level fields), not operator settings; generic-api-key pattern collision in metadata. Exact normalized decompressed input/path/rule only."
+  },
+  {
+    "path": "obq-regression-v9-v10-api-20261201.tar!blobs/sha256/1d30a239b89deef93559f91e5b31dbea2e153d07193addcf18f8adb5fa611989!usr/local/lib/python3.12/site-packages/pandas/_libs/tslibs/timestamps.cpython-312-x86_64-linux-gnu.so",
+    "rule": "generic-api-key",
+    "content_sha256": "2dc1cbe1aa51341ffcbb4b30f2a1624a60470704ce0f42735721639b0c52f21a",
+    "reason": "Exact locked official PyPI platform wheel binary bytes; detector token-like instruction/symbol/data string collision in public scientific or image codec library. Whole binary raw SHA256 independently matches upstream package member. Exact normalized input/path/rule only."
+  },
+  {
+    "path": "obq-regression-v9-v10-api-20261201.tar!blobs/sha256/1d30a239b89deef93559f91e5b31dbea2e153d07193addcf18f8adb5fa611989!usr/local/lib/python3.12/site-packages/pillow.libs/libtiff-20b7e810.so.6.3.0",
+    "rule": "generic-api-key",
+    "content_sha256": "a0a3aa7d05262be2518c4981f23272aaa7441085fe144a33b3828f5ac326b00a",
+    "reason": "Exact locked official PyPI platform wheel binary bytes; detector token-like instruction/symbol/data string collision in public scientific or image codec library. Whole binary raw SHA256 independently matches upstream package member. Exact normalized input/path/rule only."
+  },
+  {
+    "path": "obq-regression-v9-v10-api-20261201.tar!blobs/sha256/1d30a239b89deef93559f91e5b31dbea2e153d07193addcf18f8adb5fa611989!usr/local/lib/python3.12/site-packages/pyarrow/_azurefs.pyx",
+    "rule": "generic-api-key",
+    "content_sha256": "c6b898d8ec521127f29b72bf747ab26c2e80668bebb2e6bacb1763117cf6124f",
+    "reason": "Exact PyArrow 25.0.1 official wheel source: published storage documentation placeholder or synthetic encryption test fixture, not operator credentials. Exact normalized input/path/rule only."
+  },
+  {
+    "path": "obq-regression-v9-v10-api-20261201.tar!blobs/sha256/1d30a239b89deef93559f91e5b31dbea2e153d07193addcf18f8adb5fa611989!usr/local/lib/python3.12/site-packages/pyarrow/_azurefs.cpython-312-x86_64-linux-gnu.so",
+    "rule": "generic-api-key",
+    "content_sha256": "c74a870e7bf8f964ca57fae90fbeedb0db7623ea834dd41bafffd2b93b016a6f",
+    "reason": "Exact locked official PyPI platform wheel binary bytes; detector token-like instruction/symbol/data string collision in public scientific or image codec library. Whole binary raw SHA256 independently matches upstream package member. Exact normalized input/path/rule only."
+  },
+  {
+    "path": "obq-regression-v9-v10-api-20261201.tar!blobs/sha256/1d30a239b89deef93559f91e5b31dbea2e153d07193addcf18f8adb5fa611989!usr/local/lib/python3.12/site-packages/pyarrow/include/arrow/vendored/xxhash/xxhash.h",
+    "rule": "generic-api-key",
+    "content_sha256": "3c31621e634be2e978034c2248b0e963d252ac34bbdd132e96bd56f5a3445bcb",
+    "reason": "Exact PyArrow 25.0.1 official wheel vendored xxhash source; local SIMD data_key arithmetic identifier expression, not a secret. Exact normalized input/path/rule only."
+  },
+  {
+    "path": "obq-regression-v9-v10-api-20261201.tar!blobs/sha256/1d30a239b89deef93559f91e5b31dbea2e153d07193addcf18f8adb5fa611989!usr/local/lib/python3.12/site-packages/pyarrow/tests/parquet/test_encryption.py",
+    "rule": "generic-api-key",
+    "content_sha256": "fa5b24a8f943228bdd7d6f0ff7360aa5a291f37ab674fe85f965877314100f2b",
+    "reason": "Exact PyArrow 25.0.1 official wheel source: published storage documentation placeholder or synthetic encryption test fixture, not operator credentials. Exact normalized input/path/rule only."
+  },
+  {
+    "path": "obq-regression-v9-v10-api-20261201.tar!blobs/sha256/1d30a239b89deef93559f91e5b31dbea2e153d07193addcf18f8adb5fa611989!usr/local/lib/python3.12/site-packages/pyjwt-2.15.1.dist-info/METADATA",
+    "rule": "jwt",
+    "content_sha256": "1ea0c9f139b8c928276b3628af165955f6f764491448a6ad8f103cdcbb382da3",
+    "reason": "Exact PyJWT 2.15.1 official wheel package documentation with published synthetic JWT usage example; token is public documentation fixture. Exact normalized input/path/rule only."
+  },
+  {
+    "path": "obq-regression-v9-v10-api-20261201.tar!blobs/sha256/1d30a239b89deef93559f91e5b31dbea2e153d07193addcf18f8adb5fa611989!usr/local/lib/python3.12/site-packages/pypdfium2/internal/consts.py",
+    "rule": "generic-api-key",
+    "content_sha256": "392066ae4081cf603658849f79fcddbdb1869619b1e4bf18de8d4c548e83b56b",
+    "reason": "Exact pypdfium2 5.14.0 official wheel source: function argument/default-prefix identifier pattern, not a credential. Exact normalized input/path/rule only."
+  },
+  {
+    "path": "obq-regression-v9-v10-api-20261201.tar!blobs/sha256/1d30a239b89deef93559f91e5b31dbea2e153d07193addcf18f8adb5fa611989!usr/local/lib/python3.12/site-packages/openbb_oecd/assets/oecd_cache.json.xz!oecd_cache.json",
+    "rule": "generic-api-key",
+    "content_sha256": "fbe85b1341381f8dedf6b4e0ceee99778379def9a1fdb952574aa823dc3246e2",
+    "reason": "Exact locked official OpenBB provider wheel asset and its decompressed bytes independently matched. Parsed JSON contains public statistical dataflow/structure/codelist/concept metadata maps (ECB 13, IMF 11, OECD 16 top-level fields), not operator settings; generic-api-key pattern collision in metadata. Exact normalized decompressed input/path/rule only."
+  },
+  {
+    "path": "obq-regression-v9-v10-api-20261201.tar!blobs/sha256/1d30a239b89deef93559f91e5b31dbea2e153d07193addcf18f8adb5fa611989!usr/local/lib/python3.12/site-packages/scipy/optimize/_highspy/_core.cpython-312-x86_64-linux-gnu.so",
+    "rule": "github-app-token",
+    "content_sha256": "fe45b5e1c44630d5ad3a6079af3958db9cae865caeaa94c4527110c60f103a28",
+    "reason": "Exact locked official PyPI platform wheel binary bytes; detector token-like instruction/symbol/data string collision in public scientific or image codec library. Whole binary raw SHA256 independently matches upstream package member. Exact normalized input/path/rule only."
+  },
+  {
+    "path": "obq-regression-v9-v10-api-20261201.tar!blobs/sha256/231f3a86e0d6e656819198f9acdaa837f578ec57cd884adbcbd707440d232083!usr/local/lib/python3.12/site-packages/google/protobuf/descriptor_pb2.py",
+    "rule": "generic-api-key",
+    "content_sha256": "3c01edd3fc6f21f4b368fdee5d6754e92c3f671629b4001ab2fa8d09adcd9587",
+    "reason": "Exact protobuf 7.36.2 official wheel generated descriptor module: serialized public schema string detector collision, not credential configuration. Exact normalized input/path/rule only."
+  },
+  {
+    "path": "obq-regression-v9-v10-api-20261201.tar!blobs/sha256/3448978d623cfb65a6420f6c20bdf6d7badde258c4bbae926121d32acfc936b9!usr/local/lib/python3.12/site-packages/authlib/oauth1/rfc5849/__pycache__/parameters.cpython-312.pyc",
+    "rule": "generic-api-key",
+    "content_sha256": "41d69e32656a482c1dfd8cb383ccb0dc50919024d3b61b2a1bbff3217fd752b4",
+    "reason": "CPython 3.12.13 recompilation of independently public-byte-matched source obq-regression-v9-v10-api-20261201.tar!blobs/sha256/1d30a239b89deef93559f91e5b31dbea2e153d07193addcf18f8adb5fa611989!usr/local/lib/python3.12/site-packages/authlib/oauth1/rfc5849/parameters.py (SHA256 f4e715270b43e0d74de23cebe23fca2b437a582aaa52f209c6d6ad0828823a60) reproduces the complete code object recursively, including code, constants, names, positions and exception tables; compatible magic, timestamp flags and exact source-size header verified, with no execution. The public source classification carries to its exact generated constant; this review binds only this exact path/rule/hash."
+  },
+  {
+    "path": "obq-regression-v9-v10-api-20261201.tar!blobs/sha256/3448978d623cfb65a6420f6c20bdf6d7badde258c4bbae926121d32acfc936b9!usr/local/lib/python3.12/site-packages/authlib/oauth1/rfc5849/parameters.py",
+    "rule": "generic-api-key",
+    "content_sha256": "f4e715270b43e0d74de23cebe23fca2b437a582aaa52f209c6d6ad0828823a60",
+    "reason": "Exact Authlib 1.9.1 official PyPI module bytes. Published OAuth RFC documentation uses synthetic protocol-example signature/token values; these findings are public documentation examples. Exact normalized input/path/rule only."
+  },
+  {
+    "path": "obq-regression-v9-v10-api-20261201.tar!blobs/sha256/3448978d623cfb65a6420f6c20bdf6d7badde258c4bbae926121d32acfc936b9!usr/local/lib/python3.12/site-packages/authlib/oauth2/rfc6749/grants/client_credentials.py",
+    "rule": "generic-api-key",
+    "content_sha256": "96c2a63fa0103fefeb9a26bf364f446ae9c6f4a118aa23d91406212fa4da0d79",
+    "reason": "Exact Authlib 1.9.1 official PyPI module bytes. Published OAuth RFC documentation uses synthetic protocol-example signature/token values; these findings are public documentation examples. Exact normalized input/path/rule only."
+  },
+  {
+    "path": "obq-regression-v9-v10-api-20261201.tar!blobs/sha256/3448978d623cfb65a6420f6c20bdf6d7badde258c4bbae926121d32acfc936b9!usr/local/lib/python3.12/site-packages/authlib/oauth2/rfc6750/token.py",
+    "rule": "generic-api-key",
+    "content_sha256": "7a4cecd216ecb6b7023ce725b8e2ba0fe80416a1899380a089ef0ecde2b6753c",
+    "reason": "Exact Authlib 1.9.1 official PyPI module bytes. Published OAuth RFC documentation uses synthetic protocol-example signature/token values; these findings are public documentation examples. Exact normalized input/path/rule only."
+  },
+  {
+    "path": "obq-regression-v9-v10-api-20261201.tar!blobs/sha256/3448978d623cfb65a6420f6c20bdf6d7badde258c4bbae926121d32acfc936b9!usr/local/lib/python3.12/site-packages/authlib/oauth2/rfc6749/grants/refresh_token.py",
+    "rule": "generic-api-key",
+    "content_sha256": "6a04803acafd874853a6679c313edd0e62580a95595de10578eb4dd34d58cc11",
+    "reason": "Exact Authlib 1.9.1 official PyPI module bytes. Published OAuth RFC documentation uses synthetic protocol-example signature/token values; these findings are public documentation examples. Exact normalized input/path/rule only."
+  },
+  {
+    "path": "obq-regression-v9-v10-api-20261201.tar!blobs/sha256/3448978d623cfb65a6420f6c20bdf6d7badde258c4bbae926121d32acfc936b9!usr/local/lib/python3.12/site-packages/authlib/oauth2/rfc6749/parameters.py",
+    "rule": "generic-api-key",
+    "content_sha256": "9ff1fdd362c78cd591e722027f7864e36910f37b32c5f5e36c3cb0c615bf6102",
+    "reason": "Exact Authlib 1.9.1 official PyPI module bytes. Published OAuth RFC documentation uses synthetic protocol-example signature/token values; these findings are public documentation examples. Exact normalized input/path/rule only."
+  },
+  {
+    "path": "obq-regression-v9-v10-api-20261201.tar!blobs/sha256/3448978d623cfb65a6420f6c20bdf6d7badde258c4bbae926121d32acfc936b9!usr/local/lib/python3.12/site-packages/authlib/oauth2/rfc6749/grants/implicit.py",
+    "rule": "generic-api-key",
+    "content_sha256": "692d4c917eda3668e1ba3a9534f8a0239e8e097ccdfa503b23cf28bae207e390",
+    "reason": "Exact Authlib 1.9.1 official PyPI module bytes. Published OAuth RFC documentation uses synthetic protocol-example signature/token values; these findings are public documentation examples. Exact normalized input/path/rule only."
+  },
+  {
+    "path": "obq-regression-v9-v10-api-20261201.tar!blobs/sha256/3448978d623cfb65a6420f6c20bdf6d7badde258c4bbae926121d32acfc936b9!usr/local/lib/python3.12/site-packages/authlib/oauth2/rfc6749/grants/resource_owner_password_credentials.py",
+    "rule": "generic-api-key",
+    "content_sha256": "5d78ca1841b0819945dae8632945930eec01b9adf8f2b8e91bfba35f4979028a",
+    "reason": "Exact Authlib 1.9.1 official PyPI module bytes. Published OAuth RFC documentation uses synthetic protocol-example signature/token values; these findings are public documentation examples. Exact normalized input/path/rule only."
+  },
+  {
+    "path": "obq-regression-v9-v10-api-20261201.tar!blobs/sha256/3448978d623cfb65a6420f6c20bdf6d7badde258c4bbae926121d32acfc936b9!usr/local/lib/python3.12/site-packages/authlib/oauth2/rfc6750/__pycache__/token.cpython-312.pyc",
+    "rule": "generic-api-key",
+    "content_sha256": "38d070643851896c8f8ee8bccd4462a38f93f9615778d440acc383b41abb2257",
+    "reason": "CPython 3.12.13 recompilation of independently public-byte-matched source obq-regression-v9-v10-api-20261201.tar!blobs/sha256/1d30a239b89deef93559f91e5b31dbea2e153d07193addcf18f8adb5fa611989!usr/local/lib/python3.12/site-packages/authlib/oauth2/rfc6750/token.py (SHA256 7a4cecd216ecb6b7023ce725b8e2ba0fe80416a1899380a089ef0ecde2b6753c) reproduces the complete code object recursively, including code, constants, names, positions and exception tables; compatible magic, timestamp flags and exact source-size header verified, with no execution. The public source classification carries to its exact generated constant; this review binds only this exact path/rule/hash."
+  },
+  {
+    "path": "obq-regression-v9-v10-api-20261201.tar!blobs/sha256/3448978d623cfb65a6420f6c20bdf6d7badde258c4bbae926121d32acfc936b9!usr/local/lib/python3.12/site-packages/authlib/oauth1/rfc5849/authorization_server.py",
+    "rule": "generic-api-key",
+    "content_sha256": "cbebc343bf7e0858c2974e55f6462a4c3845742182319f7063d4baea63239817",
+    "reason": "Exact Authlib 1.9.1 official PyPI module bytes. Published OAuth RFC documentation uses synthetic protocol-example signature/token values; these findings are public documentation examples. Exact normalized input/path/rule only."
+  },
+  {
+    "path": "obq-regression-v9-v10-api-20261201.tar!blobs/sha256/3448978d623cfb65a6420f6c20bdf6d7badde258c4bbae926121d32acfc936b9!usr/local/lib/python3.12/site-packages/authlib/oauth2/rfc6749/grants/__pycache__/client_credentials.cpython-312.pyc",
+    "rule": "generic-api-key",
+    "content_sha256": "f5c2b668a28269bb8a639ebb796ea0e556c368043a4e8cd1489214840b1f0075",
+    "reason": "CPython 3.12.13 recompilation of independently public-byte-matched source obq-regression-v9-v10-api-20261201.tar!blobs/sha256/1d30a239b89deef93559f91e5b31dbea2e153d07193addcf18f8adb5fa611989!usr/local/lib/python3.12/site-packages/authlib/oauth2/rfc6749/grants/client_credentials.py (SHA256 96c2a63fa0103fefeb9a26bf364f446ae9c6f4a118aa23d91406212fa4da0d79) reproduces the complete code object recursively, including code, constants, names, positions and exception tables; compatible magic, timestamp flags and exact source-size header verified, with no execution. The public source classification carries to its exact generated constant; this review binds only this exact path/rule/hash."
+  },
+  {
+    "path": "obq-regression-v9-v10-api-20261201.tar!blobs/sha256/3448978d623cfb65a6420f6c20bdf6d7badde258c4bbae926121d32acfc936b9!usr/local/lib/python3.12/site-packages/authlib/oauth2/rfc6749/grants/authorization_code.py",
+    "rule": "generic-api-key",
+    "content_sha256": "5201a26d069c94879634cac0592428b09aadfde5b6d0024a3d1d7e615b6a3205",
+    "reason": "Exact Authlib 1.9.1 official PyPI module bytes. Published OAuth RFC documentation uses synthetic protocol-example signature/token values; these findings are public documentation examples. Exact normalized input/path/rule only."
+  },
+  {
+    "path": "obq-regression-v9-v10-api-20261201.tar!blobs/sha256/3448978d623cfb65a6420f6c20bdf6d7badde258c4bbae926121d32acfc936b9!usr/local/lib/python3.12/site-packages/authlib/oauth2/rfc6749/grants/__pycache__/resource_owner_password_credentials.cpython-312.pyc",
+    "rule": "generic-api-key",
+    "content_sha256": "951a9ab85add66446381787b656c74490c216602b9add710365077119088586e",
+    "reason": "CPython 3.12.13 recompilation of independently public-byte-matched source obq-regression-v9-v10-api-20261201.tar!blobs/sha256/1d30a239b89deef93559f91e5b31dbea2e153d07193addcf18f8adb5fa611989!usr/local/lib/python3.12/site-packages/authlib/oauth2/rfc6749/grants/resource_owner_password_credentials.py (SHA256 5d78ca1841b0819945dae8632945930eec01b9adf8f2b8e91bfba35f4979028a) reproduces the complete code object recursively, including code, constants, names, positions and exception tables; compatible magic, timestamp flags and exact source-size header verified, with no execution. The public source classification carries to its exact generated constant; this review binds only this exact path/rule/hash."
+  },
+  {
+    "path": "obq-regression-v9-v10-api-20261201.tar!blobs/sha256/3448978d623cfb65a6420f6c20bdf6d7badde258c4bbae926121d32acfc936b9!usr/local/lib/python3.12/site-packages/authlib/oauth2/rfc6749/grants/__pycache__/implicit.cpython-312.pyc",
+    "rule": "generic-api-key",
+    "content_sha256": "c0ed143163126f6181f4377fa98c13fb3cb33ac2bef3ac45e8950c3ae2fe79ef",
+    "reason": "CPython 3.12.13 recompilation of independently public-byte-matched source obq-regression-v9-v10-api-20261201.tar!blobs/sha256/1d30a239b89deef93559f91e5b31dbea2e153d07193addcf18f8adb5fa611989!usr/local/lib/python3.12/site-packages/authlib/oauth2/rfc6749/grants/implicit.py (SHA256 692d4c917eda3668e1ba3a9534f8a0239e8e097ccdfa503b23cf28bae207e390) reproduces the complete code object recursively, including code, constants, names, positions and exception tables; compatible magic, timestamp flags and exact source-size header verified, with no execution. The public source classification carries to its exact generated constant; this review binds only this exact path/rule/hash."
+  },
+  {
+    "path": "obq-regression-v9-v10-api-20261201.tar!blobs/sha256/3448978d623cfb65a6420f6c20bdf6d7badde258c4bbae926121d32acfc936b9!usr/local/lib/python3.12/site-packages/authlib/oauth1/rfc5849/signature.py",
+    "rule": "generic-api-key",
+    "content_sha256": "47fbb0e6713c1275a1dabae79094973d5aab6512e8f1736d72189cc07dd5c530",
+    "reason": "Exact Authlib 1.9.1 official PyPI module bytes. Published OAuth RFC documentation uses synthetic protocol-example signature/token values; these findings are public documentation examples. Exact normalized input/path/rule only."
+  },
+  {
+    "path": "obq-regression-v9-v10-api-20261201.tar!blobs/sha256/3448978d623cfb65a6420f6c20bdf6d7badde258c4bbae926121d32acfc936b9!usr/local/lib/python3.12/site-packages/authlib/oauth2/rfc6749/__pycache__/parameters.cpython-312.pyc",
+    "rule": "generic-api-key",
+    "content_sha256": "b9e6c1f0fa39b2644e011388aa53618130a8aa7e316ec7dfe25046dc6c1085a2",
+    "reason": "CPython 3.12.13 recompilation of independently public-byte-matched source obq-regression-v9-v10-api-20261201.tar!blobs/sha256/1d30a239b89deef93559f91e5b31dbea2e153d07193addcf18f8adb5fa611989!usr/local/lib/python3.12/site-packages/authlib/oauth2/rfc6749/parameters.py (SHA256 9ff1fdd362c78cd591e722027f7864e36910f37b32c5f5e36c3cb0c615bf6102) reproduces the complete code object recursively, including code, constants, names, positions and exception tables; compatible magic, timestamp flags and exact source-size header verified, with no execution. The public source classification carries to its exact generated constant; this review binds only this exact path/rule/hash."
+  },
+  {
+    "path": "obq-regression-v9-v10-api-20261201.tar!blobs/sha256/3448978d623cfb65a6420f6c20bdf6d7badde258c4bbae926121d32acfc936b9!usr/local/lib/python3.12/site-packages/authlib/oauth2/rfc6749/grants/__pycache__/refresh_token.cpython-312.pyc",
+    "rule": "generic-api-key",
+    "content_sha256": "a2669c4c98d05b51f8d8911509c31c8b28c889e5a635eabfa45e9d31db3389ed",
+    "reason": "CPython 3.12.13 recompilation of independently public-byte-matched source obq-regression-v9-v10-api-20261201.tar!blobs/sha256/1d30a239b89deef93559f91e5b31dbea2e153d07193addcf18f8adb5fa611989!usr/local/lib/python3.12/site-packages/authlib/oauth2/rfc6749/grants/refresh_token.py (SHA256 6a04803acafd874853a6679c313edd0e62580a95595de10578eb4dd34d58cc11) reproduces the complete code object recursively, including code, constants, names, positions and exception tables; compatible magic, timestamp flags and exact source-size header verified, with no execution. The public source classification carries to its exact generated constant; this review binds only this exact path/rule/hash."
+  },
+  {
+    "path": "obq-regression-v9-v10-api-20261201.tar!blobs/sha256/3448978d623cfb65a6420f6c20bdf6d7badde258c4bbae926121d32acfc936b9!usr/local/lib/python3.12/site-packages/authlib/oauth2/rfc6749/grants/__pycache__/authorization_code.cpython-312.pyc",
+    "rule": "generic-api-key",
+    "content_sha256": "fe2e2eb1dc323b3cf7e2176126b348a9479424efaab26017ab186f899b221ba9",
+    "reason": "CPython 3.12.13 recompilation of independently public-byte-matched source obq-regression-v9-v10-api-20261201.tar!blobs/sha256/1d30a239b89deef93559f91e5b31dbea2e153d07193addcf18f8adb5fa611989!usr/local/lib/python3.12/site-packages/authlib/oauth2/rfc6749/grants/authorization_code.py (SHA256 5201a26d069c94879634cac0592428b09aadfde5b6d0024a3d1d7e615b6a3205) reproduces the complete code object recursively, including code, constants, names, positions and exception tables; compatible magic, timestamp flags and exact source-size header verified, with no execution. The public source classification carries to its exact generated constant; this review binds only this exact path/rule/hash."
+  },
+  {
+    "path": "obq-regression-v9-v10-api-20261201.tar!blobs/sha256/3448978d623cfb65a6420f6c20bdf6d7badde258c4bbae926121d32acfc936b9!usr/local/lib/python3.12/site-packages/authlib/oauth1/rfc5849/__pycache__/authorization_server.cpython-312.pyc",
+    "rule": "generic-api-key",
+    "content_sha256": "296bd9f58fe1be6bb26c7174b71940b6b0ab3706f08e1ab207cdfdc38237431a",
+    "reason": "CPython 3.12.13 recompilation of independently public-byte-matched source obq-regression-v9-v10-api-20261201.tar!blobs/sha256/1d30a239b89deef93559f91e5b31dbea2e153d07193addcf18f8adb5fa611989!usr/local/lib/python3.12/site-packages/authlib/oauth1/rfc5849/authorization_server.py (SHA256 cbebc343bf7e0858c2974e55f6462a4c3845742182319f7063d4baea63239817) reproduces the complete code object recursively, including code, constants, names, positions and exception tables; compatible magic, timestamp flags and exact source-size header verified, with no execution. The public source classification carries to its exact generated constant; this review binds only this exact path/rule/hash."
+  },
+  {
+    "path": "obq-regression-v9-v10-api-20261201.tar!blobs/sha256/3448978d623cfb65a6420f6c20bdf6d7badde258c4bbae926121d32acfc936b9!usr/local/lib/python3.12/site-packages/authlib/oauth1/rfc5849/__pycache__/signature.cpython-312.pyc",
+    "rule": "generic-api-key",
+    "content_sha256": "365915dc4feaca541a44e3c782946cbac2ff4b117e91c829c5ff76f52c70cc00",
+    "reason": "CPython 3.12.13 recompilation of independently public-byte-matched source obq-regression-v9-v10-api-20261201.tar!blobs/sha256/1d30a239b89deef93559f91e5b31dbea2e153d07193addcf18f8adb5fa611989!usr/local/lib/python3.12/site-packages/authlib/oauth1/rfc5849/signature.py (SHA256 47fbb0e6713c1275a1dabae79094973d5aab6512e8f1736d72189cc07dd5c530) reproduces the complete code object recursively, including code, constants, names, positions and exception tables; compatible magic, timestamp flags and exact source-size header verified, with no execution. The public source classification carries to its exact generated constant; this review binds only this exact path/rule/hash."
+  },
+  {
+    "path": "obq-regression-v9-v10-api-20261201.tar!blobs/sha256/3448978d623cfb65a6420f6c20bdf6d7badde258c4bbae926121d32acfc936b9!usr/local/lib/python3.12/site-packages/cryptography/hazmat/bindings/_rust/openssl/hpke.pyi",
+    "rule": "generic-api-key",
+    "content_sha256": "a7f8462e7e981fe11aac91755796d4b14b638a9be2100a5c4793b4b141c92ed7",
+    "reason": "Exact locked official PyPI module bytes; key/private_key type annotation or key-class identifier is mistaken for a credential assignment. No secret literal at the reviewed public code locations. Exact normalized input/path/rule only."
+  },
+  {
+    "path": "obq-regression-v9-v10-api-20261201.tar!blobs/sha256/3448978d623cfb65a6420f6c20bdf6d7badde258c4bbae926121d32acfc936b9!usr/local/lib/python3.12/site-packages/cryptography/hazmat/primitives/serialization/ssh.py",
+    "rule": "private-key-header",
+    "content_sha256": "162b177bf9d429d3c67ea10d5612a99a86b399a23ca87f067be5466dcd1dca4c",
+    "reason": "Exact cryptography 50.0.2 official wheel source: SSH serialization parser begin-marker byte constant, not private key material. Exact normalized input/path/rule only."
+  },
+  {
+    "path": "obq-regression-v9-v10-api-20261201.tar!blobs/sha256/3448978d623cfb65a6420f6c20bdf6d7badde258c4bbae926121d32acfc936b9!usr/local/lib/python3.12/site-packages/dns/dnssecalgs/mldsa.py",
+    "rule": "generic-api-key",
+    "content_sha256": "f0876697d6fddddccbcf0aa69e4e650e5c57722466c2f13789a4c5ed93386c31",
+    "reason": "Exact locked official PyPI module bytes; key/private_key type annotation or key-class identifier is mistaken for a credential assignment. No secret literal at the reviewed public code locations. Exact normalized input/path/rule only."
+  },
+  {
+    "path": "obq-regression-v9-v10-api-20261201.tar!blobs/sha256/3448978d623cfb65a6420f6c20bdf6d7badde258c4bbae926121d32acfc936b9!usr/local/lib/python3.12/site-packages/dns/dnssecalgs/eddsa.py",
+    "rule": "generic-api-key",
+    "content_sha256": "200970b24d63068b9d8ec79d9efa0447fa9214a0a93adfc5be3f5fdfef6dc7cf",
+    "reason": "Exact locked official PyPI module bytes; key/private_key type annotation or key-class identifier is mistaken for a credential assignment. No secret literal at the reviewed public code locations. Exact normalized input/path/rule only."
+  },
+  {
+    "path": "obq-regression-v9-v10-api-20261201.tar!blobs/sha256/3448978d623cfb65a6420f6c20bdf6d7badde258c4bbae926121d32acfc936b9!usr/local/lib/python3.12/site-packages/cryptography/hazmat/primitives/serialization/__pycache__/ssh.cpython-312.pyc",
+    "rule": "private-key-header",
+    "content_sha256": "6661fbfc5462110f9e9efa49215d282266ec01d5692c530ba15435f04d406714",
+    "reason": "CPython 3.12.13 recompilation of independently public-byte-matched source obq-regression-v9-v10-api-20261201.tar!blobs/sha256/1d30a239b89deef93559f91e5b31dbea2e153d07193addcf18f8adb5fa611989!usr/local/lib/python3.12/site-packages/cryptography/hazmat/primitives/serialization/ssh.py (SHA256 162b177bf9d429d3c67ea10d5612a99a86b399a23ca87f067be5466dcd1dca4c) reproduces the complete code object recursively, including code, constants, names, positions and exception tables; compatible magic, timestamp flags and exact source-size header verified, with no execution. The public source classification carries to its exact generated constant; this review binds only this exact path/rule/hash."
+  },
+  {
+    "path": "obq-regression-v9-v10-api-20261201.tar!blobs/sha256/3448978d623cfb65a6420f6c20bdf6d7badde258c4bbae926121d32acfc936b9!usr/local/lib/python3.12/site-packages/fastmcp/contrib/component_manager/README.md",
+    "rule": "curl-auth-header",
+    "content_sha256": "2ab8581d746a93a216f23fe4815eee7e6978896e8a1f08fb3d1bedf860206a85",
+    "reason": "Exact fastmcp-slim 4.1.2 official PyPI README bytes; published curl Authorization documentation with three token template placeholders, not operator credentials. Exact normalized input/path/rule only."
+  },
+  {
+    "path": "obq-regression-v9-v10-api-20261201.tar!blobs/sha256/3448978d623cfb65a6420f6c20bdf6d7badde258c4bbae926121d32acfc936b9!usr/local/lib/python3.12/site-packages/fastmcp/server/auth/providers/google.py",
+    "rule": "generic-api-key",
+    "content_sha256": "e78968f8a95b6a322b73969074781396caad32ac764ad6ea7b590d55aa84a2a3",
+    "reason": "Exact fastmcp-slim 4.1.2 official PyPI Google OAuth provider module; public OAuth configuration example/default API identifiers and placeholders, not operator credentials. Exact normalized input/path/rule only."
+  },
+  {
+    "path": "obq-regression-v9-v10-api-20261201.tar!blobs/sha256/3448978d623cfb65a6420f6c20bdf6d7badde258c4bbae926121d32acfc936b9!usr/local/lib/python3.12/site-packages/fastmcp/server/auth/providers/__pycache__/google.cpython-312.pyc",
+    "rule": "generic-api-key",
+    "content_sha256": "d88bedb5b1f6e7fa6989b0e97c0e58fa7675fb48114059c82faeaacf98eb1298",
+    "reason": "CPython 3.12.13 recompilation of independently public-byte-matched source obq-regression-v9-v10-api-20261201.tar!blobs/sha256/1d30a239b89deef93559f91e5b31dbea2e153d07193addcf18f8adb5fa611989!usr/local/lib/python3.12/site-packages/fastmcp/server/auth/providers/google.py (SHA256 e78968f8a95b6a322b73969074781396caad32ac764ad6ea7b590d55aa84a2a3) reproduces the complete code object recursively, including code, constants, names, positions and exception tables; compatible magic, timestamp flags and exact source-size header verified, with no execution. The public source classification carries to its exact generated constant; this review binds only this exact path/rule/hash."
+  },
+  {
+    "path": "obq-regression-v9-v10-api-20261201.tar!blobs/sha256/1d30a239b89deef93559f91e5b31dbea2e153d07193addcf18f8adb5fa611989!usr/local/lib/python3.12/site-packages/openbb_imf/assets/imf_cache.json.xz!imf_cache.json",
+    "rule": "generic-api-key",
+    "content_sha256": "c61f0bd5350cd8a689a949da3c5cb225c4636de0c0ee43f39d612fa485fa4b70",
+    "reason": "Exact locked official OpenBB provider wheel asset and its decompressed bytes independently matched. Parsed JSON contains public statistical dataflow/structure/codelist/concept metadata maps (ECB 13, IMF 11, OECD 16 top-level fields), not operator settings; generic-api-key pattern collision in metadata. Exact normalized decompressed input/path/rule only."
+  },
+  {
+    "path": "obq-regression-v9-v10-api-20261201.tar!blobs/sha256/3448978d623cfb65a6420f6c20bdf6d7badde258c4bbae926121d32acfc936b9!usr/local/lib/python3.12/site-packages/jwt/algorithms.py",
+    "rule": "generic-api-key",
+    "content_sha256": "31e174916a77d17f4ed9dbcd3b869e9264a146aaf8d97f02d9b43bf828fe0441",
+    "reason": "Exact locked official PyPI module bytes; key/private_key type annotation or key-class identifier is mistaken for a credential assignment. No secret literal at the reviewed public code locations. Exact normalized input/path/rule only."
+  },
+  {
+    "path": "obq-regression-v9-v10-api-20261201.tar!blobs/sha256/3448978d623cfb65a6420f6c20bdf6d7badde258c4bbae926121d32acfc936b9!usr/local/lib/python3.12/site-packages/numpy/random/tests/test_generator_mt19937.py",
+    "rule": "generic-api-key",
+    "content_sha256": "853efa839354a0358e2d157c953e23e19ca4d4a452730b644c9d38ccad2f9931",
+    "reason": "Exact NumPy 2.5.3 official wheel test source: expected deterministic random-generator output digest strings, not API credentials. Exact normalized input/path/rule only."
+  },
+  {
+    "path": "obq-regression-v9-v10-api-20261201.tar!blobs/sha256/3448978d623cfb65a6420f6c20bdf6d7badde258c4bbae926121d32acfc936b9!usr/local/lib/python3.12/site-packages/openbb_ecb/assets/ecb_cache.json.xz!ecb_cache.json",
+    "rule": "generic-api-key",
+    "content_sha256": "c99b15210b2c481b42a8159231fad2fb0fb33816a80f8320136f0a1dca83bfa1",
+    "reason": "Exact locked official OpenBB provider wheel asset and its decompressed bytes independently matched. Parsed JSON contains public statistical dataflow/structure/codelist/concept metadata maps (ECB 13, IMF 11, OECD 16 top-level fields), not operator settings; generic-api-key pattern collision in metadata. Exact normalized decompressed input/path/rule only."
+  },
+  {
+    "path": "obq-regression-v9-v10-api-20261201.tar!blobs/sha256/3448978d623cfb65a6420f6c20bdf6d7badde258c4bbae926121d32acfc936b9!usr/local/lib/python3.12/site-packages/pandas/_libs/tslibs/timestamps.cpython-312-aarch64-linux-gnu.so",
+    "rule": "generic-api-key",
+    "content_sha256": "edde83e753b9d08769eea4b38b4d10498ee9600fa1fbff6b0c37cb4c074c5f1f",
+    "reason": "Exact locked official PyPI platform wheel binary bytes; detector token-like instruction/symbol/data string collision in public scientific or image codec library. Whole binary raw SHA256 independently matches upstream package member. Exact normalized input/path/rule only."
+  },
+  {
+    "path": "obq-regression-v9-v10-api-20261201.tar!blobs/sha256/3448978d623cfb65a6420f6c20bdf6d7badde258c4bbae926121d32acfc936b9!usr/local/lib/python3.12/site-packages/pillow.libs/libtiff-0c352bdc.so.6.3.0",
+    "rule": "generic-api-key",
+    "content_sha256": "766b6763d625d9fbd13e975dbd9af24a1140daaa7f7f80923f5e7b5cd2fee5f3",
+    "reason": "Exact locked official PyPI platform wheel binary bytes; detector token-like instruction/symbol/data string collision in public scientific or image codec library. Whole binary raw SHA256 independently matches upstream package member. Exact normalized input/path/rule only."
+  },
+  {
+    "path": "obq-regression-v9-v10-api-20261201.tar!blobs/sha256/3448978d623cfb65a6420f6c20bdf6d7badde258c4bbae926121d32acfc936b9!usr/local/lib/python3.12/site-packages/pyarrow/_azurefs.pyx",
+    "rule": "generic-api-key",
+    "content_sha256": "c6b898d8ec521127f29b72bf747ab26c2e80668bebb2e6bacb1763117cf6124f",
+    "reason": "Exact PyArrow 25.0.1 official wheel source: published storage documentation placeholder or synthetic encryption test fixture, not operator credentials. Exact normalized input/path/rule only."
+  },
+  {
+    "path": "obq-regression-v9-v10-api-20261201.tar!blobs/sha256/3448978d623cfb65a6420f6c20bdf6d7badde258c4bbae926121d32acfc936b9!usr/local/lib/python3.12/site-packages/pyarrow/_azurefs.cpython-312-aarch64-linux-gnu.so",
+    "rule": "generic-api-key",
+    "content_sha256": "069278ab33d7d19adf1c7a82a13946fbabccd0c3223ef37778a3828ca756553e",
+    "reason": "Exact locked official PyPI platform wheel binary bytes; detector token-like instruction/symbol/data string collision in public scientific or image codec library. Whole binary raw SHA256 independently matches upstream package member. Exact normalized input/path/rule only."
+  },
+  {
+    "path": "obq-regression-v9-v10-api-20261201.tar!blobs/sha256/3448978d623cfb65a6420f6c20bdf6d7badde258c4bbae926121d32acfc936b9!usr/local/lib/python3.12/site-packages/pyarrow/include/arrow/vendored/xxhash/xxhash.h",
+    "rule": "generic-api-key",
+    "content_sha256": "3c31621e634be2e978034c2248b0e963d252ac34bbdd132e96bd56f5a3445bcb",
+    "reason": "Exact PyArrow 25.0.1 official wheel vendored xxhash source; local SIMD data_key arithmetic identifier expression, not a secret. Exact normalized input/path/rule only."
+  },
+  {
+    "path": "obq-regression-v9-v10-api-20261201.tar!blobs/sha256/3448978d623cfb65a6420f6c20bdf6d7badde258c4bbae926121d32acfc936b9!usr/local/lib/python3.12/site-packages/pyarrow/tests/parquet/test_encryption.py",
+    "rule": "generic-api-key",
+    "content_sha256": "fa5b24a8f943228bdd7d6f0ff7360aa5a291f37ab674fe85f965877314100f2b",
+    "reason": "Exact PyArrow 25.0.1 official wheel source: published storage documentation placeholder or synthetic encryption test fixture, not operator credentials. Exact normalized input/path/rule only."
+  },
+  {
+    "path": "obq-regression-v9-v10-api-20261201.tar!blobs/sha256/3448978d623cfb65a6420f6c20bdf6d7badde258c4bbae926121d32acfc936b9!usr/local/lib/python3.12/site-packages/openbb_oecd/assets/oecd_cache.json.xz!oecd_cache.json",
+    "rule": "generic-api-key",
+    "content_sha256": "fbe85b1341381f8dedf6b4e0ceee99778379def9a1fdb952574aa823dc3246e2",
+    "reason": "Exact locked official OpenBB provider wheel asset and its decompressed bytes independently matched. Parsed JSON contains public statistical dataflow/structure/codelist/concept metadata maps (ECB 13, IMF 11, OECD 16 top-level fields), not operator settings; generic-api-key pattern collision in metadata. Exact normalized decompressed input/path/rule only."
+  },
+  {
+    "path": "obq-regression-v9-v10-api-20261201.tar!blobs/sha256/3448978d623cfb65a6420f6c20bdf6d7badde258c4bbae926121d32acfc936b9!usr/local/lib/python3.12/site-packages/pyjwt-2.15.1.dist-info/METADATA",
+    "rule": "jwt",
+    "content_sha256": "1ea0c9f139b8c928276b3628af165955f6f764491448a6ad8f103cdcbb382da3",
+    "reason": "Exact PyJWT 2.15.1 official wheel package documentation with published synthetic JWT usage example; token is public documentation fixture. Exact normalized input/path/rule only."
+  },
+  {
+    "path": "obq-regression-v9-v10-api-20261201.tar!blobs/sha256/3448978d623cfb65a6420f6c20bdf6d7badde258c4bbae926121d32acfc936b9!usr/local/lib/python3.12/site-packages/pypdfium2/internal/consts.py",
+    "rule": "generic-api-key",
+    "content_sha256": "392066ae4081cf603658849f79fcddbdb1869619b1e4bf18de8d4c548e83b56b",
+    "reason": "Exact pypdfium2 5.14.0 official wheel source: function argument/default-prefix identifier pattern, not a credential. Exact normalized input/path/rule only."
+  },
+  {
+    "path": "obq-regression-v9-v10-api-20261201.tar!blobs/sha256/3448978d623cfb65a6420f6c20bdf6d7badde258c4bbae926121d32acfc936b9!usr/local/lib/python3.12/site-packages/scipy/linalg/_flapack.cpython-312-aarch64-linux-gnu.so",
+    "rule": "github-refresh-token",
+    "content_sha256": "34993c860386e9efafe4cbe558e4743d6d52f19d40c12836d218ae8d413e9fd5",
+    "reason": "Exact locked official PyPI platform wheel binary bytes; detector token-like instruction/symbol/data string collision in public scientific or image codec library. Whole binary raw SHA256 independently matches upstream package member. Exact normalized input/path/rule only."
+  },
+  {
+    "path": "obq-regression-v9-v10-api-20261201.tar!blobs/sha256/3448978d623cfb65a6420f6c20bdf6d7badde258c4bbae926121d32acfc936b9!usr/local/lib/python3.12/site-packages/pyarrow/libarrow_flight.so.2500",
+    "rule": "generic-api-key",
+    "content_sha256": "26df50657692f3f842eadcf2d6e036f460cd4a4e7c8ae65e3bf975a05e47809f",
+    "reason": "Exact locked official PyPI platform wheel binary bytes; detector token-like instruction/symbol/data string collision in public scientific or image codec library. Whole binary raw SHA256 independently matches upstream package member. Exact normalized input/path/rule only."
+  },
+  {
+    "path": "obq-regression-v9-v10-api-20261201.tar!blobs/sha256/3448978d623cfb65a6420f6c20bdf6d7badde258c4bbae926121d32acfc936b9!usr/local/lib/python3.12/site-packages/scipy/optimize/_highspy/_core.cpython-312-aarch64-linux-gnu.so",
+    "rule": "github-app-token",
+    "content_sha256": "2f2fb21991d131417f4549a4de5b399b9e008e26994013249aa8fdabf4d19bca",
+    "reason": "Exact locked official PyPI platform wheel binary bytes; detector token-like instruction/symbol/data string collision in public scientific or image codec library. Whole binary raw SHA256 independently matches upstream package member. Exact normalized input/path/rule only."
+  },
+  {
+    "path": "obq-regression-v9-v10-api-20261201.tar!blobs/sha256/3448978d623cfb65a6420f6c20bdf6d7badde258c4bbae926121d32acfc936b9!usr/local/lib/python3.12/site-packages/openbb_imf/assets/imf_cache.json.xz!imf_cache.json",
+    "rule": "generic-api-key",
+    "content_sha256": "c61f0bd5350cd8a689a949da3c5cb225c4636de0c0ee43f39d612fa485fa4b70",
+    "reason": "Exact locked official OpenBB provider wheel asset and its decompressed bytes independently matched. Parsed JSON contains public statistical dataflow/structure/codelist/concept metadata maps (ECB 13, IMF 11, OECD 16 top-level fields), not operator settings; generic-api-key pattern collision in metadata. Exact normalized decompressed input/path/rule only."
+  },
+  {
+    "path": "obq-regression-v9-v10-api-20261201.tar!blobs/sha256/61d2eb5d6f4348b9122ae4bdcb42f474b51cb47fcba98be553ecf784a7e0609e!usr/lib/aarch64-linux-gnu/libssh2.so.1.0.1",
+    "rule": "generic-api-key",
+    "content_sha256": "eedc387de0116e1143f526f3b5600cfb4e5be08197af1df7cd1a6fa09434bfaa",
+    "reason": "Exact official Debian libssh2-1t64 1.11.1-1+deb13u2 library bytes: SSH key parser marker and API symbol/string detector collisions. No complete embedded ASCII PEM private key block. Exact normalized input/rule only; package hash and member byte hash independently verified."
+  },
+  {
+    "path": "obq-regression-v9-v10-api-20261201.tar!blobs/sha256/61d2eb5d6f4348b9122ae4bdcb42f474b51cb47fcba98be553ecf784a7e0609e!usr/lib/aarch64-linux-gnu/libssh2.so.1.0.1",
+    "rule": "private-key-header",
+    "content_sha256": "eedc387de0116e1143f526f3b5600cfb4e5be08197af1df7cd1a6fa09434bfaa",
+    "reason": "Exact official Debian libssh2-1t64 1.11.1-1+deb13u2 library bytes: SSH key parser marker and API symbol/string detector collisions. No complete embedded ASCII PEM private key block. Exact normalized input/rule only; package hash and member byte hash independently verified."
+  },
+  {
+    "path": "obq-regression-v9-v10-api-20261201.tar!blobs/sha256/61d2eb5d6f4348b9122ae4bdcb42f474b51cb47fcba98be553ecf784a7e0609e!usr/lib/aarch64-linux-gnu/libgnutls.so.30.40.3",
+    "rule": "private-key",
+    "content_sha256": "4b8e3cf2d5f30edb20b8533b5e672518b52fb223bb61a640ef9fee4163c1b46f",
+    "reason": "Exact official Debian libgnutls30t64 3.8.9-3+deb13u4 package binary. Every complete embedded private PEM block independently byte-matches public GnuTLS 3.8.9 lib/crypto-selftests-pk.c C string constants (24 blocks checked across both architecture files). These are published cryptographic self-test vectors/parser labels, not operator credentials. See gnutls-vector-provenance.json; exact normalized input and this rule only."
+  },
+  {
+    "path": "obq-regression-v9-v10-api-20261201.tar!blobs/sha256/61d2eb5d6f4348b9122ae4bdcb42f474b51cb47fcba98be553ecf784a7e0609e!usr/lib/aarch64-linux-gnu/libgnutls.so.30.40.3",
+    "rule": "private-key-header",
+    "content_sha256": "4b8e3cf2d5f30edb20b8533b5e672518b52fb223bb61a640ef9fee4163c1b46f",
+    "reason": "Exact official Debian libgnutls30t64 3.8.9-3+deb13u4 package binary. Every complete embedded private PEM block independently byte-matches public GnuTLS 3.8.9 lib/crypto-selftests-pk.c C string constants (24 blocks checked across both architecture files). These are published cryptographic self-test vectors/parser labels, not operator credentials. See gnutls-vector-provenance.json; exact normalized input and this rule only."
+  },
+  {
+    "path": "obq-regression-v9-v10-api-20261201.tar!blobs/sha256/75feb6bcacd3f9ccc2243452bc32577213ba2ecfe426156b4c8e0fe8e25e5e6e!usr/lib/x86_64-linux-gnu/libssh2.so.1.0.1",
+    "rule": "generic-api-key",
+    "content_sha256": "389f3fc5985249f09915e0061395a18fe7cec5aa05dca109a116ce45d7ee9d95",
+    "reason": "Exact official Debian libssh2-1t64 1.11.1-1+deb13u2 library bytes: SSH key parser marker and API symbol/string detector collisions. No complete embedded ASCII PEM private key block. Exact normalized input/rule only; package hash and member byte hash independently verified."
+  },
+  {
+    "path": "obq-regression-v9-v10-api-20261201.tar!blobs/sha256/75feb6bcacd3f9ccc2243452bc32577213ba2ecfe426156b4c8e0fe8e25e5e6e!usr/lib/x86_64-linux-gnu/libssh2.so.1.0.1",
+    "rule": "private-key-header",
+    "content_sha256": "389f3fc5985249f09915e0061395a18fe7cec5aa05dca109a116ce45d7ee9d95",
+    "reason": "Exact official Debian libssh2-1t64 1.11.1-1+deb13u2 library bytes: SSH key parser marker and API symbol/string detector collisions. No complete embedded ASCII PEM private key block. Exact normalized input/rule only; package hash and member byte hash independently verified."
+  },
+  {
+    "path": "obq-regression-v9-v10-api-20261201.tar!blobs/sha256/75feb6bcacd3f9ccc2243452bc32577213ba2ecfe426156b4c8e0fe8e25e5e6e!usr/lib/x86_64-linux-gnu/libgnutls.so.30.40.3",
+    "rule": "private-key",
+    "content_sha256": "1ac39ade44a0da15630d08964d1a7b505cdcf5591d91b3497a4d57d145ede72b",
+    "reason": "Exact official Debian libgnutls30t64 3.8.9-3+deb13u4 package binary. Every complete embedded private PEM block independently byte-matches public GnuTLS 3.8.9 lib/crypto-selftests-pk.c C string constants (24 blocks checked across both architecture files). These are published cryptographic self-test vectors/parser labels, not operator credentials. See gnutls-vector-provenance.json; exact normalized input and this rule only."
+  },
+  {
+    "path": "obq-regression-v9-v10-api-20261201.tar!blobs/sha256/75feb6bcacd3f9ccc2243452bc32577213ba2ecfe426156b4c8e0fe8e25e5e6e!usr/lib/x86_64-linux-gnu/libgnutls.so.30.40.3",
+    "rule": "private-key-header",
+    "content_sha256": "1ac39ade44a0da15630d08964d1a7b505cdcf5591d91b3497a4d57d145ede72b",
+    "reason": "Exact official Debian libgnutls30t64 3.8.9-3+deb13u4 package binary. Every complete embedded private PEM block independently byte-matches public GnuTLS 3.8.9 lib/crypto-selftests-pk.c C string constants (24 blocks checked across both architecture files). These are published cryptographic self-test vectors/parser labels, not operator credentials. See gnutls-vector-provenance.json; exact normalized input and this rule only."
+  },
+  {
+    "path": "obq-regression-v9-v10-api-20261201.tar!blobs/sha256/8227a1264c7ff2f8bd125b585e62c1cec77dd2099c985c33e08d34292d06144f!usr/lib/aarch64-linux-gnu/libnettle.so.8.10",
+    "rule": "generic-api-key",
+    "content_sha256": "1b76520a163432a1a1495e4c7d94a1765d8695287689a523bbf338fab5bb46e9",
+    "reason": "Independently downloaded digest-pinned official python:3.12-slim base layer binary bytes; generic-api-key pattern collides with compiled public library/program strings. Registry layer/diff_id and exact binary SHA256 verified; exact normalized input/rule only."
+  },
+  {
+    "path": "obq-regression-v9-v10-api-20261201.tar!blobs/sha256/8e2be503717272d4f4f0e02e726fa56ede53bceb1951faa0a968b4a7a64b56e3!usr/bin/openssl",
+    "rule": "generic-api-key",
+    "content_sha256": "132b52ba1a1d60185b7807253bdac2d2aa63d1ce09e94470fb5f9edca6089dfc",
+    "reason": "Independently downloaded digest-pinned official python:3.12-slim base layer binary bytes; generic-api-key pattern collides with compiled public library/program strings. Registry layer/diff_id and exact binary SHA256 verified; exact normalized input/rule only."
+  },
+  {
+    "path": "obq-regression-v9-v10-api-20261201.tar!blobs/sha256/ec5ef3f1cbefdce6c6ac6574e6609310d57e2baab89df410bf30228f5f567273!usr/bin/openssl",
+    "rule": "generic-api-key",
+    "content_sha256": "dd374e1a1bc7cc6aa9bfffe05a5c8863b45194290e260acec3293d57b5ad466f",
+    "reason": "Independently downloaded digest-pinned official python:3.12-slim base layer binary bytes; generic-api-key pattern collides with compiled public library/program strings. Registry layer/diff_id and exact binary SHA256 verified; exact normalized input/rule only."
+  },
+  {
+    "path": "obq-regression-v9-v10-api-20261201.tar!blobs/sha256/1b21d41c00c62cfc280121b3ef3c8f322ff46dd6dd4b8f67b73550c244f432af",
+    "rule": "generic-api-key",
+    "content_sha256": "1b21d41c00c62cfc280121b3ef3c8f322ff46dd6dd4b8f67b73550c244f432af",
+    "reason": "Exact image configuration JSON. Its GPG_KEY is byte-identical to the public Python release-signing fingerprint in independently verified pinned official python:3.12-slim base config sha256:04e0b4721883a7b878e91662548cd04ddbc2f256cfa86f43920b92557198c1c3. Renaming only that public field spelling leaves zero credential findings under unchanged rules; full config hash binds every other field. Not a credential exemption for environment variables, labels or changed configs."
+  },
+  {
+    "path": "obq-regression-v9-v10-api-20261201.tar!blobs/sha256/5ca61576e079ba2a0bc4240a5f311667b49344dab62919a7c315473da2ec6d92",
+    "rule": "generic-api-key",
+    "content_sha256": "5ca61576e079ba2a0bc4240a5f311667b49344dab62919a7c315473da2ec6d92",
+    "reason": "Exact image configuration JSON. Its GPG_KEY is byte-identical to the public Python release-signing fingerprint in independently verified pinned official python:3.12-slim base config sha256:414a398990af718f018ff9c23cea0e7489b7986eb54f2b1d7cc874c99ebc7364. Renaming only that public field spelling leaves zero credential findings under unchanged rules; full config hash binds every other field. Not a credential exemption for environment variables, labels or changed configs."
+  },
+  {
+    "path": "obq-regression-v9-v10-api-20261201.tar!blobs/sha256/6bd7ee9c4c582182d483b902a641e06b58900b8efac06e53e9e3132b306f573e",
+    "rule": "generic-api-key",
+    "content_sha256": "6bd7ee9c4c582182d483b902a641e06b58900b8efac06e53e9e3132b306f573e",
+    "reason": "Exact image configuration JSON. Its GPG_KEY is byte-identical to the public Python release-signing fingerprint in independently verified pinned official python:3.12-slim base config sha256:414a398990af718f018ff9c23cea0e7489b7986eb54f2b1d7cc874c99ebc7364. Renaming only that public field spelling leaves zero credential findings under unchanged rules; full config hash binds every other field. Not a credential exemption for environment variables, labels or changed configs."
+  },
+  {
+    "path": "obq-regression-v9-v10-api-20261201.tar!blobs/sha256/913b1ef5d14bfbab986478ed6d321557ae7c11b3ec63cc3a202566efd7cc9061",
+    "rule": "generic-api-key",
+    "content_sha256": "913b1ef5d14bfbab986478ed6d321557ae7c11b3ec63cc3a202566efd7cc9061",
+    "reason": "Exact image configuration JSON. Its GPG_KEY is byte-identical to the public Python release-signing fingerprint in independently verified pinned official python:3.12-slim base config sha256:04e0b4721883a7b878e91662548cd04ddbc2f256cfa86f43920b92557198c1c3. Renaming only that public field spelling leaves zero credential findings under unchanged rules; full config hash binds every other field. Not a credential exemption for environment variables, labels or changed configs."
+  },
+  {
+    "path": "obq-regression-v9-v10-api-20261201.tar!blobs/sha256/994ff9e828a50587574e72a5e3cd4870aabde6447d150142eb47e3a409fe0922",
+    "rule": "generic-api-key",
+    "content_sha256": "994ff9e828a50587574e72a5e3cd4870aabde6447d150142eb47e3a409fe0922",
+    "reason": "Exact image configuration JSON. Its GPG_KEY is byte-identical to the public Python release-signing fingerprint in independently verified pinned official python:3.12-slim base config sha256:414a398990af718f018ff9c23cea0e7489b7986eb54f2b1d7cc874c99ebc7364. Renaming only that public field spelling leaves zero credential findings under unchanged rules; full config hash binds every other field. Not a credential exemption for environment variables, labels or changed configs."
+  },
+  {
+    "path": "obq-regression-v9-v10-api-20261201.tar!blobs/sha256/99f9b64fa8806b887a597b62b9cdad4db97e2ff4441944aab9c839879fc791fa",
+    "rule": "generic-api-key",
+    "content_sha256": "99f9b64fa8806b887a597b62b9cdad4db97e2ff4441944aab9c839879fc791fa",
+    "reason": "Exact image configuration JSON. Its GPG_KEY is byte-identical to the public Python release-signing fingerprint in independently verified pinned official python:3.12-slim base config sha256:04e0b4721883a7b878e91662548cd04ddbc2f256cfa86f43920b92557198c1c3. Renaming only that public field spelling leaves zero credential findings under unchanged rules; full config hash binds every other field. Not a credential exemption for environment variables, labels or changed configs."
+  },
+  {
+    "path": "obq-regression-v9-v10-api-20261201.tar!blobs/sha256/acc8024fe03cf02117df37149ed7429914385b167d5432c249d8977a87958b4e",
+    "rule": "generic-api-key",
+    "content_sha256": "acc8024fe03cf02117df37149ed7429914385b167d5432c249d8977a87958b4e",
+    "reason": "Exact image configuration JSON. Its GPG_KEY is byte-identical to the public Python release-signing fingerprint in independently verified pinned official python:3.12-slim base config sha256:414a398990af718f018ff9c23cea0e7489b7986eb54f2b1d7cc874c99ebc7364. Renaming only that public field spelling leaves zero credential findings under unchanged rules; full config hash binds every other field. Not a credential exemption for environment variables, labels or changed configs."
+  },
+  {
+    "path": "obq-regression-v9-v10-api-20261201.tar!blobs/sha256/f8377b90f7a5306febe68d7b16943cbd966beda4c347eadc21f40799785a6a4e",
+    "rule": "generic-api-key",
+    "content_sha256": "f8377b90f7a5306febe68d7b16943cbd966beda4c347eadc21f40799785a6a4e",
+    "reason": "Exact image configuration JSON. Its GPG_KEY is byte-identical to the public Python release-signing fingerprint in independently verified pinned official python:3.12-slim base config sha256:04e0b4721883a7b878e91662548cd04ddbc2f256cfa86f43920b92557198c1c3. Renaming only that public field spelling leaves zero credential findings under unchanged rules; full config hash binds every other field. Not a credential exemption for environment variables, labels or changed configs."
+  },
+  {
+    "path": "obq-regression-v9-v10-api-20261201.tar!blobs/sha256/1d15ee7cfaac2acd32d91085824e7bb55ec8c9c1a77ef40fe0f3b089cdfbed81!tmp/provider-fixes/original-sha256.json",
+    "rule": "generic-api-key",
+    "content_sha256": "35bdc68003897ab8069c12a81190cd7c1ff1d1a9472d7d181fca734192f769a6",
+    "reason": "Exact committed public provider source-integrity manifest at e60e9e34db5d1562fa5019ff51e4f5c7884959d3:provider-fixes/original-sha256.json, byte-identical to image layer. Every non-null value independently validated as lowercase64-hex content SHA256; null means a new overlay file absent upstream; every key a project-relative module/asset path. Generic detector matches key/auth path names beside content hashes, not credential configuration. Only this exact path/rule/complete normalized content."
+  },
+  {
+    "path": "obq-regression-v9-v10-api-20261201.tar!blobs/sha256/d07f416951a4fd1fafb8a5feac8c22e0a506971aa3e043f7b68cba8c08b4ae01!tmp/provider-fixes/original-sha256.json",
+    "rule": "generic-api-key",
+    "content_sha256": "35bdc68003897ab8069c12a81190cd7c1ff1d1a9472d7d181fca734192f769a6",
+    "reason": "Exact committed public provider source-integrity manifest at e60e9e34db5d1562fa5019ff51e4f5c7884959d3:provider-fixes/original-sha256.json, byte-identical to image layer. Every non-null value independently validated as lowercase64-hex content SHA256; null means a new overlay file absent upstream; every key a project-relative module/asset path. Generic detector matches key/auth path names beside content hashes, not credential configuration. Only this exact path/rule/complete normalized content."
+  },
+  {
     "path": "v9/eodhd/source.json",
     "rule": "generic-api-key",
     "content_sha256": "957b755fb86ebf2ae3c828021cd106ddd894db0d8bd2eb277dc8f7f2596b8328",
