@@ -5,7 +5,7 @@ RUN python -m pip install pip==26.2.0 hatchling==1.32.4 packaging==26.3 pathspec
 COPY v3/videos/source /videos
 COPY v3/econdb/source /econdb
 RUN python -m pip wheel --no-deps --no-build-isolation --wheel-dir /wheels /videos /econdb
-# v9: openbq-eodhd 9.0.1 (Adventures-OpenBQ/openbq-eodhd commit in source.json: bdobb-dev/openbb-docker's openbb-eodhd v9.6.3,
+# v9: openbq-eodhd 9.0.3 (Adventures-OpenBQ/openbq-eodhd v9.0.3, commit in source.json: release/v9 plus option chains; bdobb-dev/openbb-docker's openbb-eodhd v9.6.3,
 # fixes through v9.6.6, renamed, plus the v9 review fixes; v9/eodhd/source.json), with the official
 # EODHD SDK vendored at openbq_eodhd/_vendor/eodhd.
 COPY v9/eodhd/source /eodhd
@@ -36,7 +36,7 @@ RUN python -m pip install pip==26.2.0
 COPY --from=extensions-build /wheels/openbb_videos-3.0.1-py3-none-any.whl /wheels/openbb_econdb-1.0.0+openbq.1-py3-none-any.whl /tmp/ext/
 # v9: EODHD provider extension, served as obb.eodhd.* (/api/v1/eodhd/*) with its "EODHD" app (the v3
 # stage builds FROM api, so it has it too). Its dependencies (numpy, pandas, requests, rich) are all in requirements.lock, so --no-deps.
-COPY --from=extensions-build /wheels/openbq_eodhd-9.0.1-py3-none-any.whl /tmp/ext/
+COPY --from=extensions-build /wheels/openbq_eodhd-9.0.3-py3-none-any.whl /tmp/ext/
 RUN python -m pip install --no-deps /tmp/ext/*.whl && python -m pip check && openbb-build && rm -rf /tmp/ext
 COPY v3/videos/verify.py /tmp/ext-verify/videos.py
 COPY v3/econdb/verify.py /tmp/ext-verify/econdb/verify.py

@@ -5,6 +5,7 @@ from openbq_yfinance.routers.calendar import router as calendar_router
 from openbq_yfinance.routers.corporate_actions import router as corporate_actions_router
 from openbq_yfinance.routers.crypto import router as crypto_router
 from openbq_yfinance.routers.currency import router as currency_router
+from openbq_yfinance.routers.derivatives import router as derivatives_router
 from openbq_yfinance.routers.equity import router as equity_router
 from openbq_yfinance.routers.estimates import router as estimates_router
 from openbq_yfinance.routers.etf import router as etf_router
@@ -26,6 +27,7 @@ router.include_router(calendar_router)
 router.include_router(corporate_actions_router)
 router.include_router(crypto_router)
 router.include_router(currency_router)
+router.include_router(derivatives_router)
 router.include_router(equity_router)
 router.include_router(estimates_router)
 router.include_router(etf_router)
