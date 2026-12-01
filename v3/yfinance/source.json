@@ -1,8 +1,10 @@
 {
   "repository": "https://github.com/Adventures-OpenBQ/openbq-yfinance.git",
   "tag": "v3.0.0",
-  "commit": "11ea134ed11fba5c7296be52ea14a250cf0a5ea6",
+  "branch": "claude/v3.0.0-standard-models",
+  "commit": "0f42a322b8272499a5dc582f61faa74308e72b82",
   "version": "3.0.0",
+  "changes_since_tag": "standard OptionsChains (with the whole-chain chains_long fetcher it reuses) and standard IncomeStatement, BalanceSheet and CashFlowStatement, backported from main; the version number is unchanged",
   "sdk": "yfinance==1.7.0",
   "license": "Apache-2.0"
 }
