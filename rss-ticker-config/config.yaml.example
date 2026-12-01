@@ -21,6 +21,16 @@ max_concurrent_polls: 8
 # is what decides who can reach the port. There is no authentication.
 bind_host: 0.0.0.0
 
+# /widgets.json always publishes one "RSS news" newsfeed widget (OpenBB's documented
+# shape, served by /api/newsfeed). It reads the feeds a live News card is following.
+#
+# Browser origins allowed to read this server besides bdobb's own and OpenBB Workspace's
+# (https://pro.openbb.co), which are built in. Name any other Workspace-compatible page:
+# scheme and host, optional port, no path, no wildcard. This is what a page may read,
+# not who may connect.
+# extra_origins:
+#   - https://workspace.example
+
 # Live TV, off until you list channels. Uncomment and edit: each channel is a YouTube
 # @handle whose /live page the server checks on demand (cached 5 minutes). The first is
 # the widget's default. With channels listed, /widgets.json publishes one "Live TV"
