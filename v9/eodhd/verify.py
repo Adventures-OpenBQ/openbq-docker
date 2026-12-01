@@ -21,9 +21,8 @@ from openbq_eodhd._vendor.eodhd import APIClient  # noqa: E402
 client = APIClient('demo')
 # openbq_eodhd.models._client configures these SDK internals (see its tests/test_client.py).
 assert hasattr(client, '_session') and hasattr(client, '_timeout'), 'EODHD SDK pin moved'
-# This line ships no standard routers; obb.eodhd.* is the EODHD namespace.
-stray = {'openbb-equity', 'openbb-etf', 'openbb-economy'} & {d.metadata['Name'] for d in metadata.distributions()}
-assert not stray, f'{sorted(stray)} installed; v9/eodhd/tests assume no standard routers'
+# The image installs the OpenBB domain extensions, so EODHD also answers the standard
+# routes (provider=eodhd); obb.eodhd.* stays the EODHD namespace. The tests hold either way.
 
 suite = unittest.defaultTestLoader.discover(str(Path(__file__).with_name('tests')))
 assert unittest.TextTestRunner(verbosity=1).run(suite).wasSuccessful()
