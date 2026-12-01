@@ -16,7 +16,7 @@ class TmxScreenerBuilderExcludedTest(unittest.TestCase):
         openapi = app.openapi()
         widgets = build_json(openapi, [])
         self.assertIn("/api/v1/tmx/equity/screener_builder/view", openapi["paths"])
-        self.assertIn("tmx_equity_screener_tmx_obb", widgets)
+        self.assertIn("equity_screener_tmx_obb", widgets)
         self.assertFalse(BUILDER in widgets)
 
     def test_apps_json_does_not_reference_it(self):

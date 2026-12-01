@@ -66,7 +66,7 @@ def test_bls_bulk_probe_uses_the_backend_example_without_a_key():
         pytest.fail("the keyless probe must not call the vendor directly")
 
     def backend(request):
-        assert request.url.path == "/api/v1/bls/series"
+        assert request.url.path == "/api/v1/economy/survey/bls_series"
         assert dict(request.url.params) == {"provider": "bls", "symbol": "CUUR0000SA0"}
         return httpx.Response(200, json={"results": [{"value": 1}]})
 

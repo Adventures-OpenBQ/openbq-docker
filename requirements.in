@@ -21,6 +21,18 @@ openbb-oecd==2.0.0
 openbb-sec==2.0.0
 openbb-tmx==2.0.0
 openbb-news==2.0.0
+# The OpenBB domain extensions: the standard routes with a provider choice,
+# derivatives' options surface and commodity's USDA bulletins. With them installed, the
+# providers above serve those commands there instead of on their own /<provider>/ routes.
+openbb-commodity==2.0.0
+openbb-crypto==2.0.0
+openbb-currency==2.0.0
+openbb-derivatives==2.0.0
+openbb-economy==2.0.0
+openbb-equity==2.0.0
+openbb-etf==2.0.0
+openbb-fixedincome==2.0.0
+openbb-index==2.0.0
 openbb-econometrics==2.0.0
 openbb-quantitative==2.0.0
 openbb-technical==2.0.1

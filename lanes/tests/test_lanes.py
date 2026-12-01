@@ -435,10 +435,15 @@ class SsrmCatalogTest(unittest.IsolatedAsyncioTestCase):
 
     def test_committed_legacy_ssrm_routes_remain_available(self):
         routes = openbq_lanes._load_ssrm_widgets(Path(__file__).parent.parent / "ssrm_widgets.json")
-        self.assertEqual(routes["/api/v1/cftc/swap_trades"], "cftc_swap_trades_cftc_obb")
-        self.assertEqual(routes["/api/v1/finra/fixedincome/bonds"], "finra_fixedincome_bonds_finra_obb")
+        self.assertEqual(routes["/api/v1/cftc/swap_trades"], ("cftc_swap_trades_cftc_obb",))
+        self.assertEqual(routes["/api/v1/finra/fixedincome/bonds"], ("finra_fixedincome_bonds_finra_obb",))
         self.assertEqual(routes["/api/v1/federal_reserve/ffiec/institution_structure"],
-                         "ffiec_institution_structure_federal_reserve_obb")
+                         ("ffiec_institution_structure_federal_reserve_obb",))
+        # Standard routes with openbb-fixedincome installed: one route, one widget per provider.
+        self.assertEqual(routes["/api/v1/fixedincome/corporate/bond_prices"],
+                         ("fixedincome_corporate_bond_prices_tmx_obb", "fixedincome_corporate_bond_prices_finra_obb"))
+        self.assertEqual(routes["/api/v1/economy/shipping/chokepoint_volume"],
+                         ("economy_shipping_chokepoint_volume_imf_obb",))
 
 
     async def test_eia_paging_widgets_use_the_committed_ssrm_routes(self):
@@ -455,7 +460,7 @@ class SsrmCatalogTest(unittest.IsolatedAsyncioTestCase):
             'eia_petroleum_imports_exports_and_movements_movements_by_tanker_and_barge_between_pad_districts_eia_obb': '/api/v1/eia/petroleum/imports_exports_and_movements/movements_by_tanker_and_barge_between_pad_districts',
             'eia_natural_gas_prices_natural_gas_prices_eia_obb': '/api/v1/eia/natural_gas/prices/natural_gas_prices',
             'eia_petroleum_prices_weekly_retail_gasoline_and_diesel_prices_eia_obb': '/api/v1/eia/petroleum/prices/weekly_retail_gasoline_and_diesel_prices',
-            'eia_petroleum_status_report_eia_obb': '/api/v1/eia/petroleum_status_report',
+            'commodity_petroleum_status_report_eia_obb': '/api/v1/commodity/petroleum_status_report',
             'eia_natural_gas_summary_natural_gas_summary_eia_obb': '/api/v1/eia/natural_gas/summary/natural_gas_summary',
             'eia_electricity_electric_power_operations_eia_obb': '/api/v1/eia/electricity/electric_power_operations',
             'eia_natural_gas_production_natural_gas_gross_withdrawals_and_production_eia_obb': '/api/v1/eia/natural_gas/production/natural_gas_gross_withdrawals_and_production',
@@ -602,6 +607,18 @@ class SsrmRowsTest(unittest.IsolatedAsyncioTestCase):
                     for n in range(6)])
         self.assertEqual({r.status_code for r in replies}, {200})
         self.assertEqual(peak[0], openbq_lanes.SSRM_SLOTS)
+
+    async def test_shared_route_pages_the_named_providers_widget(self):
+        openbq_lanes.SSRM_ROUTES = {"/api/v1/listed/data": ("listed_tmx_obb", "listed_finra_obb")}
+        app = self.app()
+        async with self.client(app) as c:
+            none = await c.post("/api/v1/listed/data/ssrm", json=self.req())
+            other = await c.post("/api/v1/listed/data/ssrm?provider=sec", json=self.req())
+            named = await c.post("/api/v1/listed/data/ssrm?provider=finra", json=self.req())
+        self.assertEqual((none.status_code, other.status_code), (400, 400))
+        self.assertEqual(none.json(), {"detail": openbq_lanes._SSRM_PROVIDER})
+        self.assertEqual(named.status_code, 200)
+        self.assertEqual(named.json()["rowCount"], 3)
 
     async def test_first_page_sorted_and_counted(self):
         app = self.app()
@@ -1508,3 +1525,32 @@ class FixtureTest(unittest.IsolatedAsyncioTestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SsrmSharedRouteTest(unittest.TestCase):
+    def setUp(self):
+        self.addCleanup(setattr, openbq_lanes, "SSRM_ROUTES", openbq_lanes.SSRM_ROUTES)
+
+    def test_loader_keeps_every_id_listed_for_a_route(self):
+        with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as f:
+            json.dump([{"id": "a_tmx_obb", "route": "/api/v1/x"}, {"id": "a_finra_obb", "route": "/api/v1/x"},
+                       {"id": "b_obb", "route": "/api/v1/y"}, {"id": 3, "route": "/api/v1/z"}], f)
+        self.addCleanup(os.unlink, f.name)
+        self.assertEqual(openbq_lanes._load_ssrm_widgets(f.name),
+                         {"/api/v1/x": ("a_tmx_obb", "a_finra_obb"), "/api/v1/y": ("b_obb",)})
+
+    def test_route_widget_picks_by_provider_and_takes_a_lone_id(self):
+        openbq_lanes.SSRM_ROUTES = {"/x": ("p_tmx_obb", "p_finra_obb"), "/y": "q_obb"}
+        self.assertEqual(openbq_lanes._route_widget("/x", "finra"), "p_finra_obb")
+        self.assertEqual(openbq_lanes._route_widget("/x", "tmx"), "p_tmx_obb")
+        self.assertIsNone(openbq_lanes._route_widget("/x", None))
+        self.assertIsNone(openbq_lanes._route_widget("/x", "sec"))
+        self.assertEqual(openbq_lanes._route_widget("/y", None), "q_obb")
+
+    def test_every_widget_on_a_shared_route_becomes_an_ssrm_table(self):
+        openbq_lanes.SSRM_ROUTES = {"/api/v1/x": ("p_tmx_obb", "p_finra_obb")}
+        body = json.dumps({w: {"name": w, "type": "table", "endpoint": "/api/v1/x"} for w in ("p_tmx_obb", "p_finra_obb")})
+        with mock.patch.object(openbq_lanes, "_fixture_widgets", return_value={}):
+            out = json.loads(openbq_lanes._rewrite_widgets(body.encode()))
+        for w in ("p_tmx_obb", "p_finra_obb"):
+            self.assertEqual((out[w]["type"], out[w]["endpoint"]), ("ssrm_table", "/api/v1/x/ssrm"))
