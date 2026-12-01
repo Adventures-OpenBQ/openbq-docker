@@ -116,32 +116,6 @@ if not EQUITY_INSTALLED:
         """Company profile, sector, and reference data."""
         return await OBBject.from_query(OBBQuery(**locals()))
 
-    @router.command(
-        model="TmxEquityHistorical",
-        widget_config={
-            "name": "TMX Historical Price",
-            "description": "Historical prices, charted over the TMX quote feed.",
-            "category": "Markets",
-            "type": "advanced_charting",
-            "endpoint": "api/v1/tmx/udf",
-            "gridData": {"w": 40, "h": 20},
-            "data": {"defaultSymbol": "AC", "updateFrequency": 60000},
-        },
-        examples=[
-            APIEx(
-                description="Daily price history.",
-                parameters={"symbol": "AC", "provider": "tmx"},
-            )
-        ],
-    )
-    async def historical(
-        cc: CommandContext,
-        provider_choices: ProviderChoices,
-        standard_params: StandardParams,
-        extra_params: ExtraParams,
-    ) -> OBBject:
-        """Historical prices for any listed instrument."""
-        return await OBBject.from_query(OBBQuery(**locals()))
 
     @router.command(
         model="TmxCompanyFilings",
@@ -650,3 +624,32 @@ router.api_router.add_api_route(
         }
     },
 )
+
+
+# The TradingView chart (advanced_charting over /tmx/udf) has no standard-route equivalent, so it stays on the TMX route whatever is installed.
+@router.command(
+    model="TmxEquityHistorical",
+    widget_config={
+        "name": "TMX Historical Price",
+        "description": "Historical prices, charted over the TMX quote feed.",
+        "category": "Markets",
+        "type": "advanced_charting",
+        "endpoint": "api/v1/tmx/udf",
+        "gridData": {"w": 40, "h": 20},
+        "data": {"defaultSymbol": "AC", "updateFrequency": 60000},
+    },
+    examples=[
+        APIEx(
+            description="Daily price history.",
+            parameters={"symbol": "AC", "provider": "tmx"},
+        )
+    ],
+)
+async def historical(
+    cc: CommandContext,
+    provider_choices: ProviderChoices,
+    standard_params: StandardParams,
+    extra_params: ExtraParams,
+) -> OBBject:
+    """Historical prices for any listed instrument."""
+    return await OBBject.from_query(OBBQuery(**locals()))

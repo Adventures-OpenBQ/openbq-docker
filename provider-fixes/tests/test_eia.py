@@ -61,7 +61,8 @@ class EiaNewestPageTest(unittest.TestCase):
 
     def test_other_eia_widgets_keep_their_defaults(self):
         others = [w for w in WIDGETS if w.startswith("eia_") and w not in NEWEST_PAGE]
-        self.assertEqual(len(others), 200)
+        # 198: the petroleum status report and the STEO are commodity_* widgets with openbb-commodity.
+        self.assertEqual(len(others), 198)
         for widget_id in others:
             with self.subTest(widget_id):
                 p = params(widget_id)

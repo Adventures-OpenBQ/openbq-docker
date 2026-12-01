@@ -40,29 +40,31 @@ if not DERIVATIVES_INSTALLED:
         """Every instrument listed on the Montreal Exchange."""
         return await OBBject.from_query(OBBQuery(**locals()))
 
-    @router.command(
-        model="TmxFuturesHistorical",
-        widget_config={
-            "name": "TMX Futures Historical Price",
-            "description": "Futures prices, charted over the TMX quote feed.",
-            "category": "Markets",
-            "type": "advanced_charting",
-            "endpoint": "api/v1/tmx/udf",
-            "gridData": {"w": 40, "h": 20},
-            "data": {"defaultSymbol": "/CGB", "updateFrequency": 60000},
-        },
-        examples=[
-            APIEx(
-                description="Futures price history.",
-                parameters={"symbol": "CGB", "provider": "tmx"},
-            )
-        ],
-    )
-    async def historical(
-        cc: CommandContext,
-        provider_choices: ProviderChoices,
-        standard_params: StandardParams,
-        extra_params: ExtraParams,
-    ) -> OBBject:
-        """Historical prices for a futures contract."""
-        return await OBBject.from_query(OBBQuery(**locals()))
+
+# The TradingView chart (advanced_charting over /tmx/udf) has no standard-route equivalent, so it stays on the TMX route whatever is installed.
+@router.command(
+    model="TmxFuturesHistorical",
+    widget_config={
+        "name": "TMX Futures Historical Price",
+        "description": "Futures prices, charted over the TMX quote feed.",
+        "category": "Markets",
+        "type": "advanced_charting",
+        "endpoint": "api/v1/tmx/udf",
+        "gridData": {"w": 40, "h": 20},
+        "data": {"defaultSymbol": "/CGB", "updateFrequency": 60000},
+    },
+    examples=[
+        APIEx(
+            description="Futures price history.",
+            parameters={"symbol": "CGB", "provider": "tmx"},
+        )
+    ],
+)
+async def historical(
+    cc: CommandContext,
+    provider_choices: ProviderChoices,
+    standard_params: StandardParams,
+    extra_params: ExtraParams,
+) -> OBBject:
+    """Historical prices for a futures contract."""
+    return await OBBject.from_query(OBBQuery(**locals()))

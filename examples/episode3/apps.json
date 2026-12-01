@@ -1372,7 +1372,7 @@
             }
           },
           {
-            "i": "sec_insider_trading_sec_obb",
+            "i": "equity_ownership_insider_trading_sec_obb",
             "x": 0,
             "y": 7,
             "w": 20,

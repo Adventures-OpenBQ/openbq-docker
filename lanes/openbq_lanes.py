@@ -73,21 +73,46 @@ FIXTURE_PREFIX = "/api/v1/openbq/fixtures/"
 # OpenBB SSRM contract so BDOBB's "LIVE · paged" provider pages them, and the
 # full GET never crosses the caches, the door or the client. The id->route list
 # is committed data (lanes/ssrm_widgets.json); a listed id absent from
-# /widgets.json is skipped.
+# /widgets.json is skipped. A standard route serves one widget per provider
+# (FINRA and TMX bond prices share /fixedincome/corporate/bond_prices), so a
+# route may list several ids; the request's `provider` picks among them.
 SSRM_FILE = os.environ.get("OPENBQ_SSRM_WIDGETS", "/workspace/ssrm_widgets.json")
 SSRM_SUFFIX = "/ssrm"
 SSRM_CAPS = {"sorting": True, "filtering": ["text", "number"]}
 
 
 def _load_ssrm_widgets(path=SSRM_FILE) -> dict:
-    """{route: widget_id} from the committed list; {} if it is missing or malformed."""
+    """{route: (widget_id, ...)} from the committed list; {} if it is missing or malformed."""
     try:
         with open(path, encoding="utf-8") as f:
             entries = json.load(f)
     except (OSError, ValueError):
         return {}
-    return {e["route"]: e["id"] for e in entries if isinstance(e, dict) and isinstance(e.get("id"), str)
-            and isinstance(e.get("route"), str)} if isinstance(entries, list) else {}
+    if not isinstance(entries, list):
+        return {}
+    routes = {}
+    for e in entries:
+        if isinstance(e, dict) and isinstance(e.get("id"), str) and isinstance(e.get("route"), str):
+            routes.setdefault(e["route"], []).append(e["id"])
+    return {route: tuple(ids) for route, ids in routes.items()}
+
+
+def _route_ids(route) -> tuple:
+    """The widget ids listed for a route (a bare id string counts as one)."""
+    ids = SSRM_ROUTES[route]
+    return (ids,) if isinstance(ids, str) else tuple(ids)
+
+
+def _route_widget(route, provider):
+    """The listed widget a request on `route` is for: the only one, or the one for `provider`.
+
+    Widget ids end in _<provider>_obb, so the provider param names its widget. A shared
+    route asked without a provider, or for one it does not list, has no widget: None.
+    """
+    ids = _route_ids(route)
+    if len(ids) == 1:
+        return ids[0]
+    return next((wid for wid in ids if provider and wid.endswith(f"_{provider}_obb")), None)
 
 
 SSRM_ROUTES = _load_ssrm_widgets()
@@ -108,13 +133,14 @@ def _rewrite_widgets(body: bytes) -> bytes:
     fixtures = _fixture_widgets()
     widgets = {**fixtures, **widgets}
     changed = bool(fixtures)
-    for route, wid in SSRM_ROUTES.items():
-        entry = widgets.get(wid)
-        if isinstance(entry, dict):
-            entry["type"] = "ssrm_table"
-            entry["endpoint"] = route + SSRM_SUFFIX
-            entry["ssrm"] = dict(SSRM_CAPS)
-            changed = True
+    for route in SSRM_ROUTES:
+        for wid in _route_ids(route):
+            entry = widgets.get(wid)
+            if isinstance(entry, dict):
+                entry["type"] = "ssrm_table"
+                entry["endpoint"] = route + SSRM_SUFFIX
+                entry["ssrm"] = dict(SSRM_CAPS)
+                changed = True
     if not changed:
         return body
     # As the API's JSONResponse renders it, so every unlisted widget stays byte-identical.
@@ -145,6 +171,7 @@ _SSRM_NUMBER = {"equals": {"filterType", "type", "filter"},
                 "inRange": {"filterType", "type", "filter", "filterTo"},
                 "greaterThanOrEqual": {"filterType", "type", "filter"},
                 "lessThanOrEqual": {"filterType", "type", "filter"}}
+_SSRM_PROVIDER = "This route pages more than one provider's table; name one of them with `provider`."
 _SSRM_REFUSED = ("This widget's table pages, sorts and filters (text contains; number equals, "
                  "range, at least, at most) only; the request was refused.")
 
@@ -464,9 +491,12 @@ async def _ssrm(request):
     except SsrmBadRequest:
         return refused
     params = request.query_params.multi_items()
+    wid = _route_widget(route, request.query_params.get("provider"))
+    if wid is None:
+        return _cors(request, JSONResponse({"detail": _SSRM_PROVIDER}, 400))
     # Only the widget's own params reach the GET and the key: junk params would
     # otherwise each force a fresh full GET of the same data.
-    declared = await _declared_params(request, SSRM_ROUTES[route])
+    declared = await _declared_params(request, wid)
     if declared is not None:
         params = [(k, v) for k, v in params if k in declared]
     key = (route, tuple(sorted(params)))
@@ -476,7 +506,7 @@ async def _ssrm(request):
     hit = SSRM_CACHE.fresh(key)
     view = json.dumps([body["filterModel"], body["sortModel"]], sort_keys=True)
     try:
-        df = await SSRM_CACHE.get(key, lambda: _acquire(request.app, route, params, authorization, _SSRM_WIDGET.get(SSRM_ROUTES[route], (None, None))[1]))
+        df = await SSRM_CACHE.get(key, lambda: _acquire(request.app, route, params, authorization, _SSRM_WIDGET.get(wid, (None, None))[1]))
         order = SSRM_CACHE.view(key, df, view)
         if order is None:
             hit = False
