@@ -216,7 +216,7 @@
         "name": "Demo providers",
         "layout": [
           {
-            "i": "eia_short_term_energy_outlook_eia_obb",
+            "i": "commodity_short_term_energy_outlook_eia_obb",
             "x": 0,
             "y": 0,
             "w": 20,
@@ -238,7 +238,7 @@
             }
           },
           {
-            "i": "bls_search_bls_obb",
+            "i": "economy_survey_bls_search_bls_obb",
             "x": 0,
             "y": 12,
             "w": 20,
@@ -277,7 +277,7 @@
             }
           },
           {
-            "i": "nasdaq_equity_fundamental_historical_eps_nasdaq_obb",
+            "i": "equity_fundamental_historical_eps_nasdaq_obb",
             "x": 20,
             "y": 24,
             "w": 20,
@@ -368,7 +368,7 @@
         "name": "Search",
         "layout": [
           {
-            "i": "bls_search_bls_obb",
+            "i": "economy_survey_bls_search_bls_obb",
             "x": 0,
             "y": 0,
             "w": 40,
@@ -382,7 +382,7 @@
             }
           },
           {
-            "i": "bls_series_bls_obb",
+            "i": "economy_survey_bls_series_bls_obb",
             "x": 0,
             "y": 8,
             "w": 40,
@@ -415,7 +415,7 @@
         "name": "indicators",
         "layout": [
           {
-            "i": "imf_available_indicators_imf_obb",
+            "i": "economy_available_indicators_imf_obb",
             "x": 0,
             "y": 2,
             "w": 40,
@@ -429,7 +429,7 @@
             }
           },
           {
-            "i": "imf_indicators_imf_obb",
+            "i": "economy_indicators_imf_obb",
             "x": 0,
             "y": 17,
             "w": 40,
@@ -455,7 +455,7 @@
         "name": "direction-of-trade",
         "layout": [
           {
-            "i": "imf_direction_of_trade_imf_obb",
+            "i": "economy_direction_of_trade_imf_obb",
             "x": 0,
             "y": 2,
             "w": 40,
@@ -478,7 +478,7 @@
         "name": "port-watch",
         "layout": [
           {
-            "i": "imf_chokepoint_volume_imf_obb",
+            "i": "economy_shipping_chokepoint_volume_imf_obb",
             "x": 0,
             "y": 2,
             "w": 40,
@@ -494,7 +494,7 @@
             }
           },
           {
-            "i": "imf_port_info_imf_obb",
+            "i": "economy_shipping_port_info_imf_obb",
             "x": 0,
             "y": 18,
             "w": 40,
@@ -508,7 +508,7 @@
             }
           },
           {
-            "i": "imf_port_volume_imf_obb",
+            "i": "economy_shipping_port_volume_imf_obb",
             "x": 0,
             "y": 32,
             "w": 40,

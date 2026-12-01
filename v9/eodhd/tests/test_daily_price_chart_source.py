@@ -1,6 +1,8 @@
 # Copyright 2026 SecretoftheUniverse.com LLC. Licensed under the Apache License, Version 2.0.
 # SPDX-License-Identifier: Apache-2.0
 """Exercise the installed daily-price routes from the public HTTP boundary."""
+from importlib.util import find_spec
+import json
 import unittest
 from unittest.mock import MagicMock, call, patch
 
@@ -52,7 +54,10 @@ class InstalledDailyPrice(unittest.TestCase):
         widgets = self.client.get("/widgets.json").json()
         for route, model in zip(HISTORY, ("EquityHistorical", "EtfHistorical"), strict=True):
             with self.subTest(route=route):
-                self.assertNotIn("/api/v1/" + route, schema)
+                if find_spec("openbb_equity") is None:
+                    self.assertNotIn("/api/v1/" + route, schema)
+                else:  # with the OpenBB domain extensions EODHD is also a choice on the standard route
+                    self.assertIn("eodhd", json.dumps(schema["/api/v1/" + route]["get"]["parameters"]))
                 self.assertIs(eodhd_provider.fetcher_dict[model], eodhd_provider.fetcher_dict["Eodhd" + model])
                 parameters = {p["name"]: p["schema"] for p in schema[PREFIX + route]["get"]["parameters"]}
                 self.assertIn("chart_source", parameters)
