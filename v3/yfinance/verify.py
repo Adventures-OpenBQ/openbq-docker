@@ -24,6 +24,11 @@ else:
 widgets = get_widgets_json(False, app.openapi(), [], app=app)
 expected = ['yfinance_equity_historical_yfinance_obb', 'yfinance_fundamental_income_yfinance_obb', 'yfinance_fundamental_balance_yfinance_obb', 'yfinance_fundamental_cash_yfinance_obb']
 assert all(k in widgets for k in expected)
+# The image installs openbb-derivatives and openbb-equity, so Yahoo is also a provider on the
+# standard option-chain and statement routes (openbq-yfinance's standard models).
+standard = ['derivatives_options_chains_yfinance_obb', 'equity_fundamental_income_yfinance_obb',
+            'equity_fundamental_balance_yfinance_obb', 'equity_fundamental_cash_yfinance_obb']
+assert all(k in widgets for k in standard), [k for k in standard if k not in widgets]
 
 seen = {}
 def history(self, **kwargs):
