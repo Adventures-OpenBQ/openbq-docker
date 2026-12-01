@@ -11,7 +11,8 @@ import { validateConfig } from "./config.mjs";
 const here = dirname(fileURLToPath(import.meta.url));
 const widgets = JSON.parse(readFileSync(join(here, "..", "lanes", "ssrm_widgets.json"), "utf8"));
 // The door prefixes the client route with /api and the handler suffixes /ssrm.
-const doorPaths = widgets.map(w => `/api${w.route}/ssrm`);
+// One door path per route: FINRA and TMX bond prices share the standard route.
+const doorPaths = [...new Set(widgets.map(w => `/api${w.route}/ssrm`))];
 
 const originalRoutes = [
   [
@@ -23,8 +24,8 @@ const originalRoutes = [
     "/api/v1/eia/petroleum/imports_exports_and_movements/movements_of_crude_oil_and_selected_products_by_rail"
   ],
   [
-    "tmx_fixedincome_prices_tmx_obb",
-    "/api/v1/tmx/fixedincome/prices"
+    "fixedincome_corporate_bond_prices_tmx_obb",
+    "/api/v1/fixedincome/corporate/bond_prices"
   ],
   [
     "eia_petroleum_refining_and_processing_refinery_net_input_eia_obb",
@@ -55,8 +56,8 @@ const originalRoutes = [
     "/api/v1/eia/petroleum/refining_and_processing/natural_gas_plant_field_production"
   ],
   [
-    "imf_chokepoint_volume_imf_obb",
-    "/api/v1/imf/chokepoint_volume"
+    "economy_shipping_chokepoint_volume_imf_obb",
+    "/api/v1/economy/shipping/chokepoint_volume"
   ],
   [
     "eia_petroleum_imports_exports_and_movements_movements_by_tanker_and_barge_between_pad_districts_eia_obb",
@@ -71,8 +72,8 @@ const originalRoutes = [
     "/api/v1/eia/petroleum/prices/weekly_retail_gasoline_and_diesel_prices"
   ],
   [
-    "eia_petroleum_status_report_eia_obb",
-    "/api/v1/eia/petroleum_status_report"
+    "commodity_petroleum_status_report_eia_obb",
+    "/api/v1/commodity/petroleum_status_report"
   ],
   [
     "cftc_fx_forward_trades_cftc_obb",
@@ -99,8 +100,8 @@ const originalRoutes = [
     "/api/v1/finra/fixedincome/bonds"
   ],
   [
-    "finra_fixedincome_bond_prices_finra_obb",
-    "/api/v1/finra/fixedincome/bond_prices"
+    "fixedincome_corporate_bond_prices_finra_obb",
+    "/api/v1/fixedincome/corporate/bond_prices"
   ],
   [
     "ffiec_institution_structure_federal_reserve_obb",
@@ -108,14 +109,14 @@ const originalRoutes = [
   ]
 ];
 
-test("the committed list preserves 23 routes and adds 18 distinct EIA paging routes", () => {
+test("the committed list preserves 23 widgets and adds 18 distinct EIA paging routes", () => {
   for (const [id, route] of originalRoutes) assert.ok(widgets.some(w => w.id === id && w.route === route));
   const additions = widgets.filter(w => !originalRoutes.some(([id]) => w.id === id));
   assert.equal(additions.length, 18);
   for (const widget of additions) assert.match(widget.route, /\/eia\//);
   assert.equal(widgets.length, 41);
   assert.equal(new Set(widgets.map(w => w.id)).size, 41);
-  assert.equal(new Set(doorPaths).size, 41);
+  assert.equal(doorPaths.length, 40);
   assert.ok(validSsrmRoutes(doorPaths));
 });
 
@@ -132,7 +133,7 @@ test("every committed SSRM route admits a POST and an unlisted sibling does not"
   assert.equal(tableRoute(new URL(doorPaths[0], "https://example.com"), "GET", config), null);
 });
 
-test("a settings file without ssrmRoutes admits all 41 routes; an explicit list still wins", () => {
+test("a settings file without ssrmRoutes admits all 40 routes; an explicit list still wins", () => {
   const settings = { origin: `https://openbq.${["example-tailnet", "ts", "net"].join(".")}:10000` };
   const secrets = { token: "t".repeat(32), apiUsername: "u", apiPassword: "p" };
   assert.deepEqual(validateConfig(settings, secrets).ssrmRoutes, doorPaths);

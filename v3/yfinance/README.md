@@ -18,7 +18,7 @@ The market app uses four confirmed auto-generated widgets:
 - `yfinance_fundamental_balance_yfinance_obb`
 - `yfinance_fundamental_cash_yfinance_obb`
 
-It also uses ODP's `sec_insider_trading_sec_obb`. These differ from the older
+It also uses ODP's SEC insider trading widget, `equity_ownership_insider_trading_sec_obb` (`sec_insider_trading_sec_obb` before the stack installed the OpenBB domain extensions). These differ from the older
 shared asset-class router IDs. Financial statements return long-form rows;
 the generic pivot recipe groups `line_item` and splits reporting `date`.
 

@@ -261,7 +261,7 @@ def test_bls_per_key_probe_uses_connectivity_without_a_key(monkeypatch):
 
     def respond(request):
         assert request.url.host == "api"
-        assert request.url.path == "/api/v1/bls/series"
+        assert request.url.path == "/api/v1/economy/survey/bls_series"
         return httpx.Response(200, json={"results": [{"value": 1}]})
 
     client_class = httpx.AsyncClient

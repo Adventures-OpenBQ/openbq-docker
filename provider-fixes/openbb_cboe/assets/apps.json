@@ -12,7 +12,7 @@
         "name": "Options",
         "layout": [
           {
-            "i": "cboe_equity_quote_cboe_obb",
+            "i": "equity_price_quote_cboe_obb",
             "x": 0,
             "y": 0,
             "w": 40,
@@ -27,7 +27,7 @@
             ]
           },
           {
-            "i": "cboe_equity_historical_cboe_obb",
+            "i": "equity_price_historical_cboe_obb",
             "x": 0,
             "y": 6,
             "w": 40,
@@ -106,7 +106,7 @@
             ]
           },
           {
-            "i": "cboe_options_chains_cboe_obb",
+            "i": "derivatives_options_chains_cboe_obb",
             "x": 0,
             "y": 88,
             "w": 40,
@@ -172,7 +172,7 @@
         "name": "Indices",
         "layout": [
           {
-            "i": "cboe_index_search_cboe_obb",
+            "i": "index_search_cboe_obb",
             "x": 0,
             "y": 0,
             "w": 40,
@@ -187,7 +187,7 @@
             }
           },
           {
-            "i": "cboe_index_snapshots_cboe_obb",
+            "i": "index_snapshots_cboe_obb",
             "x": 0,
             "y": 12,
             "w": 40,
@@ -202,7 +202,7 @@
             }
           },
           {
-            "i": "cboe_index_historical_cboe_obb",
+            "i": "index_price_historical_cboe_obb",
             "x": 0,
             "y": 26,
             "w": 40,
@@ -217,7 +217,7 @@
             ]
           },
           {
-            "i": "cboe_index_constituents_cboe_obb",
+            "i": "index_constituents_cboe_obb",
             "x": 0,
             "y": 42,
             "w": 40,
@@ -286,7 +286,7 @@
         "name": "Futures",
         "layout": [
           {
-            "i": "cboe_futures_curve_cboe_obb",
+            "i": "derivatives_futures_curve_cboe_obb",
             "x": 0,
             "y": 0,
             "w": 40,
@@ -305,7 +305,7 @@
             "h": 14
           },
           {
-            "i": "cboe_futures_instruments_cboe_obb",
+            "i": "derivatives_futures_instruments_cboe_obb",
             "x": 24,
             "y": 15,
             "w": 16,
@@ -321,13 +321,13 @@
         "paramName": "symbol",
         "defaultValue": "SPY",
         "widgetIds": [
-          "cboe_equity_quote_cboe_obb",
-          "cboe_equity_historical_cboe_obb",
+          "equity_price_quote_cboe_obb",
+          "equity_price_historical_cboe_obb",
           "cboe_options_term_structure_custom_obb",
           "cboe_options_stats_custom_obb",
           "cboe_options_smile_custom_obb",
           "cboe_options_surface_custom_obb",
-          "cboe_options_chains_cboe_obb",
+          "derivatives_options_chains_cboe_obb",
           "cboe_options_straddle_custom_obb",
           "cboe_options_strangle_custom_obb",
           "cboe_options_spreads_custom_obb"
@@ -339,9 +339,9 @@
         "paramName": "symbol",
         "defaultValue": "VIX",
         "widgetIds": [
-          "cboe_index_search_cboe_obb",
-          "cboe_index_snapshots_cboe_obb",
-          "cboe_index_historical_cboe_obb"
+          "index_search_cboe_obb",
+          "index_snapshots_cboe_obb",
+          "index_price_historical_cboe_obb"
         ]
       },
       {
