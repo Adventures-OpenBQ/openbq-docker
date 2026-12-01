@@ -25,7 +25,9 @@ Nothing is public until two separate steps both happen: the profile is started, 
 sidecar's Serve config is swapped to its Funnel variant (a deliberate copy, never automatic; see
 the table below). Before the swap, run both preflights below. The API's
 own lock must be on first: `OPENBB_API_AUTH=true` with a Basic pair in `credentials.env`;
-`check-upstreams.mjs` refuses to pass an open API.
+`check-upstreams.mjs` requires an authenticated, nonempty JSON `/widgets.json` catalogue and
+a 401 response without the pair. It refuses an open API and works without the standard
+equity extension; it never requests provider data.
 
 ## Routes
 
