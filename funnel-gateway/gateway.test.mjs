@@ -4,6 +4,7 @@
 import { socketTicket, stateFile } from "./policy.mjs";
 import { chmod, mkdtemp, mkdir, readdir, rm, utimes, writeFile } from "node:fs/promises";
 import test from "node:test";
+import { randomBytes } from "node:crypto";
 import assert from "node:assert/strict";
 import { EventEmitter, once } from "node:events";
 import { createServer, request } from "node:http";
@@ -418,23 +419,33 @@ test("operator verifier makes no upstream or provider calls", async t => {
   await verify(config(), `http://127.0.0.1:${port}`); assert.equal(calls.length, 0);
 });
 
-test("upstream preflight validates Basic auth and the API's lock without querying a quote", async t => {
-  let withPair = 422, withoutPair = 401;
+test("upstream preflight validates catalogue auth without requiring the standard quote extension", async t => {
+  let withPair = 200, withoutPair = 401;
+  let contentType = "application/json";
+  let body = JSON.stringify({ quote: { name: "Quote", endpoint: "/yfinance/equity/price/quote" } });
   const seen = [];
   const upstream = createServer((req, res) => {
     seen.push({ path: req.url, auth: req.headers.authorization });
-    res.writeHead(req.headers.authorization ? withPair : withoutPair); res.end();
+    // Older stacks have no /api/v1/equity/price/quote. Discovery exists on every stack.
+    res.writeHead(req.url === "/widgets.json" ? (req.headers.authorization ? withPair : withoutPair) : 404,
+      { "Content-Type": contentType });
+    res.end(body);
   });
   upstream.listen(0, "127.0.0.1"); await once(upstream, "listening");
   t.after(() => new Promise(resolve => upstream.close(resolve)));
   const cfg = { ...config(), apiOrigin: `http://127.0.0.1:${upstream.address().port}` };
   await checkUpstreams(cfg);
-  assert.deepEqual(seen, [{ path: "/api/v1/equity/price/quote", auth: cfg.apiAuthorization },
-    { path: "/api/v1/equity/price/quote", auth: undefined }]);
+  assert.deepEqual(seen, [{ path: "/widgets.json", auth: cfg.apiAuthorization },
+    { path: "/widgets.json", auth: undefined }]);
   withPair = 401; await assert.rejects(checkUpstreams(cfg), /API auth preflight failed/);
-  withPair = 200; await assert.rejects(checkUpstreams(cfg), /API auth preflight failed/);
-  // OPENBB_API_AUTH off: the pair is "accepted" because nothing is checked. The door stays shut.
-  withPair = 422; withoutPair = 422; await assert.rejects(checkUpstreams(cfg), /API lock preflight failed/);
+  withPair = 404; await assert.rejects(checkUpstreams(cfg), /API auth preflight failed/);
+  withPair = 200; contentType = "text/html"; await assert.rejects(checkUpstreams(cfg), /API catalogue preflight failed/);
+  contentType = "application/json"; body = "not JSON"; await assert.rejects(checkUpstreams(cfg), /API catalogue preflight failed/);
+  body = "{}"; await assert.rejects(checkUpstreams(cfg), /API catalogue preflight failed/);
+  body = "x".repeat(16 * 1024 * 1024 + 1); await assert.rejects(checkUpstreams(cfg), /API catalogue preflight failed/);
+  body = JSON.stringify({ quote: { name: "Quote" } });
+  // OPENBB_API_AUTH off: authenticated discovery alone must not open the door.
+  withoutPair = 200; await assert.rejects(checkUpstreams(cfg), /API lock preflight failed/);
 });
 
 // ---- The socket door (openbq-docker v3.0.0): one route, /ref/live_grid_ws, relayed to the
@@ -482,7 +493,7 @@ test("the upgrade gate wants the token, the gateway's Origin, the exact path and
   // A non-GET upgrade on the right path, with the token and Origin, is still 404.
   const post = await new Promise((resolve, reject) => {
     const req = request({ host: "127.0.0.1", port, path: LIVE, method: "POST", headers: { ...HEADERS, Origin: ORIGIN,
-      Connection: "Upgrade", Upgrade: "websocket", "Sec-WebSocket-Version": "13", "Sec-WebSocket-Key": "dGhlIHNhbXBsZSBub25jZQ==" } },
+      Connection: "Upgrade", Upgrade: "websocket", "Sec-WebSocket-Version": "13", "Sec-WebSocket-Key": randomBytes(16).toString("base64") } },
       res => { res.resume(); resolve(res.statusCode); });
     req.once("upgrade", () => reject(new Error("upgraded")));
     req.once("error", reject); req.end();
