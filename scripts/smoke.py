@@ -8,7 +8,7 @@ from urllib.request import urlopen
 
 parser = argparse.ArgumentParser()
 parser.add_argument('base_url')
-parser.add_argument('--data-path', default='/api/v1/cboe/equity/quote?symbol=AAPL&provider=cboe')
+parser.add_argument('--data-path', default='/api/v1/equity/price/quote?symbol=AAPL&provider=cboe')
 args = parser.parse_args()
 base = args.base_url.rstrip('/')
 
@@ -21,7 +21,7 @@ widgets = fetch('/widgets.json')
 assert isinstance(widgets, dict) and widgets, 'Empty or invalid widget catalogue'
 schema = fetch('/openapi.json')
 assert schema.get('openapi') and schema.get('paths'), 'Invalid OpenAPI schema'
-assert '/api/v1/cboe/equity/quote' in schema['paths'], 'Expected V5 CBOE route missing'
+assert '/api/v1/equity/price/quote' in schema['paths'], 'Expected the standard equity quote route (CBOE serves it)'
 fetch('/apps.json')
 fetch('/agents.json')
 result = fetch(args.data_path)

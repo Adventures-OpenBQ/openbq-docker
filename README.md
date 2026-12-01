@@ -4,7 +4,9 @@ A headless Open Data Platform backend on Docker, with private HTTPS through a se
 
 ## Scope
 
-Official core/API, seventeen providers, news, and technical/quantitative/econometric extensions. No desktop frontend, custom providers, running MCP service, agent, or later storage stack in the ODP service. `requirements.in` declares the intended direct packages; `requirements.lock` records the full resolved environment used by the Docker build.
+Official core/API, seventeen providers, news, technical/quantitative/econometric extensions, and the nine domain extensions (commodity, crypto, currency, derivatives, economy, equity, etf, fixedincome, index). No desktop frontend, custom providers, running MCP service, agent, or later storage stack in the ODP service. `requirements.in` declares the intended direct packages; `requirements.lock` records the full resolved environment used by the Docker build.
+
+The domain extensions were added after v11; every earlier release, `v1.0.0` included, installed none of them. With them installed, each provider serves its standard commands on the standard route with a provider choice (`/api/v1/equity/price/historical?provider=tmx`, widget `equity_price_historical_tmx_obb`) instead of its own `/api/v1/<provider>/...` route (`tmx_equity_historical_tmx_obb`), and `derivatives/options/surface` and commodity's USDA bulletin download become available. That renames 166 widget ids. The bundled provider apps (Cboe, TMX, SEC, USDA, Treasury) and `examples/` use the new ids; [`docs/widget-id-map.json`](docs/widget-id-map.json) lists every old id with its replacement, for dashboards saved against the old ones. Nine widgets have no standard-route equivalent in 2.0.0 and stay on their provider routes with their old ids: SEC fails-to-deliver, TMX bond trades and TMX index info (no extension command), TMX's five TradingView charts (the standard routes serve the same history as tables beside them) and USDA's multi-file PSD report viewer (see [provider fixes](provider-fixes/README.md)).
 
 The original Episode 1 checkpoint remains `v1.0.0`. This V10 recipe retains the locked provider packages and applies the current shared compatibility and security overlays, verifying every original file hash before applying changes. See [provider fixes](provider-fixes/README.md) and [verification](VERIFICATION.md).
 
@@ -109,7 +111,7 @@ To diagnose before the sidecar is ready:
 ```sh
 docker compose up -d --no-deps openbq-api
 docker compose exec -T openbq-api curl -fsS http://127.0.0.1:6900/widgets.json
-docker compose exec -T openbq-api curl -fsS 'http://127.0.0.1:6900/api/v1/cboe/equity/quote?symbol=AAPL&provider=cboe'
+docker compose exec -T openbq-api curl -fsS 'http://127.0.0.1:6900/api/v1/equity/price/quote?symbol=AAPL&provider=cboe'
 ```
 
 `ts.env` must still exist, even if it contains an empty key. API-only startup does not prove HTTPS access.
@@ -136,7 +138,7 @@ The list is committed data, `lanes/ssrm_widgets.json`:
 |---|---|
 | `bls_jolts_revisions_bls_obb` | `/api/v1/bls/jolts/revisions` |
 | `eia_petroleum_imports_exports_and_movements_movements_of_crude_oil_and_selected_products_by_rail_eia_obb` | `/api/v1/eia/petroleum/imports_exports_and_movements/movements_of_crude_oil_and_selected_products_by_rail` |
-| `tmx_fixedincome_prices_tmx_obb` | `/api/v1/tmx/fixedincome/prices` |
+| `fixedincome_corporate_bond_prices_tmx_obb` | `/api/v1/fixedincome/corporate/bond_prices` |
 | `eia_petroleum_refining_and_processing_refinery_net_input_eia_obb` | `/api/v1/eia/petroleum/refining_and_processing/refinery_net_input` |
 | `eia_natural_gas_consumption_end_use_natural_gas_consumption_by_end_use_eia_obb` | `/api/v1/eia/natural_gas/consumption_end_use/natural_gas_consumption_by_end_use` |
 | `eia_coal_by_mine_by_plant_eia_obb` | `/api/v1/eia/coal/by_mine_by_plant` |
@@ -144,18 +146,18 @@ The list is committed data, `lanes/ssrm_widgets.json`:
 | `eia_petroleum_refining_and_processing_refinery_blender_net_input_eia_obb` | `/api/v1/eia/petroleum/refining_and_processing/refinery_blender_net_input` |
 | `eia_petroleum_refining_and_processing_refinery_net_production_eia_obb` | `/api/v1/eia/petroleum/refining_and_processing/refinery_net_production` |
 | `eia_petroleum_refining_and_processing_natural_gas_plant_field_production_eia_obb` | `/api/v1/eia/petroleum/refining_and_processing/natural_gas_plant_field_production` |
-| `imf_chokepoint_volume_imf_obb` | `/api/v1/imf/chokepoint_volume` |
+| `economy_shipping_chokepoint_volume_imf_obb` | `/api/v1/economy/shipping/chokepoint_volume` |
 | `eia_petroleum_imports_exports_and_movements_movements_by_tanker_and_barge_between_pad_districts_eia_obb` | `/api/v1/eia/petroleum/imports_exports_and_movements/movements_by_tanker_and_barge_between_pad_districts` |
 | `eia_natural_gas_prices_natural_gas_prices_eia_obb` | `/api/v1/eia/natural_gas/prices/natural_gas_prices` |
 | `eia_petroleum_prices_weekly_retail_gasoline_and_diesel_prices_eia_obb` | `/api/v1/eia/petroleum/prices/weekly_retail_gasoline_and_diesel_prices` |
-| `eia_petroleum_status_report_eia_obb` | `/api/v1/eia/petroleum_status_report` |
+| `commodity_petroleum_status_report_eia_obb` | `/api/v1/commodity/petroleum_status_report` |
 | `cftc_fx_forward_trades_cftc_obb` | `/api/v1/cftc/fx_forward_trades` |
 | `eia_natural_gas_summary_natural_gas_summary_eia_obb` | `/api/v1/eia/natural_gas/summary/natural_gas_summary` |
 | `cftc_swap_trades_cftc_obb` | `/api/v1/cftc/swap_trades` |
 | `ny_market_expectations_federal_reserve_obb` | `/api/v1/federal_reserve/ny/market_expectations` |
 | `ffiec_institutions_federal_reserve_obb` | `/api/v1/federal_reserve/ffiec/institutions` |
 | `finra_fixedincome_bonds_finra_obb` | `/api/v1/finra/fixedincome/bonds` |
-| `finra_fixedincome_bond_prices_finra_obb` | `/api/v1/finra/fixedincome/bond_prices` |
+| `fixedincome_corporate_bond_prices_finra_obb` | `/api/v1/fixedincome/corporate/bond_prices` |
 | `ffiec_institution_structure_federal_reserve_obb` | `/api/v1/federal_reserve/ffiec/institution_structure` |
 | `eia_electricity_electric_power_operations_eia_obb` | `/api/v1/eia/electricity/electric_power_operations` |
 | `eia_natural_gas_production_natural_gas_gross_withdrawals_and_production_eia_obb` | `/api/v1/eia/natural_gas/production/natural_gas_gross_withdrawals_and_production` |
@@ -178,7 +180,7 @@ The list is committed data, `lanes/ssrm_widgets.json`:
 
 Settings (`credentials.env`): `OPENBQ_SSRM_WIDGETS` (path of that list, default `/workspace/ssrm_widgets.json`), `OPENBQ_SSRM_CACHE_BYTES` (default 3 GiB), `OPENBQ_SSRM_TTL` (seconds, default 900), `OPENBQ_SSRM_DEADLINE` (seconds per first acquisition, default 300). As with widget settings, restart the API after editing them.
 
-The Funnel door admits a POST only on routes in its `ssrmRoutes`, which defaults to the 41 paths `/api<route>/ssrm`, one per row above, derived from `lanes/ssrm_widgets.json` (the gateway image copies that file); leave the setting out unless you mean to narrow it (`[]` turns SSRM through the door off). `funnel-gateway/ssrm-routes.test.mjs` checks the derived list (41 unique routes, each admitted for POST, a listed route's GET and an unlisted sibling refused). The door never passes od's `x-openbq-ssrm` cache marker to the client.
+The Funnel door admits a POST only on routes in its `ssrmRoutes`, which defaults to the paths `/api<route>/ssrm`, one per route above (FINRA and TMX bond prices share one), derived from `lanes/ssrm_widgets.json` (the gateway image copies that file); leave the setting out unless you mean to narrow it (`[]` turns SSRM through the door off). `funnel-gateway/ssrm-routes.test.mjs` checks the derived list (23 unique routes, each admitted for POST, a listed route's GET and an unlisted sibling refused). The door never passes od's `x-openbq-ssrm` cache marker to the client.
 
 ## Credentials and restart
 

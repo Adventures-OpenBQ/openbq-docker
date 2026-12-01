@@ -11,12 +11,13 @@ import { validateConfig } from "./config.mjs";
 const here = dirname(fileURLToPath(import.meta.url));
 const widgets = JSON.parse(readFileSync(join(here, "..", "lanes", "ssrm_widgets.json"), "utf8"));
 // The door prefixes the client route with /api and the handler suffixes /ssrm.
-const doorPaths = widgets.map(w => `/api${w.route}/ssrm`);
+// One door path per route: FINRA and TMX bond prices share the standard route.
+const doorPaths = [...new Set(widgets.map(w => `/api${w.route}/ssrm`))];
 
-test("the committed list is 41 unique routes the gateway's validator accepts", () => {
+test("the committed list is 41 widgets on 40 routes the gateway's validator accepts", () => {
   assert.equal(widgets.length, 41);
   assert.equal(new Set(widgets.map(w => w.id)).size, 41);
-  assert.equal(new Set(doorPaths).size, 41);
+  assert.equal(doorPaths.length, 40);
   assert.ok(validSsrmRoutes(doorPaths));
 });
 
@@ -33,7 +34,7 @@ test("every committed SSRM route admits a POST and an unlisted sibling does not"
   assert.equal(tableRoute(new URL(doorPaths[0], "https://example.com"), "GET", config), null);
 });
 
-test("a settings file without ssrmRoutes admits the 41 routes; an explicit list still wins", () => {
+test("a settings file without ssrmRoutes admits the 40 routes; an explicit list still wins", () => {
   const settings = { origin: `https://openbq.${["example-tailnet", "ts", "net"].join(".")}:10000` };
   const secrets = { token: "t".repeat(32), apiUsername: "u", apiPassword: "p" };
   assert.deepEqual(validateConfig(settings, secrets).ssrmRoutes, doorPaths);
