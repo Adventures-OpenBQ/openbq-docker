@@ -802,5 +802,11 @@
     "rule": "generic-api-key",
     "content_sha256": "35bdc68003897ab8069c12a81190cd7c1ff1d1a9472d7d181fca734192f769a6",
     "reason": "Exact committed public provider source-integrity manifest at e60e9e34db5d1562fa5019ff51e4f5c7884959d3:provider-fixes/original-sha256.json, byte-identical to image layer. Every non-null value independently validated as lowercase64-hex content SHA256; null means a new overlay file absent upstream; every key a project-relative module/asset path. Generic detector matches key/auth path names beside content hashes, not credential configuration. Only this exact path/rule/complete normalized content."
+  },
+  {
+    "path": "v9/eodhd/source.json",
+    "rule": "generic-api-key",
+    "content_sha256": "957b755fb86ebf2ae3c828021cd106ddd894db0d8bd2eb277dc8f7f2596b8328",
+    "reason": "Exact public source provenance and 153-file SHA256 manifest for Adventures-OpenBQ/openbq-eodhd tag v9.0.3, commit 132272d91521b08c38de85e0c9170c068063285c (release/v9 head 75a9026 plus the option-chains commit). All 153 leaf digests independently recomputed against both the vendored v9/eodhd/source tree and the tag's tracked files, with identical file sets. The detector matches these published digests and the commit id; they are not credentials. Exact whole-file hash, path and rule only; no wildcard."
   }
 ]

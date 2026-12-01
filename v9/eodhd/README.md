@@ -2,9 +2,10 @@
 
 # openbq-eodhd in ODP v9
 
-`source/` is the openbq-eodhd provider extension 9.0.1, vendored from
-Adventures-OpenBQ/openbq-eodhd at commit
-`75a902664054b3afbd23c5b6328efe7eedcf429c`. That package is bdobb-dev/openbb-docker's
+`source/` is the openbq-eodhd provider extension 9.0.3, vendored from
+Adventures-OpenBQ/openbq-eodhd at tag `v9.0.3` (commit
+`132272d91521b08c38de85e0c9170c068063285c`): openbq-eodhd release/v9 (`75a9026`) plus EODHD US
+option chains as the standard `OptionsChains`, a Marketplace add-on. That package is bdobb-dev/openbb-docker's
 `openbb-eodhd` (v9.6.3, fixes through v9.6.6), renamed `openbq-eodhd` (module `openbq_eodhd`)
 (`source.json`; per-file record in [docs/v9/eodhd-port.md](../../docs/v9/eodhd-port.md)),
 plus the released 9.0.1 fixes, guarded earnings-versus-estimates model and
@@ -14,10 +15,11 @@ installs it on the locked ODP recipe with the provider-fixes overlay applied.
 
 ## Where it is served
 
-This line installs no standard routers (no openbb-equity, openbb-etf and so
-on), so `provider="eodhd"` has no `obb.equity...` home here. The extension's
-own namespace carries it: 53 commands under `/api/v1/eodhd/` (`obb.eodhd.*`),
-one per standard model EODHD implements, each offering only `eodhd`. Their
+The image installs the OpenBB domain extensions (openbb-equity, openbb-etf and the others), so
+`provider="eodhd"` is a choice on the standard routes (`/api/v1/equity/price/historical`,
+`/api/v1/derivatives/options/chains` and so on). The extension's own namespace also carries it:
+54 commands under `/api/v1/eodhd/` (`obb.eodhd.*`), one per standard model EODHD implements,
+each offering only `eodhd`. Their
 widgets are `eodhd_<path>_eodhd_obb`, category EODHD; for example
 `eodhd_equity_price_historical_eodhd_obb` is `/api/v1/eodhd/equity/price/historical`.
 
@@ -62,7 +64,7 @@ EODHD plan. Both API images (the `Dockerfile` stages `api` and `v3`) install the
 - `source/tests`: the extension's own unit tests (mocked SDK). The parity tests
   in `test_eodhd_router.py` compare the mirrors with the standard routes, so
   run them where the standard routers are installed, as the donor's CI does.
-- `tests/test_stack.py`: this line's checks, without standard routers: the 53
+- `tests/test_stack.py`: this line's checks: the 54
   mirrors, their widgets, the EODHD app on `/apps.json`, a price query through
   `/api/v1/eodhd` against saved bars (`tests/fixtures`, fictional values), a
   missing key, the chart-source and legacy responses, and the app under
