@@ -838,5 +838,11 @@
     "rule": "generic-api-key",
     "content_sha256": "957b755fb86ebf2ae3c828021cd106ddd894db0d8bd2eb277dc8f7f2596b8328",
     "reason": "Exact public source provenance and 153-file SHA256 manifest for Adventures-OpenBQ/openbq-eodhd tag v9.0.3, commit 132272d91521b08c38de85e0c9170c068063285c (release/v9 head 75a9026 plus the option-chains commit). All 153 leaf digests independently recomputed against both the vendored v9/eodhd/source tree and the tag's tracked files, with identical file sets. The detector matches these published digests and the commit id; they are not credentials. Exact whole-file hash, path and rule only; no wildcard."
+  },
+  {
+    "path": "v9/eodhd/source.json",
+    "rule": "generic-api-key",
+    "content_sha256": "5933d3fa275efe6469fab30f3799a4a83a2b7d94c8a81b1dc58aef6a8c943eab",
+    "reason": "Exact public source provenance and 160-file SHA256 manifest for Adventures-OpenBQ/openbq-eodhd tag v9.0.5, commit 8bd55aa27f52f4eb333f983d2fde0d4b6eb38b69 (v9.0.3 plus the 15 All-In-One endpoints, openbq-eodhd #4). All 160 leaf digests independently recomputed against both the vendored v9/eodhd/source tree and the tag's tracked files, with identical file sets. The detector matches these published digests and the commit id; they are not credentials. Exact whole-file hash, path and rule only; no wildcard."
   }
 ]
