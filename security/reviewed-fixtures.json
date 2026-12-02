@@ -1558,5 +1558,41 @@
     "rule": "generic-api-key",
     "content_sha256": "46a0ce378282ebe341c05f8279f067a9a6c0e6294323c88412872bc4fa2803a7",
     "reason": "Exact commit-only public source record for Adventures-OpenBQ/openbq-eodhd 32bc40e8f6c4ee06872526b4c52c60f14be7dbf1, with all 160 relative file paths and SHA256 digests verified against public Git blobs and vendored files. The flagged content is public file-integrity metadata. Only this complete normalized content, path and rule are reviewed."
+  },
+  {
+    "path": "api-candidates.tar!blobs/sha256/8b9df1c555dc28b24db458a094860166c6380cb333db3e292a940703953efd8c!usr/local/lib/python3.12/site-packages/google/protobuf/descriptor_pb2.py",
+    "rule": "generic-api-key",
+    "content_sha256": "3c01edd3fc6f21f4b368fdee5d6754e92c3f671629b4001ab2fa8d09adcd9587",
+    "reason": "Exact protobuf 7.36.2 official wheel generated descriptor module: serialized public schema string detector collision, not credential configuration. Exact normalized input/path/rule only. Same exact rule and reviewed byte/line identity under the stable QA archive basename; inner member scope unchanged."
+  },
+  {
+    "path": "api-candidates.tar!blobs/sha256/afb06581932f7d21cfdbf2f335f610cbfbc18dbf6f4c9960bb717567539b55b6!usr/local/lib/python3.12/site-packages/google/protobuf/descriptor_pb2.py",
+    "rule": "generic-api-key",
+    "content_sha256": "3c01edd3fc6f21f4b368fdee5d6754e92c3f671629b4001ab2fa8d09adcd9587",
+    "reason": "Exact protobuf 7.36.2 official wheel generated descriptor module: serialized public schema string detector collision, not credential configuration. Exact normalized input/path/rule only. Same exact rule and reviewed byte/line identity under the stable QA archive basename; inner member scope unchanged."
+  },
+  {
+    "path": "api-candidates.tar!blobs/sha256/26ebf4069ab01eed0f5d3a891433b27a171e30c680370d6f83833968c40ca26e",
+    "rule": "generic-api-key",
+    "content_sha256": "26ebf4069ab01eed0f5d3a891433b27a171e30c680370d6f83833968c40ca26e",
+    "reason": "Exact Docker configuration or legacy layer metadata. The public signing fingerprint matches the independently verified pinned Python base for this architecture. Changing only that public field's spelling leaves zero findings under the same rules."
+  },
+  {
+    "path": "api-candidates.tar!blobs/sha256/56f438b5e8e7a69955d8a594ca8a8f734f58781739593fbb1b878b6cae3ca94e",
+    "rule": "generic-api-key",
+    "content_sha256": "56f438b5e8e7a69955d8a594ca8a8f734f58781739593fbb1b878b6cae3ca94e",
+    "reason": "Exact Docker configuration or legacy layer metadata. The public signing fingerprint matches the independently verified pinned Python base for this architecture. Changing only that public field's spelling leaves zero findings under the same rules."
+  },
+  {
+    "path": "api-candidates.tar!blobs/sha256/ba37515243853fd0cf5e78cd9f1a33af5d721ce9a0b7e3b5ed0f8a1e530c6f2c",
+    "rule": "generic-api-key",
+    "content_sha256": "ba37515243853fd0cf5e78cd9f1a33af5d721ce9a0b7e3b5ed0f8a1e530c6f2c",
+    "reason": "Exact Docker configuration or legacy layer metadata. The public signing fingerprint matches the independently verified pinned Python base for this architecture. Changing only that public field's spelling leaves zero findings under the same rules."
+  },
+  {
+    "path": "api-candidates.tar!blobs/sha256/f8016c8373771495bf0eeeffdcd66c3e3afd838036657a38e95ab3871c6e6530",
+    "rule": "generic-api-key",
+    "content_sha256": "f8016c8373771495bf0eeeffdcd66c3e3afd838036657a38e95ab3871c6e6530",
+    "reason": "Exact Docker configuration or legacy layer metadata. The public signing fingerprint matches the independently verified pinned Python base for this architecture. Changing only that public field's spelling leaves zero findings under the same rules."
   }
 ]
