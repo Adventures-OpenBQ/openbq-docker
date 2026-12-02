@@ -9,7 +9,7 @@ from pathlib import Path
 def test_vendored_source_matches_pinned_manifest():
     package = Path(__file__).resolve().parents[1]
     pin = json.loads((package / "source.json").read_text())
-    assert pin["commit"] == "75a902664054b3afbd23c5b6328efe7eedcf429c"
+    assert pin["commit"] == "8bd55aa27f52f4eb333f983d2fde0d4b6eb38b69"
     source = package / "source"
     vendored_manifest = {
         path.relative_to(source).as_posix(): hashlib.sha256(path.read_bytes()).hexdigest()
