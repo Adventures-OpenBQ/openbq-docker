@@ -1,8 +1,8 @@
 {
   "repository": "https://github.com/Adventures-OpenBQ/openbq-eodhd.git",
-  "tag": "v9.0.2",
-  "commit": "a3bf931dd90c7606554cccee469cb7c091cf956b",
-  "version": "9.0.2",
+  "tag": "v9.0.4",
+  "commit": "7b9b83427d84f1e0420f068266a7ff217d348caf",
+  "version": "9.0.4",
   "sdk": "vendored at openbq_eodhd/_vendor/eodhd from https://github.com/EodHistoricalData/EODHD-APIs-Python-Financial-Library at f98e69d797140ca03f16fa7451046d84aab9643e",
   "sdk_license": "MIT",
   "license": "Apache-2.0",
