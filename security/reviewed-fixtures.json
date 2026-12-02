@@ -1582,5 +1582,11 @@
     "rule": "generic-api-key",
     "content_sha256": "3c01edd3fc6f21f4b368fdee5d6754e92c3f671629b4001ab2fa8d09adcd9587",
     "reason": "Exact public protobuf 7.36.2 generated descriptor source, raw-byte identical to the independently verified official wheel bdb3a345d48db958e6ce1f18e508beb0cc981d64f24088427549c866cd039f1e (recorded public URL in IMAGE-FINDING-PROVENANCE.json). Generated serialized descriptor symbols triggered generic-api-key; complete normalized source hash and exact member path bind this review. This package version is observed public provenance, not a claim of direct root-lock pinning."
+  },
+  {
+    "path": "v9/eodhd/source.json",
+    "rule": "generic-api-key",
+    "content_sha256": "46a0ce378282ebe341c05f8279f067a9a6c0e6294323c88412872bc4fa2803a7",
+    "reason": "Exact commit-only public source record for Adventures-OpenBQ/openbq-eodhd 32bc40e8f6c4ee06872526b4c52c60f14be7dbf1, with all 160 relative file paths and SHA256 digests verified against public Git blobs and vendored files. The flagged content is public file-integrity metadata. Only this complete normalized content, path and rule are reviewed."
   }
 ]

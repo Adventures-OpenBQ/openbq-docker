@@ -170,3 +170,112 @@ class TestCountryProfile:
         with patch("openbq_eodhd.models._client.get_client", return_value=client):
             with pytest.raises(UnauthorizedError):
                 run_async(EODHDCountryProfileFetcher.aextract_data, q, CREDS)
+
+    @pytest.mark.parametrize("country", ["united_states", "US,GB"])
+    def test_429_stops_after_the_first_request(self, country):
+        from openbq_eodhd._vendor.eodhd.errors import EODHDHTTPError
+
+        client = _client()
+        client.get_macro_indicators_data.side_effect = EODHDHTTPError(
+            429, "untrusted vendor body", "https://vendor.invalid/?api_token=NOT_A_REAL_KEY"
+        )
+        q = EODHDCountryProfileQueryParams(country=country)
+        with patch("openbq_eodhd.models._client.get_client", return_value=client):
+            with pytest.raises(UnauthorizedError, match="request limit or plan exhausted") as caught:
+                run_async(EODHDCountryProfileFetcher.aextract_data, q, CREDS)
+        assert client.get_macro_indicators_data.call_count == 1
+        assert caught.value.__cause__ is None and caught.value.__suppress_context__
+        assert "NOT_A_REAL_KEY" not in str(caught.value)
+        assert "untrusted vendor body" not in str(caught.value)
+
+    def test_later_429_stops_without_partial_profile_or_next_country(self):
+        from openbq_eodhd._vendor.eodhd.errors import EODHDHTTPError
+
+        client = _client()
+        client.get_macro_indicators_data.side_effect = [
+            SERIES["population_total"], EODHDHTTPError(429, "{}", "rate limit")
+        ]
+        q = EODHDCountryProfileQueryParams(country="US,GB")
+        with patch("openbq_eodhd.models._client.get_client", return_value=client):
+            with pytest.raises(UnauthorizedError, match="request limit or plan exhausted"):
+                run_async(EODHDCountryProfileFetcher.aextract_data, q, CREDS)
+        assert client.get_macro_indicators_data.call_count == 2
+
+    def test_non_429_indicator_error_is_still_a_gap(self):
+        from openbq_eodhd._vendor.eodhd.errors import EODHDHTTPError
+
+        client = _client()
+
+        def series(country, indicator=None):
+            if client.get_macro_indicators_data.call_count == 1:
+                raise EODHDHTTPError(500, "{}", "temporary indicator error")
+            return SERIES.get(indicator, [])
+
+        client.get_macro_indicators_data.side_effect = series
+        q = EODHDCountryProfileQueryParams(country="US")
+        with patch("openbq_eodhd.models._client.get_client", return_value=client):
+            raw = run_async(EODHDCountryProfileFetcher.aextract_data, q, CREDS)
+        assert raw and len(raw[0]) > 1
+        assert client.get_macro_indicators_data.call_count == 6
+
+    @pytest.mark.parametrize("body", [
+        '["UNTRUSTED_QUOTA_BODY"]', "null", '{"message":"UNTRUSTED_QUOTA_BODY"}',
+        "UNTRUSTED_QUOTA_BODY",
+    ])
+    def test_real_http_429_keeps_its_status_for_every_error_body_shape(self, monkeypatch, body):
+        import io
+        import json
+        import logging
+
+        import requests
+        from fastapi import FastAPI
+        from fastapi.testclient import TestClient
+        from openbb_core.api.app_loader import AppLoader
+
+        attempts = []
+
+        class Adapter(requests.adapters.BaseAdapter):
+            def send(self, request, **kwargs):
+                attempts.append(request.url)
+                response = requests.Response()
+                response.request = request
+                response.status_code = 429 if len(attempts) == 1 else 200
+                response._content = (body if len(attempts) == 1 else json.dumps([
+                    _row("Fixture indicator", "2025-12-31", 1)
+                ])).encode()
+                response.headers["Content-Type"] = "application/json"
+                return response
+
+            def close(self):
+                pass
+
+        session = requests.Session()
+        session.mount("https://", Adapter())
+        monkeypatch.setattr(
+            "openbb_core.provider.utils.helpers.get_requests_session", lambda *a, **k: session
+        )
+        app = FastAPI()
+        AppLoader.add_exception_handlers(app)
+
+        @app.get("/profile")
+        async def profile():
+            query = EODHDCountryProfileQueryParams(country="US,GB")
+            return await EODHDCountryProfileFetcher.aextract_data(
+                query, {"eodhd_api_key": "demo"}
+            )
+
+        logs = io.StringIO()
+        handler = logging.StreamHandler(logs)
+        logging.getLogger("uvicorn.error").addHandler(handler)
+        try:
+            response = TestClient(app, raise_server_exceptions=False).get("/profile")
+        finally:
+            logging.getLogger("uvicorn.error").removeHandler(handler)
+        assert response.status_code == 502
+        assert response.json() == {"detail": (
+            "EODHD country profile: HTTP 429 — EODHD request limit or plan"
+            " exhausted; retry later or check the plan's quota."
+        )}
+        assert len(attempts) == 1
+        assert "UNTRUSTED_QUOTA_BODY" not in response.text + logs.getvalue()
+        assert "api_token=" not in response.text + logs.getvalue()

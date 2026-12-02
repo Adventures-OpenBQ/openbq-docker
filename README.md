@@ -218,7 +218,7 @@ BDOBB's locked-widget bands sync as a hidden `docks` dashboard on `/pro/dash/syn
 
 ## EODHD provider (v9)
 
-Both API images (the `Dockerfile` stages `api` and `v3`) install the vendored openbq-eodhd extension 9.0.5, served as `obb.eodhd.*` on `/api/v1/eodhd/` with an `EODHD` app in `/apps.json`; put your own token in `credentials.env` as `EODHD_API_KEY`. Provenance, the 53 commands and the checks are in [v9/eodhd/README.md](v9/eodhd/README.md) and [docs/v9/eodhd-port.md](docs/v9/eodhd-port.md).
+Both API images (the `Dockerfile` stages `api` and `v3`) install openbq-eodhd 9.0.5 from the public source commit in [v9/eodhd/source.json](v9/eodhd/source.json), including the country-profile HTTP 429 correction. The extension is served as `obb.eodhd.*` on `/api/v1/eodhd/` with an `EODHD` app in `/apps.json`; put your own token in `credentials.env` as `EODHD_API_KEY`. Provenance, the commands and the checks are in [v9/eodhd/README.md](v9/eodhd/README.md) and [docs/v9/eodhd-port.md](docs/v9/eodhd-port.md).
 
 ## Public repository checks
 
