@@ -3,7 +3,9 @@
 # openbq-eodhd in ODP v9
 
 `source/` is the openbq-eodhd provider extension 9.0.5, vendored from
-Adventures-OpenBQ/openbq-eodhd at tag `v9.0.5` (commit in `source.json`): openbq-eodhd
+Adventures-OpenBQ/openbq-eodhd at the public commit in `source.json`. It retains the
+9.0.5 distribution version and includes the country-profile HTTP 429 correction. The
+provider contains openbq-eodhd
 release/v9 (`75a9026`) plus EODHD US option chains as the standard `OptionsChains` (a
 Marketplace add-on, 9.0.3) and 15 more All-In-One endpoints as standard models (rates, credit,
 SEC filings and segments, commodities, house prices, index constituents and real yields;
