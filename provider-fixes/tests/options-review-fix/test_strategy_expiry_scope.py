@@ -55,6 +55,21 @@ class StrategyExpiryScope(unittest.TestCase):
                 self.assertEqual(result['Expiration'],far)
                 self.assertAlmostEqual(result['Cost'],-2. if money<0 else 2.4)
 
+    def test_strangle_skips_an_expiration_with_strikes_on_one_side_of_the_price(self):
+        # Calls and puts are quoted, but every near strike is above the 100 price: no
+        # out-of-the-money put exists there, so a strangle must not collapse to one strike.
+        c,_,far=chain([(k,kind,1.,1.2) for k in (105.,110.,115.) for kind in ('call','put')])
+        for money in (5.,-5.):
+            with self.subTest(moneyness=money):
+                result=c.strangle(days=14,moneyness=money).iloc[:,0]
+                self.assertEqual(result['Expiration'],far)
+                self.assertLess(result['Strike 2'],100.)
+                self.assertGreater(result['Strike 1'],100.)
+
+    def test_strangle_keeps_a_near_expiration_that_spans_the_price(self):
+        c,near,_=chain([(k,kind,1.,1.2) for k in (95.,105.) for kind in ('call','put')])
+        self.assertEqual(c.strangle(days=14,moneyness=5.).iloc[:,0]['Expiration'],near)
+
     def test_synthetic_positions_require_their_actual_quote_sides(self):
         c,_,far=chain([(95.,'call',1.,1.2),(105.,'call',1.,1.2)])
         for method in ('synthetic_long','synthetic_short'):
