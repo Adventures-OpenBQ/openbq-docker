@@ -904,8 +904,11 @@ class OptionsChainsProperties(Data):
         bid_ask = "bid" if short else "ask"
 
         chains = self.dataframe
+        # A strangle's legs are out of the money by definition: an expiration whose
+        # strikes all sit on one side of the price cannot hold one (force_otm, as the
+        # straddle asks when no strike is given), so the next one is taken.
         dte_estimate = self._get_strategy_expiration(
-            days, bid_ask, bid_ask, underlying_price
+            days, bid_ask, bid_ask, underlying_price, force_otm=True
         )
         days = dte_estimate
         chains = chains[chains["expiration"].astype(str) == dte_estimate]
