@@ -1,1 +1,310 @@
-[]
+[
+  {
+    "path": "api-candidates.tar!blobs/sha256/7f228d916450b4320d6f6af4950dd4b17605ac82f0e2a6c3bef03abddfce8ded!usr/local/lib/python3.12/site-packages/scipy/io/tests/data/test-1234Hz-le-1ch-10S-20bit-extra.wav",
+    "raw_sha256": "87c097b16e7f4a1291d7deedfddf935139600ea399fbbc0afc47151ae711f9a6",
+    "source_url": "https://files.pythonhosted.org/packages/75/9a/2e71719f31eaefe0e3a1706c4a1ded94e664bfd95ffca2b219a671faee01/scipy-1.18.1-cp312-cp312-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl",
+    "source_sha256": "3c085faa2cfa879c5141df483f836f4d691045a078224a670fa570fa01612d89",
+    "reason": "Exact SciPy 1.18.1 scientific WAV parser test fixture, independently retrieved from the official PyPI wheel and raw-byte matched against this retained dependency layer. Synthetic numeric audio/format edge cases; not operator audio. All raw credential/private-pattern rules remain active. Same exact rule and reviewed byte/line identity under the stable QA archive basename; inner member scope unchanged."
+  },
+  {
+    "path": "api-candidates.tar!blobs/sha256/7f228d916450b4320d6f6af4950dd4b17605ac82f0e2a6c3bef03abddfce8ded!usr/local/lib/python3.12/site-packages/scipy/io/tests/data/test-44100Hz-2ch-32bit-float-be.wav",
+    "raw_sha256": "823bfffe783dc47fec9b7e21cb109b0a03b800ffbe3d901f0ce02b1f9a269233",
+    "source_url": "https://files.pythonhosted.org/packages/75/9a/2e71719f31eaefe0e3a1706c4a1ded94e664bfd95ffca2b219a671faee01/scipy-1.18.1-cp312-cp312-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl",
+    "source_sha256": "3c085faa2cfa879c5141df483f836f4d691045a078224a670fa570fa01612d89",
+    "reason": "Exact SciPy 1.18.1 scientific WAV parser test fixture, independently retrieved from the official PyPI wheel and raw-byte matched against this retained dependency layer. Synthetic numeric audio/format edge cases; not operator audio. All raw credential/private-pattern rules remain active. Same exact rule and reviewed byte/line identity under the stable QA archive basename; inner member scope unchanged."
+  },
+  {
+    "path": "api-candidates.tar!blobs/sha256/7f228d916450b4320d6f6af4950dd4b17605ac82f0e2a6c3bef03abddfce8ded!usr/local/lib/python3.12/site-packages/scipy/io/tests/data/test-44100Hz-2ch-32bit-float-le.wav",
+    "raw_sha256": "1f42cbcafda573682ecd81a7c780d65d4eaf079ec9ad15fe1bd0dde2a1a1d213",
+    "source_url": "https://files.pythonhosted.org/packages/75/9a/2e71719f31eaefe0e3a1706c4a1ded94e664bfd95ffca2b219a671faee01/scipy-1.18.1-cp312-cp312-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl",
+    "source_sha256": "3c085faa2cfa879c5141df483f836f4d691045a078224a670fa570fa01612d89",
+    "reason": "Exact SciPy 1.18.1 scientific WAV parser test fixture, independently retrieved from the official PyPI wheel and raw-byte matched against this retained dependency layer. Synthetic numeric audio/format edge cases; not operator audio. All raw credential/private-pattern rules remain active. Same exact rule and reviewed byte/line identity under the stable QA archive basename; inner member scope unchanged."
+  },
+  {
+    "path": "api-candidates.tar!blobs/sha256/7f228d916450b4320d6f6af4950dd4b17605ac82f0e2a6c3bef03abddfce8ded!usr/local/lib/python3.12/site-packages/scipy/io/tests/data/test-44100Hz-be-1ch-4bytes.wav",
+    "raw_sha256": "28acfd497bff477817fc055e103dafca16278f806f0f5bb20e22a9093dee959d",
+    "source_url": "https://files.pythonhosted.org/packages/75/9a/2e71719f31eaefe0e3a1706c4a1ded94e664bfd95ffca2b219a671faee01/scipy-1.18.1-cp312-cp312-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl",
+    "source_sha256": "3c085faa2cfa879c5141df483f836f4d691045a078224a670fa570fa01612d89",
+    "reason": "Exact SciPy 1.18.1 scientific WAV parser test fixture, independently retrieved from the official PyPI wheel and raw-byte matched against this retained dependency layer. Synthetic numeric audio/format edge cases; not operator audio. All raw credential/private-pattern rules remain active. Same exact rule and reviewed byte/line identity under the stable QA archive basename; inner member scope unchanged."
+  },
+  {
+    "path": "api-candidates.tar!blobs/sha256/7f228d916450b4320d6f6af4950dd4b17605ac82f0e2a6c3bef03abddfce8ded!usr/local/lib/python3.12/site-packages/scipy/io/tests/data/test-44100Hz-le-1ch-4bytes-early-eof-no-data.wav",
+    "raw_sha256": "617d60f2a7423801b5eaf5fd1baab84ac7c28f6655935f7d8f30d0f12d335982",
+    "source_url": "https://files.pythonhosted.org/packages/75/9a/2e71719f31eaefe0e3a1706c4a1ded94e664bfd95ffca2b219a671faee01/scipy-1.18.1-cp312-cp312-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl",
+    "source_sha256": "3c085faa2cfa879c5141df483f836f4d691045a078224a670fa570fa01612d89",
+    "reason": "Exact SciPy 1.18.1 scientific WAV parser test fixture, independently retrieved from the official PyPI wheel and raw-byte matched against this retained dependency layer. Synthetic numeric audio/format edge cases; not operator audio. All raw credential/private-pattern rules remain active. Same exact rule and reviewed byte/line identity under the stable QA archive basename; inner member scope unchanged."
+  },
+  {
+    "path": "api-candidates.tar!blobs/sha256/7f228d916450b4320d6f6af4950dd4b17605ac82f0e2a6c3bef03abddfce8ded!usr/local/lib/python3.12/site-packages/scipy/io/tests/data/test-44100Hz-le-1ch-4bytes-early-eof.wav",
+    "raw_sha256": "6c5aec46ac344179ac683b630fa4c53fc859e631183326829adfa46bf0ba18d9",
+    "source_url": "https://files.pythonhosted.org/packages/75/9a/2e71719f31eaefe0e3a1706c4a1ded94e664bfd95ffca2b219a671faee01/scipy-1.18.1-cp312-cp312-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl",
+    "source_sha256": "3c085faa2cfa879c5141df483f836f4d691045a078224a670fa570fa01612d89",
+    "reason": "Exact SciPy 1.18.1 scientific WAV parser test fixture, independently retrieved from the official PyPI wheel and raw-byte matched against this retained dependency layer. Synthetic numeric audio/format edge cases; not operator audio. All raw credential/private-pattern rules remain active. Same exact rule and reviewed byte/line identity under the stable QA archive basename; inner member scope unchanged."
+  },
+  {
+    "path": "api-candidates.tar!blobs/sha256/7f228d916450b4320d6f6af4950dd4b17605ac82f0e2a6c3bef03abddfce8ded!usr/local/lib/python3.12/site-packages/scipy/io/tests/data/test-44100Hz-le-1ch-4bytes-incomplete-chunk.wav",
+    "raw_sha256": "ccc9e1bd9beb3f893239629529f6c19decafd37c6fce0a976211cdc6c0310c9e",
+    "source_url": "https://files.pythonhosted.org/packages/75/9a/2e71719f31eaefe0e3a1706c4a1ded94e664bfd95ffca2b219a671faee01/scipy-1.18.1-cp312-cp312-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl",
+    "source_sha256": "3c085faa2cfa879c5141df483f836f4d691045a078224a670fa570fa01612d89",
+    "reason": "Exact SciPy 1.18.1 scientific WAV parser test fixture, independently retrieved from the official PyPI wheel and raw-byte matched against this retained dependency layer. Synthetic numeric audio/format edge cases; not operator audio. All raw credential/private-pattern rules remain active. Same exact rule and reviewed byte/line identity under the stable QA archive basename; inner member scope unchanged."
+  },
+  {
+    "path": "api-candidates.tar!blobs/sha256/7f228d916450b4320d6f6af4950dd4b17605ac82f0e2a6c3bef03abddfce8ded!usr/local/lib/python3.12/site-packages/scipy/io/tests/data/test-44100Hz-le-1ch-4bytes-rf64.wav",
+    "raw_sha256": "1922690ae7b396f1db84fdc2af88cd5a6cf8cc6e3a5d9ea3722d9f5ad88c3749",
+    "source_url": "https://files.pythonhosted.org/packages/75/9a/2e71719f31eaefe0e3a1706c4a1ded94e664bfd95ffca2b219a671faee01/scipy-1.18.1-cp312-cp312-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl",
+    "source_sha256": "3c085faa2cfa879c5141df483f836f4d691045a078224a670fa570fa01612d89",
+    "reason": "Exact SciPy 1.18.1 scientific WAV parser test fixture, independently retrieved from the official PyPI wheel and raw-byte matched against this retained dependency layer. Synthetic numeric audio/format edge cases; not operator audio. All raw credential/private-pattern rules remain active. Same exact rule and reviewed byte/line identity under the stable QA archive basename; inner member scope unchanged."
+  },
+  {
+    "path": "api-candidates.tar!blobs/sha256/7f228d916450b4320d6f6af4950dd4b17605ac82f0e2a6c3bef03abddfce8ded!usr/local/lib/python3.12/site-packages/scipy/io/tests/data/test-44100Hz-le-1ch-4bytes.wav",
+    "raw_sha256": "f6a4c2be981dcf7ada79c54dd558a08073e742305fe3bc665e877d8820ec1229",
+    "source_url": "https://files.pythonhosted.org/packages/75/9a/2e71719f31eaefe0e3a1706c4a1ded94e664bfd95ffca2b219a671faee01/scipy-1.18.1-cp312-cp312-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl",
+    "source_sha256": "3c085faa2cfa879c5141df483f836f4d691045a078224a670fa570fa01612d89",
+    "reason": "Exact SciPy 1.18.1 scientific WAV parser test fixture, independently retrieved from the official PyPI wheel and raw-byte matched against this retained dependency layer. Synthetic numeric audio/format edge cases; not operator audio. All raw credential/private-pattern rules remain active. Same exact rule and reviewed byte/line identity under the stable QA archive basename; inner member scope unchanged."
+  },
+  {
+    "path": "api-candidates.tar!blobs/sha256/7f228d916450b4320d6f6af4950dd4b17605ac82f0e2a6c3bef03abddfce8ded!usr/local/lib/python3.12/site-packages/scipy/io/tests/data/test-48000Hz-2ch-64bit-float-le-wavex.wav",
+    "raw_sha256": "12a6019c4813c532af69302d740e47225e3b0821488def77cb885ac11e8fcaed",
+    "source_url": "https://files.pythonhosted.org/packages/75/9a/2e71719f31eaefe0e3a1706c4a1ded94e664bfd95ffca2b219a671faee01/scipy-1.18.1-cp312-cp312-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl",
+    "source_sha256": "3c085faa2cfa879c5141df483f836f4d691045a078224a670fa570fa01612d89",
+    "reason": "Exact SciPy 1.18.1 scientific WAV parser test fixture, independently retrieved from the official PyPI wheel and raw-byte matched against this retained dependency layer. Synthetic numeric audio/format edge cases; not operator audio. All raw credential/private-pattern rules remain active. Same exact rule and reviewed byte/line identity under the stable QA archive basename; inner member scope unchanged."
+  },
+  {
+    "path": "api-candidates.tar!blobs/sha256/7f228d916450b4320d6f6af4950dd4b17605ac82f0e2a6c3bef03abddfce8ded!usr/local/lib/python3.12/site-packages/scipy/io/tests/data/test-8000Hz-be-3ch-5S-24bit.wav",
+    "raw_sha256": "84661c8714058ebb6f642068d142e2fb1759f24aea5dc29d4e5dcd4947ea7bc9",
+    "source_url": "https://files.pythonhosted.org/packages/75/9a/2e71719f31eaefe0e3a1706c4a1ded94e664bfd95ffca2b219a671faee01/scipy-1.18.1-cp312-cp312-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl",
+    "source_sha256": "3c085faa2cfa879c5141df483f836f4d691045a078224a670fa570fa01612d89",
+    "reason": "Exact SciPy 1.18.1 scientific WAV parser test fixture, independently retrieved from the official PyPI wheel and raw-byte matched against this retained dependency layer. Synthetic numeric audio/format edge cases; not operator audio. All raw credential/private-pattern rules remain active. Same exact rule and reviewed byte/line identity under the stable QA archive basename; inner member scope unchanged."
+  },
+  {
+    "path": "api-candidates.tar!blobs/sha256/7f228d916450b4320d6f6af4950dd4b17605ac82f0e2a6c3bef03abddfce8ded!usr/local/lib/python3.12/site-packages/scipy/io/tests/data/test-8000Hz-le-1ch-1byte-ulaw.wav",
+    "raw_sha256": "0685020dcb771a263f24957f1e88211779b301e6d3d7c8f4d9cf8c3a7d7d2b15",
+    "source_url": "https://files.pythonhosted.org/packages/75/9a/2e71719f31eaefe0e3a1706c4a1ded94e664bfd95ffca2b219a671faee01/scipy-1.18.1-cp312-cp312-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl",
+    "source_sha256": "3c085faa2cfa879c5141df483f836f4d691045a078224a670fa570fa01612d89",
+    "reason": "Exact SciPy 1.18.1 scientific WAV parser test fixture, independently retrieved from the official PyPI wheel and raw-byte matched against this retained dependency layer. Synthetic numeric audio/format edge cases; not operator audio. All raw credential/private-pattern rules remain active. Same exact rule and reviewed byte/line identity under the stable QA archive basename; inner member scope unchanged."
+  },
+  {
+    "path": "api-candidates.tar!blobs/sha256/7f228d916450b4320d6f6af4950dd4b17605ac82f0e2a6c3bef03abddfce8ded!usr/local/lib/python3.12/site-packages/scipy/io/tests/data/test-8000Hz-le-2ch-1byteu.wav",
+    "raw_sha256": "47a109b21bd0a79615478181f6ee0a867e4733554c7c9523d3cda2f2d901209f",
+    "source_url": "https://files.pythonhosted.org/packages/75/9a/2e71719f31eaefe0e3a1706c4a1ded94e664bfd95ffca2b219a671faee01/scipy-1.18.1-cp312-cp312-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl",
+    "source_sha256": "3c085faa2cfa879c5141df483f836f4d691045a078224a670fa570fa01612d89",
+    "reason": "Exact SciPy 1.18.1 scientific WAV parser test fixture, independently retrieved from the official PyPI wheel and raw-byte matched against this retained dependency layer. Synthetic numeric audio/format edge cases; not operator audio. All raw credential/private-pattern rules remain active. Same exact rule and reviewed byte/line identity under the stable QA archive basename; inner member scope unchanged."
+  },
+  {
+    "path": "api-candidates.tar!blobs/sha256/7f228d916450b4320d6f6af4950dd4b17605ac82f0e2a6c3bef03abddfce8ded!usr/local/lib/python3.12/site-packages/scipy/io/tests/data/test-8000Hz-le-3ch-5S-24bit-inconsistent.wav",
+    "raw_sha256": "b76320ae2de1e892d00de92bc0884304e686e3a394cc7ca7533d2929bbcea4d5",
+    "source_url": "https://files.pythonhosted.org/packages/75/9a/2e71719f31eaefe0e3a1706c4a1ded94e664bfd95ffca2b219a671faee01/scipy-1.18.1-cp312-cp312-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl",
+    "source_sha256": "3c085faa2cfa879c5141df483f836f4d691045a078224a670fa570fa01612d89",
+    "reason": "Exact SciPy 1.18.1 scientific WAV parser test fixture, independently retrieved from the official PyPI wheel and raw-byte matched against this retained dependency layer. Synthetic numeric audio/format edge cases; not operator audio. All raw credential/private-pattern rules remain active. Same exact rule and reviewed byte/line identity under the stable QA archive basename; inner member scope unchanged."
+  },
+  {
+    "path": "api-candidates.tar!blobs/sha256/7f228d916450b4320d6f6af4950dd4b17605ac82f0e2a6c3bef03abddfce8ded!usr/local/lib/python3.12/site-packages/scipy/io/tests/data/test-8000Hz-le-3ch-5S-24bit-rf64.wav",
+    "raw_sha256": "8921b2aa8b97e7735a101df7b732976b5d4d44863dec61b8d3fa6a585fe4e4b4",
+    "source_url": "https://files.pythonhosted.org/packages/75/9a/2e71719f31eaefe0e3a1706c4a1ded94e664bfd95ffca2b219a671faee01/scipy-1.18.1-cp312-cp312-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl",
+    "source_sha256": "3c085faa2cfa879c5141df483f836f4d691045a078224a670fa570fa01612d89",
+    "reason": "Exact SciPy 1.18.1 scientific WAV parser test fixture, independently retrieved from the official PyPI wheel and raw-byte matched against this retained dependency layer. Synthetic numeric audio/format edge cases; not operator audio. All raw credential/private-pattern rules remain active. Same exact rule and reviewed byte/line identity under the stable QA archive basename; inner member scope unchanged."
+  },
+  {
+    "path": "api-candidates.tar!blobs/sha256/7f228d916450b4320d6f6af4950dd4b17605ac82f0e2a6c3bef03abddfce8ded!usr/local/lib/python3.12/site-packages/scipy/io/tests/data/test-8000Hz-le-3ch-5S-24bit.wav",
+    "raw_sha256": "c82bf4ba1faec7fb2426cc5e3a3ce88346019376503bf930e4724732ab55c88d",
+    "source_url": "https://files.pythonhosted.org/packages/75/9a/2e71719f31eaefe0e3a1706c4a1ded94e664bfd95ffca2b219a671faee01/scipy-1.18.1-cp312-cp312-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl",
+    "source_sha256": "3c085faa2cfa879c5141df483f836f4d691045a078224a670fa570fa01612d89",
+    "reason": "Exact SciPy 1.18.1 scientific WAV parser test fixture, independently retrieved from the official PyPI wheel and raw-byte matched against this retained dependency layer. Synthetic numeric audio/format edge cases; not operator audio. All raw credential/private-pattern rules remain active. Same exact rule and reviewed byte/line identity under the stable QA archive basename; inner member scope unchanged."
+  },
+  {
+    "path": "api-candidates.tar!blobs/sha256/7f228d916450b4320d6f6af4950dd4b17605ac82f0e2a6c3bef03abddfce8ded!usr/local/lib/python3.12/site-packages/scipy/io/tests/data/test-8000Hz-le-3ch-5S-36bit.wav",
+    "raw_sha256": "a22315b1057dfaa181cff670b1f024800f416573635db1f8cf1086bef753d116",
+    "source_url": "https://files.pythonhosted.org/packages/75/9a/2e71719f31eaefe0e3a1706c4a1ded94e664bfd95ffca2b219a671faee01/scipy-1.18.1-cp312-cp312-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl",
+    "source_sha256": "3c085faa2cfa879c5141df483f836f4d691045a078224a670fa570fa01612d89",
+    "reason": "Exact SciPy 1.18.1 scientific WAV parser test fixture, independently retrieved from the official PyPI wheel and raw-byte matched against this retained dependency layer. Synthetic numeric audio/format edge cases; not operator audio. All raw credential/private-pattern rules remain active. Same exact rule and reviewed byte/line identity under the stable QA archive basename; inner member scope unchanged."
+  },
+  {
+    "path": "api-candidates.tar!blobs/sha256/7f228d916450b4320d6f6af4950dd4b17605ac82f0e2a6c3bef03abddfce8ded!usr/local/lib/python3.12/site-packages/scipy/io/tests/data/test-8000Hz-le-3ch-5S-45bit.wav",
+    "raw_sha256": "7bded7a0facf1890c887c9ceea68a2fff562639c95966b783a73d0a03375763b",
+    "source_url": "https://files.pythonhosted.org/packages/75/9a/2e71719f31eaefe0e3a1706c4a1ded94e664bfd95ffca2b219a671faee01/scipy-1.18.1-cp312-cp312-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl",
+    "source_sha256": "3c085faa2cfa879c5141df483f836f4d691045a078224a670fa570fa01612d89",
+    "reason": "Exact SciPy 1.18.1 scientific WAV parser test fixture, independently retrieved from the official PyPI wheel and raw-byte matched against this retained dependency layer. Synthetic numeric audio/format edge cases; not operator audio. All raw credential/private-pattern rules remain active. Same exact rule and reviewed byte/line identity under the stable QA archive basename; inner member scope unchanged."
+  },
+  {
+    "path": "api-candidates.tar!blobs/sha256/7f228d916450b4320d6f6af4950dd4b17605ac82f0e2a6c3bef03abddfce8ded!usr/local/lib/python3.12/site-packages/scipy/io/tests/data/test-8000Hz-le-3ch-5S-53bit.wav",
+    "raw_sha256": "c1ba272a5cefcd0fdb418c81b23f86c278a164e867d2ec5f2a12ff9c434218d7",
+    "source_url": "https://files.pythonhosted.org/packages/75/9a/2e71719f31eaefe0e3a1706c4a1ded94e664bfd95ffca2b219a671faee01/scipy-1.18.1-cp312-cp312-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl",
+    "source_sha256": "3c085faa2cfa879c5141df483f836f4d691045a078224a670fa570fa01612d89",
+    "reason": "Exact SciPy 1.18.1 scientific WAV parser test fixture, independently retrieved from the official PyPI wheel and raw-byte matched against this retained dependency layer. Synthetic numeric audio/format edge cases; not operator audio. All raw credential/private-pattern rules remain active. Same exact rule and reviewed byte/line identity under the stable QA archive basename; inner member scope unchanged."
+  },
+  {
+    "path": "api-candidates.tar!blobs/sha256/7f228d916450b4320d6f6af4950dd4b17605ac82f0e2a6c3bef03abddfce8ded!usr/local/lib/python3.12/site-packages/scipy/io/tests/data/test-8000Hz-le-3ch-5S-64bit.wav",
+    "raw_sha256": "52ee503d071bb671659f139de33146c698930b8c20769e893a8609d95319214d",
+    "source_url": "https://files.pythonhosted.org/packages/75/9a/2e71719f31eaefe0e3a1706c4a1ded94e664bfd95ffca2b219a671faee01/scipy-1.18.1-cp312-cp312-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl",
+    "source_sha256": "3c085faa2cfa879c5141df483f836f4d691045a078224a670fa570fa01612d89",
+    "reason": "Exact SciPy 1.18.1 scientific WAV parser test fixture, independently retrieved from the official PyPI wheel and raw-byte matched against this retained dependency layer. Synthetic numeric audio/format edge cases; not operator audio. All raw credential/private-pattern rules remain active. Same exact rule and reviewed byte/line identity under the stable QA archive basename; inner member scope unchanged."
+  },
+  {
+    "path": "api-candidates.tar!blobs/sha256/7f228d916450b4320d6f6af4950dd4b17605ac82f0e2a6c3bef03abddfce8ded!usr/local/lib/python3.12/site-packages/scipy/io/tests/data/test-8000Hz-le-4ch-9S-12bit.wav",
+    "raw_sha256": "d45ebb87cb6bdb1cf40b92b6d53f72f60b29706034aa748ecec976be302b00cb",
+    "source_url": "https://files.pythonhosted.org/packages/75/9a/2e71719f31eaefe0e3a1706c4a1ded94e664bfd95ffca2b219a671faee01/scipy-1.18.1-cp312-cp312-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl",
+    "source_sha256": "3c085faa2cfa879c5141df483f836f4d691045a078224a670fa570fa01612d89",
+    "reason": "Exact SciPy 1.18.1 scientific WAV parser test fixture, independently retrieved from the official PyPI wheel and raw-byte matched against this retained dependency layer. Synthetic numeric audio/format edge cases; not operator audio. All raw credential/private-pattern rules remain active. Same exact rule and reviewed byte/line identity under the stable QA archive basename; inner member scope unchanged."
+  },
+  {
+    "path": "api-candidates.tar!blobs/sha256/7f228d916450b4320d6f6af4950dd4b17605ac82f0e2a6c3bef03abddfce8ded!usr/local/lib/python3.12/site-packages/scipy/io/tests/data/test-8000Hz-le-5ch-9S-5bit.wav",
+    "raw_sha256": "4c9bc653b1a9817742addae3ccc943b6989e0cc9c32be95630caa55a34f6dc16",
+    "source_url": "https://files.pythonhosted.org/packages/75/9a/2e71719f31eaefe0e3a1706c4a1ded94e664bfd95ffca2b219a671faee01/scipy-1.18.1-cp312-cp312-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl",
+    "source_sha256": "3c085faa2cfa879c5141df483f836f4d691045a078224a670fa570fa01612d89",
+    "reason": "Exact SciPy 1.18.1 scientific WAV parser test fixture, independently retrieved from the official PyPI wheel and raw-byte matched against this retained dependency layer. Synthetic numeric audio/format edge cases; not operator audio. All raw credential/private-pattern rules remain active. Same exact rule and reviewed byte/line identity under the stable QA archive basename; inner member scope unchanged."
+  },
+  {
+    "path": "api-candidates.tar!blobs/sha256/6009f0b8fde3b588bfd5e320fa240066acbe4bfc519f188348344f4747b23c1f!usr/local/lib/python3.12/site-packages/scipy/io/tests/data/test-1234Hz-le-1ch-10S-20bit-extra.wav",
+    "raw_sha256": "87c097b16e7f4a1291d7deedfddf935139600ea399fbbc0afc47151ae711f9a6",
+    "source_url": "https://files.pythonhosted.org/packages/75/9a/2e71719f31eaefe0e3a1706c4a1ded94e664bfd95ffca2b219a671faee01/scipy-1.18.1-cp312-cp312-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl",
+    "source_sha256": "3c085faa2cfa879c5141df483f836f4d691045a078224a670fa570fa01612d89",
+    "reason": "Exact SciPy 1.18.1 scientific WAV parser test fixture, independently retrieved from the official PyPI wheel and raw-byte matched against this retained dependency layer. Synthetic numeric audio/format edge cases; not operator audio. All raw credential/private-pattern rules remain active. Same exact rule and reviewed byte/line identity under the stable QA archive basename; inner member scope unchanged."
+  },
+  {
+    "path": "api-candidates.tar!blobs/sha256/6009f0b8fde3b588bfd5e320fa240066acbe4bfc519f188348344f4747b23c1f!usr/local/lib/python3.12/site-packages/scipy/io/tests/data/test-44100Hz-2ch-32bit-float-be.wav",
+    "raw_sha256": "823bfffe783dc47fec9b7e21cb109b0a03b800ffbe3d901f0ce02b1f9a269233",
+    "source_url": "https://files.pythonhosted.org/packages/75/9a/2e71719f31eaefe0e3a1706c4a1ded94e664bfd95ffca2b219a671faee01/scipy-1.18.1-cp312-cp312-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl",
+    "source_sha256": "3c085faa2cfa879c5141df483f836f4d691045a078224a670fa570fa01612d89",
+    "reason": "Exact SciPy 1.18.1 scientific WAV parser test fixture, independently retrieved from the official PyPI wheel and raw-byte matched against this retained dependency layer. Synthetic numeric audio/format edge cases; not operator audio. All raw credential/private-pattern rules remain active. Same exact rule and reviewed byte/line identity under the stable QA archive basename; inner member scope unchanged."
+  },
+  {
+    "path": "api-candidates.tar!blobs/sha256/6009f0b8fde3b588bfd5e320fa240066acbe4bfc519f188348344f4747b23c1f!usr/local/lib/python3.12/site-packages/scipy/io/tests/data/test-44100Hz-2ch-32bit-float-le.wav",
+    "raw_sha256": "1f42cbcafda573682ecd81a7c780d65d4eaf079ec9ad15fe1bd0dde2a1a1d213",
+    "source_url": "https://files.pythonhosted.org/packages/75/9a/2e71719f31eaefe0e3a1706c4a1ded94e664bfd95ffca2b219a671faee01/scipy-1.18.1-cp312-cp312-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl",
+    "source_sha256": "3c085faa2cfa879c5141df483f836f4d691045a078224a670fa570fa01612d89",
+    "reason": "Exact SciPy 1.18.1 scientific WAV parser test fixture, independently retrieved from the official PyPI wheel and raw-byte matched against this retained dependency layer. Synthetic numeric audio/format edge cases; not operator audio. All raw credential/private-pattern rules remain active. Same exact rule and reviewed byte/line identity under the stable QA archive basename; inner member scope unchanged."
+  },
+  {
+    "path": "api-candidates.tar!blobs/sha256/6009f0b8fde3b588bfd5e320fa240066acbe4bfc519f188348344f4747b23c1f!usr/local/lib/python3.12/site-packages/scipy/io/tests/data/test-44100Hz-be-1ch-4bytes.wav",
+    "raw_sha256": "28acfd497bff477817fc055e103dafca16278f806f0f5bb20e22a9093dee959d",
+    "source_url": "https://files.pythonhosted.org/packages/75/9a/2e71719f31eaefe0e3a1706c4a1ded94e664bfd95ffca2b219a671faee01/scipy-1.18.1-cp312-cp312-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl",
+    "source_sha256": "3c085faa2cfa879c5141df483f836f4d691045a078224a670fa570fa01612d89",
+    "reason": "Exact SciPy 1.18.1 scientific WAV parser test fixture, independently retrieved from the official PyPI wheel and raw-byte matched against this retained dependency layer. Synthetic numeric audio/format edge cases; not operator audio. All raw credential/private-pattern rules remain active. Same exact rule and reviewed byte/line identity under the stable QA archive basename; inner member scope unchanged."
+  },
+  {
+    "path": "api-candidates.tar!blobs/sha256/6009f0b8fde3b588bfd5e320fa240066acbe4bfc519f188348344f4747b23c1f!usr/local/lib/python3.12/site-packages/scipy/io/tests/data/test-44100Hz-le-1ch-4bytes-early-eof-no-data.wav",
+    "raw_sha256": "617d60f2a7423801b5eaf5fd1baab84ac7c28f6655935f7d8f30d0f12d335982",
+    "source_url": "https://files.pythonhosted.org/packages/75/9a/2e71719f31eaefe0e3a1706c4a1ded94e664bfd95ffca2b219a671faee01/scipy-1.18.1-cp312-cp312-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl",
+    "source_sha256": "3c085faa2cfa879c5141df483f836f4d691045a078224a670fa570fa01612d89",
+    "reason": "Exact SciPy 1.18.1 scientific WAV parser test fixture, independently retrieved from the official PyPI wheel and raw-byte matched against this retained dependency layer. Synthetic numeric audio/format edge cases; not operator audio. All raw credential/private-pattern rules remain active. Same exact rule and reviewed byte/line identity under the stable QA archive basename; inner member scope unchanged."
+  },
+  {
+    "path": "api-candidates.tar!blobs/sha256/6009f0b8fde3b588bfd5e320fa240066acbe4bfc519f188348344f4747b23c1f!usr/local/lib/python3.12/site-packages/scipy/io/tests/data/test-44100Hz-le-1ch-4bytes-early-eof.wav",
+    "raw_sha256": "6c5aec46ac344179ac683b630fa4c53fc859e631183326829adfa46bf0ba18d9",
+    "source_url": "https://files.pythonhosted.org/packages/75/9a/2e71719f31eaefe0e3a1706c4a1ded94e664bfd95ffca2b219a671faee01/scipy-1.18.1-cp312-cp312-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl",
+    "source_sha256": "3c085faa2cfa879c5141df483f836f4d691045a078224a670fa570fa01612d89",
+    "reason": "Exact SciPy 1.18.1 scientific WAV parser test fixture, independently retrieved from the official PyPI wheel and raw-byte matched against this retained dependency layer. Synthetic numeric audio/format edge cases; not operator audio. All raw credential/private-pattern rules remain active. Same exact rule and reviewed byte/line identity under the stable QA archive basename; inner member scope unchanged."
+  },
+  {
+    "path": "api-candidates.tar!blobs/sha256/6009f0b8fde3b588bfd5e320fa240066acbe4bfc519f188348344f4747b23c1f!usr/local/lib/python3.12/site-packages/scipy/io/tests/data/test-44100Hz-le-1ch-4bytes-incomplete-chunk.wav",
+    "raw_sha256": "ccc9e1bd9beb3f893239629529f6c19decafd37c6fce0a976211cdc6c0310c9e",
+    "source_url": "https://files.pythonhosted.org/packages/75/9a/2e71719f31eaefe0e3a1706c4a1ded94e664bfd95ffca2b219a671faee01/scipy-1.18.1-cp312-cp312-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl",
+    "source_sha256": "3c085faa2cfa879c5141df483f836f4d691045a078224a670fa570fa01612d89",
+    "reason": "Exact SciPy 1.18.1 scientific WAV parser test fixture, independently retrieved from the official PyPI wheel and raw-byte matched against this retained dependency layer. Synthetic numeric audio/format edge cases; not operator audio. All raw credential/private-pattern rules remain active. Same exact rule and reviewed byte/line identity under the stable QA archive basename; inner member scope unchanged."
+  },
+  {
+    "path": "api-candidates.tar!blobs/sha256/6009f0b8fde3b588bfd5e320fa240066acbe4bfc519f188348344f4747b23c1f!usr/local/lib/python3.12/site-packages/scipy/io/tests/data/test-44100Hz-le-1ch-4bytes-rf64.wav",
+    "raw_sha256": "1922690ae7b396f1db84fdc2af88cd5a6cf8cc6e3a5d9ea3722d9f5ad88c3749",
+    "source_url": "https://files.pythonhosted.org/packages/75/9a/2e71719f31eaefe0e3a1706c4a1ded94e664bfd95ffca2b219a671faee01/scipy-1.18.1-cp312-cp312-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl",
+    "source_sha256": "3c085faa2cfa879c5141df483f836f4d691045a078224a670fa570fa01612d89",
+    "reason": "Exact SciPy 1.18.1 scientific WAV parser test fixture, independently retrieved from the official PyPI wheel and raw-byte matched against this retained dependency layer. Synthetic numeric audio/format edge cases; not operator audio. All raw credential/private-pattern rules remain active. Same exact rule and reviewed byte/line identity under the stable QA archive basename; inner member scope unchanged."
+  },
+  {
+    "path": "api-candidates.tar!blobs/sha256/6009f0b8fde3b588bfd5e320fa240066acbe4bfc519f188348344f4747b23c1f!usr/local/lib/python3.12/site-packages/scipy/io/tests/data/test-44100Hz-le-1ch-4bytes.wav",
+    "raw_sha256": "f6a4c2be981dcf7ada79c54dd558a08073e742305fe3bc665e877d8820ec1229",
+    "source_url": "https://files.pythonhosted.org/packages/75/9a/2e71719f31eaefe0e3a1706c4a1ded94e664bfd95ffca2b219a671faee01/scipy-1.18.1-cp312-cp312-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl",
+    "source_sha256": "3c085faa2cfa879c5141df483f836f4d691045a078224a670fa570fa01612d89",
+    "reason": "Exact SciPy 1.18.1 scientific WAV parser test fixture, independently retrieved from the official PyPI wheel and raw-byte matched against this retained dependency layer. Synthetic numeric audio/format edge cases; not operator audio. All raw credential/private-pattern rules remain active. Same exact rule and reviewed byte/line identity under the stable QA archive basename; inner member scope unchanged."
+  },
+  {
+    "path": "api-candidates.tar!blobs/sha256/6009f0b8fde3b588bfd5e320fa240066acbe4bfc519f188348344f4747b23c1f!usr/local/lib/python3.12/site-packages/scipy/io/tests/data/test-48000Hz-2ch-64bit-float-le-wavex.wav",
+    "raw_sha256": "12a6019c4813c532af69302d740e47225e3b0821488def77cb885ac11e8fcaed",
+    "source_url": "https://files.pythonhosted.org/packages/75/9a/2e71719f31eaefe0e3a1706c4a1ded94e664bfd95ffca2b219a671faee01/scipy-1.18.1-cp312-cp312-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl",
+    "source_sha256": "3c085faa2cfa879c5141df483f836f4d691045a078224a670fa570fa01612d89",
+    "reason": "Exact SciPy 1.18.1 scientific WAV parser test fixture, independently retrieved from the official PyPI wheel and raw-byte matched against this retained dependency layer. Synthetic numeric audio/format edge cases; not operator audio. All raw credential/private-pattern rules remain active. Same exact rule and reviewed byte/line identity under the stable QA archive basename; inner member scope unchanged."
+  },
+  {
+    "path": "api-candidates.tar!blobs/sha256/6009f0b8fde3b588bfd5e320fa240066acbe4bfc519f188348344f4747b23c1f!usr/local/lib/python3.12/site-packages/scipy/io/tests/data/test-8000Hz-be-3ch-5S-24bit.wav",
+    "raw_sha256": "84661c8714058ebb6f642068d142e2fb1759f24aea5dc29d4e5dcd4947ea7bc9",
+    "source_url": "https://files.pythonhosted.org/packages/75/9a/2e71719f31eaefe0e3a1706c4a1ded94e664bfd95ffca2b219a671faee01/scipy-1.18.1-cp312-cp312-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl",
+    "source_sha256": "3c085faa2cfa879c5141df483f836f4d691045a078224a670fa570fa01612d89",
+    "reason": "Exact SciPy 1.18.1 scientific WAV parser test fixture, independently retrieved from the official PyPI wheel and raw-byte matched against this retained dependency layer. Synthetic numeric audio/format edge cases; not operator audio. All raw credential/private-pattern rules remain active. Same exact rule and reviewed byte/line identity under the stable QA archive basename; inner member scope unchanged."
+  },
+  {
+    "path": "api-candidates.tar!blobs/sha256/6009f0b8fde3b588bfd5e320fa240066acbe4bfc519f188348344f4747b23c1f!usr/local/lib/python3.12/site-packages/scipy/io/tests/data/test-8000Hz-le-1ch-1byte-ulaw.wav",
+    "raw_sha256": "0685020dcb771a263f24957f1e88211779b301e6d3d7c8f4d9cf8c3a7d7d2b15",
+    "source_url": "https://files.pythonhosted.org/packages/75/9a/2e71719f31eaefe0e3a1706c4a1ded94e664bfd95ffca2b219a671faee01/scipy-1.18.1-cp312-cp312-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl",
+    "source_sha256": "3c085faa2cfa879c5141df483f836f4d691045a078224a670fa570fa01612d89",
+    "reason": "Exact SciPy 1.18.1 scientific WAV parser test fixture, independently retrieved from the official PyPI wheel and raw-byte matched against this retained dependency layer. Synthetic numeric audio/format edge cases; not operator audio. All raw credential/private-pattern rules remain active. Same exact rule and reviewed byte/line identity under the stable QA archive basename; inner member scope unchanged."
+  },
+  {
+    "path": "api-candidates.tar!blobs/sha256/6009f0b8fde3b588bfd5e320fa240066acbe4bfc519f188348344f4747b23c1f!usr/local/lib/python3.12/site-packages/scipy/io/tests/data/test-8000Hz-le-2ch-1byteu.wav",
+    "raw_sha256": "47a109b21bd0a79615478181f6ee0a867e4733554c7c9523d3cda2f2d901209f",
+    "source_url": "https://files.pythonhosted.org/packages/75/9a/2e71719f31eaefe0e3a1706c4a1ded94e664bfd95ffca2b219a671faee01/scipy-1.18.1-cp312-cp312-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl",
+    "source_sha256": "3c085faa2cfa879c5141df483f836f4d691045a078224a670fa570fa01612d89",
+    "reason": "Exact SciPy 1.18.1 scientific WAV parser test fixture, independently retrieved from the official PyPI wheel and raw-byte matched against this retained dependency layer. Synthetic numeric audio/format edge cases; not operator audio. All raw credential/private-pattern rules remain active. Same exact rule and reviewed byte/line identity under the stable QA archive basename; inner member scope unchanged."
+  },
+  {
+    "path": "api-candidates.tar!blobs/sha256/6009f0b8fde3b588bfd5e320fa240066acbe4bfc519f188348344f4747b23c1f!usr/local/lib/python3.12/site-packages/scipy/io/tests/data/test-8000Hz-le-3ch-5S-24bit-inconsistent.wav",
+    "raw_sha256": "b76320ae2de1e892d00de92bc0884304e686e3a394cc7ca7533d2929bbcea4d5",
+    "source_url": "https://files.pythonhosted.org/packages/75/9a/2e71719f31eaefe0e3a1706c4a1ded94e664bfd95ffca2b219a671faee01/scipy-1.18.1-cp312-cp312-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl",
+    "source_sha256": "3c085faa2cfa879c5141df483f836f4d691045a078224a670fa570fa01612d89",
+    "reason": "Exact SciPy 1.18.1 scientific WAV parser test fixture, independently retrieved from the official PyPI wheel and raw-byte matched against this retained dependency layer. Synthetic numeric audio/format edge cases; not operator audio. All raw credential/private-pattern rules remain active. Same exact rule and reviewed byte/line identity under the stable QA archive basename; inner member scope unchanged."
+  },
+  {
+    "path": "api-candidates.tar!blobs/sha256/6009f0b8fde3b588bfd5e320fa240066acbe4bfc519f188348344f4747b23c1f!usr/local/lib/python3.12/site-packages/scipy/io/tests/data/test-8000Hz-le-3ch-5S-24bit-rf64.wav",
+    "raw_sha256": "8921b2aa8b97e7735a101df7b732976b5d4d44863dec61b8d3fa6a585fe4e4b4",
+    "source_url": "https://files.pythonhosted.org/packages/75/9a/2e71719f31eaefe0e3a1706c4a1ded94e664bfd95ffca2b219a671faee01/scipy-1.18.1-cp312-cp312-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl",
+    "source_sha256": "3c085faa2cfa879c5141df483f836f4d691045a078224a670fa570fa01612d89",
+    "reason": "Exact SciPy 1.18.1 scientific WAV parser test fixture, independently retrieved from the official PyPI wheel and raw-byte matched against this retained dependency layer. Synthetic numeric audio/format edge cases; not operator audio. All raw credential/private-pattern rules remain active. Same exact rule and reviewed byte/line identity under the stable QA archive basename; inner member scope unchanged."
+  },
+  {
+    "path": "api-candidates.tar!blobs/sha256/6009f0b8fde3b588bfd5e320fa240066acbe4bfc519f188348344f4747b23c1f!usr/local/lib/python3.12/site-packages/scipy/io/tests/data/test-8000Hz-le-3ch-5S-24bit.wav",
+    "raw_sha256": "c82bf4ba1faec7fb2426cc5e3a3ce88346019376503bf930e4724732ab55c88d",
+    "source_url": "https://files.pythonhosted.org/packages/75/9a/2e71719f31eaefe0e3a1706c4a1ded94e664bfd95ffca2b219a671faee01/scipy-1.18.1-cp312-cp312-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl",
+    "source_sha256": "3c085faa2cfa879c5141df483f836f4d691045a078224a670fa570fa01612d89",
+    "reason": "Exact SciPy 1.18.1 scientific WAV parser test fixture, independently retrieved from the official PyPI wheel and raw-byte matched against this retained dependency layer. Synthetic numeric audio/format edge cases; not operator audio. All raw credential/private-pattern rules remain active. Same exact rule and reviewed byte/line identity under the stable QA archive basename; inner member scope unchanged."
+  },
+  {
+    "path": "api-candidates.tar!blobs/sha256/6009f0b8fde3b588bfd5e320fa240066acbe4bfc519f188348344f4747b23c1f!usr/local/lib/python3.12/site-packages/scipy/io/tests/data/test-8000Hz-le-3ch-5S-36bit.wav",
+    "raw_sha256": "a22315b1057dfaa181cff670b1f024800f416573635db1f8cf1086bef753d116",
+    "source_url": "https://files.pythonhosted.org/packages/75/9a/2e71719f31eaefe0e3a1706c4a1ded94e664bfd95ffca2b219a671faee01/scipy-1.18.1-cp312-cp312-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl",
+    "source_sha256": "3c085faa2cfa879c5141df483f836f4d691045a078224a670fa570fa01612d89",
+    "reason": "Exact SciPy 1.18.1 scientific WAV parser test fixture, independently retrieved from the official PyPI wheel and raw-byte matched against this retained dependency layer. Synthetic numeric audio/format edge cases; not operator audio. All raw credential/private-pattern rules remain active. Same exact rule and reviewed byte/line identity under the stable QA archive basename; inner member scope unchanged."
+  },
+  {
+    "path": "api-candidates.tar!blobs/sha256/6009f0b8fde3b588bfd5e320fa240066acbe4bfc519f188348344f4747b23c1f!usr/local/lib/python3.12/site-packages/scipy/io/tests/data/test-8000Hz-le-3ch-5S-45bit.wav",
+    "raw_sha256": "7bded7a0facf1890c887c9ceea68a2fff562639c95966b783a73d0a03375763b",
+    "source_url": "https://files.pythonhosted.org/packages/75/9a/2e71719f31eaefe0e3a1706c4a1ded94e664bfd95ffca2b219a671faee01/scipy-1.18.1-cp312-cp312-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl",
+    "source_sha256": "3c085faa2cfa879c5141df483f836f4d691045a078224a670fa570fa01612d89",
+    "reason": "Exact SciPy 1.18.1 scientific WAV parser test fixture, independently retrieved from the official PyPI wheel and raw-byte matched against this retained dependency layer. Synthetic numeric audio/format edge cases; not operator audio. All raw credential/private-pattern rules remain active. Same exact rule and reviewed byte/line identity under the stable QA archive basename; inner member scope unchanged."
+  },
+  {
+    "path": "api-candidates.tar!blobs/sha256/6009f0b8fde3b588bfd5e320fa240066acbe4bfc519f188348344f4747b23c1f!usr/local/lib/python3.12/site-packages/scipy/io/tests/data/test-8000Hz-le-3ch-5S-53bit.wav",
+    "raw_sha256": "c1ba272a5cefcd0fdb418c81b23f86c278a164e867d2ec5f2a12ff9c434218d7",
+    "source_url": "https://files.pythonhosted.org/packages/75/9a/2e71719f31eaefe0e3a1706c4a1ded94e664bfd95ffca2b219a671faee01/scipy-1.18.1-cp312-cp312-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl",
+    "source_sha256": "3c085faa2cfa879c5141df483f836f4d691045a078224a670fa570fa01612d89",
+    "reason": "Exact SciPy 1.18.1 scientific WAV parser test fixture, independently retrieved from the official PyPI wheel and raw-byte matched against this retained dependency layer. Synthetic numeric audio/format edge cases; not operator audio. All raw credential/private-pattern rules remain active. Same exact rule and reviewed byte/line identity under the stable QA archive basename; inner member scope unchanged."
+  },
+  {
+    "path": "api-candidates.tar!blobs/sha256/6009f0b8fde3b588bfd5e320fa240066acbe4bfc519f188348344f4747b23c1f!usr/local/lib/python3.12/site-packages/scipy/io/tests/data/test-8000Hz-le-3ch-5S-64bit.wav",
+    "raw_sha256": "52ee503d071bb671659f139de33146c698930b8c20769e893a8609d95319214d",
+    "source_url": "https://files.pythonhosted.org/packages/75/9a/2e71719f31eaefe0e3a1706c4a1ded94e664bfd95ffca2b219a671faee01/scipy-1.18.1-cp312-cp312-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl",
+    "source_sha256": "3c085faa2cfa879c5141df483f836f4d691045a078224a670fa570fa01612d89",
+    "reason": "Exact SciPy 1.18.1 scientific WAV parser test fixture, independently retrieved from the official PyPI wheel and raw-byte matched against this retained dependency layer. Synthetic numeric audio/format edge cases; not operator audio. All raw credential/private-pattern rules remain active. Same exact rule and reviewed byte/line identity under the stable QA archive basename; inner member scope unchanged."
+  },
+  {
+    "path": "api-candidates.tar!blobs/sha256/6009f0b8fde3b588bfd5e320fa240066acbe4bfc519f188348344f4747b23c1f!usr/local/lib/python3.12/site-packages/scipy/io/tests/data/test-8000Hz-le-4ch-9S-12bit.wav",
+    "raw_sha256": "d45ebb87cb6bdb1cf40b92b6d53f72f60b29706034aa748ecec976be302b00cb",
+    "source_url": "https://files.pythonhosted.org/packages/75/9a/2e71719f31eaefe0e3a1706c4a1ded94e664bfd95ffca2b219a671faee01/scipy-1.18.1-cp312-cp312-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl",
+    "source_sha256": "3c085faa2cfa879c5141df483f836f4d691045a078224a670fa570fa01612d89",
+    "reason": "Exact SciPy 1.18.1 scientific WAV parser test fixture, independently retrieved from the official PyPI wheel and raw-byte matched against this retained dependency layer. Synthetic numeric audio/format edge cases; not operator audio. All raw credential/private-pattern rules remain active. Same exact rule and reviewed byte/line identity under the stable QA archive basename; inner member scope unchanged."
+  },
+  {
+    "path": "api-candidates.tar!blobs/sha256/6009f0b8fde3b588bfd5e320fa240066acbe4bfc519f188348344f4747b23c1f!usr/local/lib/python3.12/site-packages/scipy/io/tests/data/test-8000Hz-le-5ch-9S-5bit.wav",
+    "raw_sha256": "4c9bc653b1a9817742addae3ccc943b6989e0cc9c32be95630caa55a34f6dc16",
+    "source_url": "https://files.pythonhosted.org/packages/75/9a/2e71719f31eaefe0e3a1706c4a1ded94e664bfd95ffca2b219a671faee01/scipy-1.18.1-cp312-cp312-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl",
+    "source_sha256": "3c085faa2cfa879c5141df483f836f4d691045a078224a670fa570fa01612d89",
+    "reason": "Exact SciPy 1.18.1 scientific WAV parser test fixture, independently retrieved from the official PyPI wheel and raw-byte matched against this retained dependency layer. Synthetic numeric audio/format edge cases; not operator audio. All raw credential/private-pattern rules remain active. Same exact rule and reviewed byte/line identity under the stable QA archive basename; inner member scope unchanged."
+  }
+]
