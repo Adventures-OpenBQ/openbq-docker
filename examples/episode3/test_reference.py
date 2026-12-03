@@ -15,15 +15,17 @@ class ReferenceTests(unittest.TestCase):
         widgets = self.client.get('/widgets.json').json()
         apps = self.client.get('/apps.json').json()
         self.assertEqual(len(apps), 1)
-        self.assertEqual(sum(len(t['layout']) for a in apps for t in a['tabs'].values()), 70)
+        self.assertEqual(sum(len(t['layout']) for a in apps for t in a['tabs'].values()), 74)
         self.assertIn('omni-python-widget', widgets)
         for a in apps:
             for tab in a['tabs'].values():
                 for card in tab['layout']:
                     self.assertIn(card['i'], widgets)
+        represented = {card['i'] for a in apps for tab in a['tabs'].values() for card in tab['layout']}
+        self.assertEqual(represented, set(widgets), 'Every reference widget needs a shipped example')
         bundle = self.client.get('/bundle.apps.json').json()
         self.assertEqual(len(bundle), 2)
-        self.assertEqual(sum(len(t['layout']) for a in bundle for t in a['tabs'].values()), 76)
+        self.assertEqual(sum(len(t['layout']) for a in bundle for t in a['tabs'].values()), 80)
         # BDOBB v3 refuses layout-level extensions (UNSUPPORTED_EXTENSION), so none may be served.
         self.assertFalse([c for a in bundle for t in a['tabs'].values() for c in t['layout'] if 'extensions' in c])
         optional = self.client.get('/market-examples.apps.json').json()
@@ -86,3 +88,18 @@ class ReferenceTests(unittest.TestCase):
             ws.send_json({'params': {'symbol': 'AAPL'}})
             message = ws.receive_json()
             self.assertTrue(message)
+
+    def test_replacement_video_and_saved_legacy_selection(self):
+        expected = 'https://www.youtube.com/watch?v=Gll8bRSoyGM'
+        for selection in ['OpenBB - Full Demo', 'Open Data Platform Demo']:
+            for endpoint in ['/get_video', '/get_video_with_transcript']:
+                response = self.client.get(endpoint, params={'video_name': selection})
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.text, expected)
+        workspace = self.client.get('/get_video', params={'video_name': 'OpenBB Workspace Demo'})
+        self.assertEqual(workspace.text, 'https://www.youtube.com/watch?v=uYyhswnZkSw')
+        options = self.client.get('/get_video_options').json()
+        self.assertIn('OpenBB - Full Demo', {option['value'] for option in options})
+        raw = self.client.get('/get_video_with_transcript', params={'video_name': 'Open Data Platform Demo', 'raw': 'true'})
+        self.assertIn('OpenBB - Full Demo', raw.text)
+        self.assertIn('Transcript handled by the backend', raw.text)

@@ -1,6 +1,7 @@
 # Copyright 2026 SecretoftheUniverse.com LLC. Licensed under the Apache License, Version 2.0.
 # SPDX-License-Identifier: Apache-2.0
 import os
+import json
 from pathlib import Path
 import tempfile
 import unittest
@@ -29,3 +30,32 @@ class AssemblyTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'already exists'):
                 assemble(Path(tmp), output)
             self.assertEqual(marker.read_text(), 'keep')
+
+    def test_fresh_assembly_updates_retired_video_without_dropping_newer_tabs(self):
+        root = Path(__file__).resolve().parent
+        pin = json.loads((root / 'source.json').read_text())
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp) / 'source'
+            recipe = source / pin['directory']
+            recipe.mkdir(parents=True)
+            (source / 'LICENSE').write_text('MIT fixture')
+            reference = {'name': 'Onboarding App for Devs', 'tabs': {
+                'newer-tab': {'layout': [{'state': {'params': {'video_name': 'Open Data Platform Demo'}}}], 'keep': 'newer widgets'},
+                'preserved-tab': {'layout': [], 'keep': [1, 2, 3]},
+            }}
+            (recipe / 'apps.json').write_text(json.dumps([reference]))
+            (recipe / 'widgets_youtube.py').write_text('# retired video module')
+            output = Path(tmp) / 'out'
+            with patch('assemble.subprocess.check_output', side_effect=[pin['commit'], '']), patch('assemble.subprocess.run'):
+                assemble(source, output)
+            apps = json.loads((output / 'apps.json').read_text())
+            self.assertEqual(apps[0]['tabs']['newer-tab']['layout'][0]['state']['params']['video_name'], 'OpenBB - Full Demo')
+            self.assertEqual(apps[0]['tabs']['newer-tab']['keep'], 'newer widgets')
+            self.assertEqual(apps[0]['tabs']['preserved-tab'], reference['tabs']['preserved-tab'])
+            self.assertIn('reference-coverage', apps[0]['tabs'])
+            video = (output / 'widgets_youtube.py').read_text()
+            self.assertIn('Gll8bRSoyGM', video)
+            self.assertIn('def _find_video(', video)
+            self.assertIn('if video_name == "Open Data Platform Demo"', video)
+            bundled = json.loads((output / 'bundle.apps.json').read_text())
+            self.assertEqual(bundled[0], apps[0])

@@ -22,6 +22,8 @@ def assemble(source, output):
     shutil.copy2(source / 'LICENSE', output / 'LICENSE.upstream')
     subprocess.run([sys.executable, str(ROOT / 'patch-cors.py'), str(output / 'core.py')], check=True)
     subprocess.run([sys.executable, str(ROOT / 'patch-pdf.py'), str(output / 'widgets_types.py')], check=True)
+    shutil.copy2(ROOT / 'overlays/widgets_youtube.py', output / 'widgets_youtube.py')
+    shutil.copy2(ROOT / 'overlays/LICENSE.youtube-upstream', output / 'LICENSE.youtube-upstream')
     reference = json.loads((output / 'apps.json').read_text())
     local_apps = json.loads((ROOT / 'apps.json').read_text())
     recipes = [a for a in local_apps if a['name'].startswith('Episode 3')]
@@ -31,6 +33,19 @@ def assemble(source, output):
     # the four catalogue examples exercised by the release walk.
     reference_template = next(app for app in local_apps if app['name'] == reference[0]['name'])
     reference[0]['tabs']['reference-coverage'] = reference_template['tabs']['reference-coverage']
+    # Saved dashboards using the retired display name remain supported by the
+    # reviewed module's alias. Update only the default, never replace upstream tabs.
+    def update_video_default(value):
+        if isinstance(value, dict):
+            for key, child in value.items():
+                if key == 'video_name' and child == 'Open Data Platform Demo':
+                    value[key] = 'OpenBB - Full Demo'
+                else:
+                    update_video_default(child)
+        elif isinstance(value, list):
+            for child in value:
+                update_video_default(child)
+    update_video_default(reference)
     # v3: no BDOBB layout extensions (BDOBB v3 refuses them); the Pivot examples app arrives with v4.
     (output / 'apps.json').write_text(json.dumps(reference, indent=2) + '\n')
     (output / 'bundle.apps.json').write_text(json.dumps(reference + recipes, indent=2) + '\n')

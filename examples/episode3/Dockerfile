@@ -8,6 +8,7 @@ RUN git init --quiet /source \
     && git -C /source checkout --quiet FETCH_HEAD
 COPY assemble.py source.json patch-cors.py patch-pdf.py reference_app.py server.py apps.json data.json /recipe/
 COPY assets /recipe/assets
+COPY overlays /recipe/overlays
 RUN python /recipe/assemble.py /source /assembled
 
 FROM python:3.12-slim@sha256:02108f5d322dd89f1c9e552442c25acb0543dfdbc455693a5599624f20d9155d

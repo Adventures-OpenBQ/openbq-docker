@@ -8,22 +8,25 @@ fixes from our tested reference recipe. Omni code execution (SQL, Python) is
 off unless `OPENBQ_OMNI_EXEC_ALLOWED` lists the language, e.g. `sql` or `sql,python`. The upstream MIT
 license is retained; the series additions are Apache-2.0.
 
-It advertises one app and **70 cards** through `/apps.json`: the reference app. Its
-actual registry contains **72 widgets**: 70 reference widgets plus two fictional example
-widgets; repeated reference cards reuse widget IDs. Every advertised card resolves locally.
-The two fictional widgets supply deterministic prices and null-handling rows for the
-pivot examples, which arrive with BDOBB v4: BDOBB v3 has no analytical pivot and refuses
-an app that carries BDOBB layout extensions, so v3 serves none.
+It advertises the reference app with **74 cards covering all 72 widget IDs**
+on the published upstream pin. The coverage tab adds the two fictional widgets,
+company-list example and raw Plotly example that were absent from the original
+catalog. Updated upstream catalogs retain their newer tabs; the Maps qualification
+catalog has 86 cards covering 84 IDs. That larger qualification catalog is separate
+from the published 72-widget source pin.
 
 The keyless market dashboard is a separate download at `/market-examples.apps.json`.
-It uses the original OpenBQ yfinance V5 extension and the current SEC widget ID
-from the ODP backend. `/bundle.apps.json` combines both dashboards and **76
-cards** (70 + 6) for BDOBB's multi-backend file import. The reference catalog does not
-advertise unresolved ODP widgets as its own.
+It uses the original OpenBQ yfinance V5 extension and the SEC widget ID from ODP.
+`/bundle.apps.json` combines the reference and market dashboards: **80 cards**
+(74 + 6) on the published reference pin. Market examples remain plain tables in
+v3; analytical pivot examples arrive in v4.
 
-The "Onboarding App for Devs" entry in this directory's `apps.json` is upstream data and is never
-served: `assemble.py` keeps only the app named "Episode 3*" from that file, and the reference app comes
-from the pinned upstream source (70 cards there; the copy here has 69).
+The reviewed MIT YouTube overlay from source commit `330c1cc` replaces the retired
+Open Data Platform video with “OpenBB - Full Demo”. Older saved selections still
+resolve through the module's alias. Assembly changes only the matching video
+default and coverage tab, preserving the pinned backend's other tabs and groups.
+`overlays/youtube-source.json` records the exact source and file hash. The upstream
+source pin stays unchanged and no unpublished Git commit is required by the build.
 
 ## Build and run
 
