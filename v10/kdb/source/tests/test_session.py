@@ -305,7 +305,7 @@ def test_run_from_inside_the_owner_thread_does_not_deadlock(monkeypatch):
     s.close()
 
 
-def test_close_retires_the_owner_thread_and_never_raises(monkeypatch):
+def test_close_retires_the_session_and_never_raises(monkeypatch):
     monkeypatch.setattr(KdbSession, "_spawn", lambda self: None)
     monkeypatch.setattr(KdbSession, "_connect", lambda self: FakeConn())
     s = KdbSession(cfg())
@@ -315,7 +315,7 @@ def test_close_retires_the_owner_thread_and_never_raises(monkeypatch):
     s.close()  # idempotent: a second close must not raise either
 
     assert conn.alive is False
-    with pytest.raises(KdbUnavailable):  # the owner thread is gone; no more q
+    with pytest.raises(KdbUnavailable):  # this session is closed; no more q
         s.run(lambda: None)
 
 
@@ -497,3 +497,68 @@ def test_secured_health_protocol_failure_never_reselects_endpoint(monkeypatch, r
         assert attempts == []
     finally:
         s.close()
+
+
+def test_multiple_live_sessions_share_the_native_owner_thread():
+    """A second handle must not move the process-global native runtime."""
+    first, second = KdbSession(cfg()), KdbSession(cfg())
+    try:
+        owner = first.run(threading.current_thread)
+        assert second.run(threading.current_thread) is owner
+    finally:
+        first.close()
+        second.close()
+
+
+def test_closing_then_reopening_a_session_preserves_native_owner_thread():
+    first = KdbSession(cfg())
+    owner = first.run(threading.current_thread)
+    first.close()
+    second = KdbSession(cfg())
+    try:
+        # Hold the Thread object: recycled integer thread IDs cannot hide a move.
+        assert second.run(threading.current_thread) is owner
+    finally:
+        second.close()
+
+
+def test_closing_one_session_keeps_peer_connection_usable(monkeypatch):
+    monkeypatch.setattr(KdbSession, '_connect', lambda self, host=None: FakeConn())
+    first, peer = KdbSession(cfg(may_spawn=False)), KdbSession(cfg(may_spawn=False))
+    try:
+        first_conn, peer_conn = first.connection(), peer.connection()
+        first.close()
+        assert not first_conn.alive
+        assert peer_conn.alive and peer.is_alive()
+        assert peer.run(lambda: peer_conn('1+1')) == 2
+        with pytest.raises(KdbUnavailable):
+            peer.run(lambda: first.run(lambda: 'closed session must not run'))
+    finally:
+        first.close()
+        peer.close()
+
+
+def test_cross_session_owner_reentrancy_finishes_without_deadlock():
+    # A subprocess bounds the regression where a shared single-worker executor
+    # queues a nested peer call behind the task waiting for it.
+    import sys
+    code = '''
+import threading
+from openbq_kdb.config import KdbConfig
+from openbq_kdb.session import KdbSession
+cfg = KdbConfig(host=None, port=5000, bind_host='127.0.0.1', may_spawn=False,
+                memory_mb=1024, watermark=.75, upstream='eodhd',
+                qhome='/unused', qlic='/unused', local_qhome='/unused')
+a, b = KdbSession(cfg), KdbSession(cfg)
+try:
+    owner = a.run(threading.current_thread)
+    assert a.run(lambda: b.run(threading.current_thread)) is owner
+    a.run(b.close)
+    assert a.run(lambda: 42) == 42
+finally:
+    a.close()
+    b.close()
+'''
+    result = subprocess.run([sys.executable, '-c', code], capture_output=True,
+                            text=True, timeout=5)
+    assert result.returncode == 0, result.stderr
