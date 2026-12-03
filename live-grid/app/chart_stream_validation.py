@@ -144,6 +144,34 @@ def _prepare(schema, memo):
             else:
                 raise ValueError("forbidden field")
 
+    # A required key forbidden by the other closed object makes these
+    # branches mutually exclusive. Snapshot rows are the tick/candle case.
+    if set(schema) == {"oneOf"} and len(one) == 2:
+        left, right = (
+            protocol._SCHEMA["$defs"][part["$ref"].split("/")[-1]] if "$ref" in part else part
+            for part in schema["oneOf"]
+        )
+        if (
+            left.get("type") == right.get("type") == "object"
+            and right.get("additionalProperties") is False
+        ):
+            marker = next(
+                (k for k in left.get("required", ()) if k not in right.get("properties", {})), None
+            )
+            if marker is not None:
+
+                def check_disjoint(value):
+                    if type(value) is not dict or any(type(k) is not str for k in value):
+                        return check(value)
+                    selected = one[0] if marker in value else one[1]
+                    try:
+                        selected(value)
+                    except ValueError:
+                        raise ValueError("invalid frame structure") from None
+
+                memo[key] = check_disjoint
+                return check_disjoint
+
     memo[key] = check
     return check
 
