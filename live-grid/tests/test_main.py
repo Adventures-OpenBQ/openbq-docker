@@ -510,3 +510,36 @@ def test_subscriptions_page_paints_its_own_background():
     from pathlib import Path
     html = (Path(__file__).resolve().parents[1] / "app" / "static" / "subscriptions.html").read_text()
     assert "background: Canvas" in html and "color: CanvasText" in html
+
+def test_quote_fanout_reuses_text_without_changing_subscription_filtering(monkeypatch):
+    with make_client(monkeypatch) as client:
+        sender = client.app.state.quote_fanout
+        with client.websocket_connect("/live_grid_ws") as a, \
+                client.websocket_connect("/live_grid_ws") as b, \
+                client.websocket_connect("/live_grid_ws") as other:
+            a.send_json({"params": {"symbol": "AAPL"}})
+            b.send_json({"params": {"symbol": "AAPL"}})
+            other.send_json({"params": {"symbol": "MSFT"}})
+            manager = client.app.state.manager
+            deadline = time.monotonic() + 10
+            while time.monotonic() < deadline:
+                if manager._active.get("us") == frozenset({"AAPL", "MSFT"}):
+                    break
+                time.sleep(0.01)
+            assert manager._active.get("us") == frozenset({"AAPL", "MSFT"})
+            feed = manager._clients["us"]
+            feed.data_list.extend([{"s": "AAPL", "p": 151.0}, {"s": "MSFT", "p": 251.0}])
+            for ws, symbol, price in ((a, "AAPL", 151.0), (b, "AAPL", 151.0), (other, "MSFT", 251.0)):
+                for _ in range(10):
+                    row = _receive_json(ws)
+                    assert row["symbol"] == symbol
+                    if row["price"] == price:
+                        break
+                assert row["price"] == price
+            assert sender.stats()["active_sockets"] == 3
+            assert sender.stats()["cache_hits"] >= 1
+        deadline = time.monotonic() + 2
+        while sender.stats()["active_sockets"] and time.monotonic() < deadline:
+            time.sleep(0.01)
+        assert sender.stats()["active_sockets"] == 0
+        assert sender.stats()["retained_rows"] == 0

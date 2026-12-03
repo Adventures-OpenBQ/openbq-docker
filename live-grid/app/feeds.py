@@ -13,7 +13,7 @@ from datetime import datetime, timezone
 
 import re
 
-from app.classify import FEEDS, normalize, split_by_feed
+from app.classify import FEEDS, classify, normalize, split_by_feed
 from app.quotes import QuoteTable
 
 log = logging.getLogger("live-grid")
@@ -97,6 +97,9 @@ class FeedManager:
         self.recorder = recorder
         self._conns: dict[str, dict[str, set[str]]] = {}  # conn_id -> feed -> symbols
         self._dirty: dict[str, set[str]] = {}  # conn_id -> symbols with fresh ticks
+        self._quote_ready: dict[str, asyncio.Event] = {}  # only actual quote publishers
+        self._delivery = dict(wait_calls=0, dirty_notifications=0)
+        self._subscribers: dict[str, dict[str, set[str]]] = {feed: {} for feed in FEEDS}
         self._clients: dict[str, object] = {}  # feed -> SDK WebSocketClient
         self._active: dict[str, frozenset[str]] = {}  # feed -> wanted set last synced
         # feed -> wanted symbols the feed cannot take (L1): left out of the client, warned once
@@ -124,13 +127,66 @@ class FeedManager:
         # waited on _conns write a dirty mark into a dict that did not have the
         # key yet -- the mark went nowhere and the row was never flushed.
         self._dirty.setdefault(conn_id, set())
-        self._conns[conn_id] = split_by_feed(symbols)
+        wanted = split_by_feed(symbols)
+        self._remove_subscriber(conn_id)
+        self._conns[conn_id] = wanted
+        self._dirty[conn_id].intersection_update(set().union(*wanted.values()))
+        ready = self._quote_ready.get(conn_id)
+        if ready is not None:
+            ready.set() if self._dirty[conn_id] else ready.clear()
+        for feed, symbols_for_feed in wanted.items():
+            for symbol in symbols_for_feed:
+                self._subscribers[feed].setdefault(symbol, set()).add(conn_id)
         self._rebuild_pending = True
 
+    def _remove_subscriber(self, conn_id: str) -> None:
+        for feed, symbols in self._conns.get(conn_id, {}).items():
+            for symbol in symbols:
+                subscribers = self._subscribers[feed][symbol]
+                subscribers.remove(conn_id)
+                if not subscribers:
+                    del self._subscribers[feed][symbol]
+
     def unregister(self, conn_id: str) -> None:
+        self._remove_subscriber(conn_id)
         self._conns.pop(conn_id, None)
         self._dirty.pop(conn_id, None)
+        ready = self._quote_ready.pop(conn_id, None)
+        if ready is not None:
+            ready.set()  # release an idle publisher without leaving a notification entry
         self._rebuild_pending = True
+
+    def mark_dirty(self, symbol: str, *, feed=None) -> None:
+        """Event-loop-only notification for a changed tick or live seed merge."""
+        feed = classify(symbol) if feed is None else feed
+        for conn_id in self._subscribers[feed].get(symbol, ()):
+            self._dirty[conn_id].add(symbol)
+            ready = self._quote_ready.get(conn_id)
+            if ready is not None:
+                ready.set()
+                self._delivery["dirty_notifications"] += 1
+
+    def delivery_stats(self) -> dict:
+        return {**self._delivery, "waiters": len(self._quote_ready)}
+
+    def is_registered(self, conn_id: str) -> bool:
+        return conn_id in self._conns
+
+    def is_subscribed(self, conn_id: str, symbol: str) -> bool:
+        return symbol in self._conns.get(conn_id, {}).get(classify(symbol), ())
+
+    async def wait_dirty(self, conn_id: str) -> bool:
+        # Event-loop owned like _dirty. SDK threads append buffers; they never
+        # mutate these sets/events. Check the set before waiting to cover a
+        # drain that finished before this publisher started waiting.
+        self._delivery["wait_calls"] += 1
+        ready = self._quote_ready.setdefault(conn_id, asyncio.Event())
+        while not self._dirty.get(conn_id):
+            ready.clear()
+            await ready.wait()
+            if self._quote_ready.get(conn_id) is not ready:
+                return False
+        return True
 
     def pop_dirty(self, conn_id: str) -> set[str]:
         dirty = self._dirty.get(conn_id)
@@ -138,6 +194,9 @@ class FeedManager:
             return set()
         out = set(dirty)
         dirty.clear()
+        ready = self._quote_ready.get(conn_id)
+        if ready is not None:
+            ready.clear()
         return out
 
     def status(self) -> dict:
@@ -206,6 +265,17 @@ class FeedManager:
         self._rejected[feed].add(sym)
         log.warning("EODHD %s feed: leaving out %s (%s); the rest of the feed starts", feed, sym, why)
 
+
+    def drain_pending(self) -> None:
+        """Apply queued SDK ticks on the owning event loop before publication.
+
+        Reuse the periodic drain's recording and dirty notifications, without
+        waiting for its next timer or any recorder I/O. Empty publishers do no
+        parsing; the periodic loop still owns flushing and feed maintenance.
+        """
+        if any(getattr(client, "data_list", None) for client in self._clients.values()):
+            self._drain_all()
+
     def _drain_all(self) -> None:
         """Parse new SDK buffer entries, apply to quotes, mark subscribers dirty."""
         for feed, client in list(self._clients.items()):
@@ -218,26 +288,30 @@ class FeedManager:
             del buf[:n]
             # Buffer activity is connection-level liveness, parseable or not.
             self._last_tick[feed] = self._clock()
-            for item in raw:
-                try:
-                    msg = json.loads(item) if isinstance(item, str) else item
-                except (TypeError, ValueError):
-                    continue
-                if not isinstance(msg, dict):
-                    continue
-                try:
-                    sym = self.quotes.apply_tick(feed, msg)
-                except Exception:  # noqa: BLE001 -- L4: one bad message must not kill run()
-                    self.bad_messages += 1
-                    if self.bad_messages == 1:
-                        log.warning("could not apply a %s feed message; skipping (counted in "
-                                    "/health feeds_bad_messages): %.200r", feed, msg, exc_info=True)
-                    continue
-                if not sym:
-                    continue
-                for conn_id, by_feed in self._conns.items():
-                    if sym in by_feed[feed]:
-                        self._dirty[conn_id].add(sym)
+            changed: set[str] = set()
+            try:
+                for item in raw:
+                    try:
+                        msg = json.loads(item) if isinstance(item, str) else item
+                    except (TypeError, ValueError):
+                        continue
+                    if not isinstance(msg, dict):
+                        continue
+                    try:
+                        sym = self.quotes.apply_tick(feed, msg)
+                    except Exception:  # noqa: BLE001 -- L4: one bad message must not kill run()
+                        self.bad_messages += 1
+                        if self.bad_messages == 1:
+                            log.warning("could not apply a %s feed message; skipping (counted in "
+                                        "/health feeds_bad_messages): %.200r", feed, msg, exc_info=True)
+                        continue
+                    if sym:
+                        changed.add(sym)
+            finally:
+                # Every tick reaches quote arithmetic/recording above. Only dirty
+                # notifications coalesce, including progress before a later error.
+                for sym in changed:
+                    self.mark_dirty(sym, feed=feed)
 
     async def _check_liveness(self, when: datetime | None = None) -> None:
         """Detect a zombie feed: connected, 'running', delivering nothing.
