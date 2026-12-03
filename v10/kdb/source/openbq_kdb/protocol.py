@@ -112,3 +112,45 @@ def chart_result(value):
         return item
 
     return decode(value)
+
+
+def snapshot_py(result):
+    """Convert the tick ID column in bulk when local q evaluation is available."""
+    import pykx as kx
+
+    if not kx.licensed or type(result) is not kx.Dictionary:
+        return result.py()
+    if type(result.keys()) is not kx.SymbolVector or type(result.values()) is not kx.List:
+        return result.py()
+    fields = {}
+    for key, value in zip(result.keys().py(), result.values()):
+        if key != "items" or type(value) is not kx.Table:
+            fields[key] = value.py()
+            continue
+        columns = {}
+        for name, column in zip(value.keys().py(), value.values()):
+            if name == "tick_id" and type(column) is kx.List and len(column) >= 256:
+                # Local projection of the already received q data, on its owner thread.
+                packed = kx.q(_PACK_TICK_IDS, column).py()
+                if packed:
+                    epoch, lengths, data = packed
+                    ids = []
+                    offset = 0
+                    for length in lengths:
+                        ids.append({"epoch": epoch, "seq": data[offset:offset + length]})
+                        offset += length
+                    columns[name] = ids
+                    continue
+            columns[name] = column.py()
+        fields[key] = columns
+    return fields
+
+
+_PACK_TICK_IDS = b"""{[x]
+ if[not all 99h=type each x;:()];
+ if[not all {`epoch`seq~key x} each x;:()];
+ e:x[;`epoch];s:x[;`seq];
+ if[not 10h=type first e;:()];
+ if[not all (first e)~/:e;:()];
+ if[not all 10h=type each s;:()];
+ (first e;count each s;raze s)}"""
