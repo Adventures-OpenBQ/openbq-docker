@@ -2,7 +2,7 @@
 
 import asyncio
 from typing import Protocol
-from .chart_stream_protocol import cursor_cmp, normalize_view, wire
+from .chart_stream_protocol import cursor_cmp, cursor_sequence, normalize_view, wire
 
 
 class ChartSource(Protocol):
@@ -56,10 +56,12 @@ class ChartPump:
         return snapshot, changes
 
     def check_items(self, items, high):
+        high_seq = cursor_sequence(high)
+        epoch = high["epoch"]
+        tick = self.view["mode"] == "ticks"
         for item in items:
-            tick = self.view["mode"] == "ticks"
             identity = item["tick_id"] if tick else item["revision"]
-            if cursor_cmp(identity, high) > 0:
+            if cursor_sequence(identity, expected_epoch=epoch) > high_seq:
                 raise ValueError("item ahead of watermark")
             symbol = item["sym"] if tick else item["key"]["symbol"]
             when = item["time"] if tick else item["key"]["bucket_start"]
@@ -101,7 +103,8 @@ class ChartPump:
                 if self.view["mode"] == "ticks"
                 else changes["candles"]
             )
-            self.check_items(items, changes["through_cursor"])
+            if items:
+                self.check_items(items, changes["through_cursor"])
             self.cursor = changes["through_cursor"]
         return changes
 

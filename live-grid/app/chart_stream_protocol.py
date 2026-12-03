@@ -139,9 +139,13 @@ def wire(value):
     raise ValueError("unsupported native value")
 
 
-def cursor_cmp(left, right):
-    validate(left, _SCHEMA["$defs"]["cursor"])
-    validate(right, _SCHEMA["$defs"]["cursor"])
-    if left["epoch"] != right["epoch"]:
+def cursor_sequence(cursor, *, expected_epoch=None):
+    validate(cursor, _SCHEMA["$defs"]["cursor"])
+    if expected_epoch is not None and cursor["epoch"] != expected_epoch:
         raise ValueError("epoch mismatch")
-    return int(left["seq"]) - int(right["seq"])
+    return int(cursor["seq"])
+
+
+def cursor_cmp(left, right):
+    left_seq = cursor_sequence(left)
+    return left_seq - cursor_sequence(right, expected_epoch=left["epoch"])
