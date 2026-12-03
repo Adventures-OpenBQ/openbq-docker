@@ -124,6 +124,17 @@ def view_key(view):
 
 def wire(value):
     """Normalize native q dictionaries without lossy numeric coercion."""
+    # Exact builtins cannot expose native conversion hooks. Keep subclass and
+    # unusual-object discovery below, and keep containers private at every pass.
+    kind = type(value)
+    if value is None or kind is str or kind is int or kind is float or kind is bool:
+        return value
+    if kind is bytes:
+        return value.decode("utf-8", errors="strict")
+    if kind is dict:
+        return {wire(k): wire(v) for k, v in value.items()}
+    if kind is list or kind is tuple:
+        return [wire(v) for v in value]
     if hasattr(value, "py"):
         return wire(value.py())
     if isinstance(value, bytes):
