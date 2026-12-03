@@ -1,0 +1,57 @@
+{
+  "base": "308045d80b5bde6ae853cd26c84998258bb5b131",
+  "runtime": {
+    "python": "3.12.13",
+    "pykx": "4.1.0",
+    "q": "5.0"
+  },
+  "red": {
+    "nativeCombined": "SIGSEGV after first authenticated snapshot/late-replacement/quiet-resume phase",
+    "unitTests": "3 failed,1 passed before implementation"
+  },
+  "green": {
+    "initialSessionSuite": 35,
+    "initialKdbFull": 215,
+    "initialLiveGridFullIncludingNative": 705,
+    "combinedCyclesInOneProcess": {
+      "cycles": 3,
+      "combinedProbePhasesPerCycle": 2,
+      "distinctActualOwnerThreads": 1,
+      "allShutdownsOnSameOwner": true,
+      "callerIsOwner": false,
+      "status": "passed"
+    },
+    "currentRelease": {
+      "base": "308045d80b5bde6ae853cd26c84998258bb5b131",
+      "kdbTestsPassed": 215,
+      "kdbTestsSkipped": 21,
+      "liveGridTestsPassedIncludingCombinedNative": 707,
+      "liveGridNetworkTestsDeselected": 14,
+      "combinedCyclesInOneProcess": {
+        "cycles": 3,
+        "combinedProbePhasesPerCycle": 2,
+        "distinctActualOwnerThreads": 1,
+        "allShutdownsOnSameOwner": true,
+        "callerIsOwner": false,
+        "status": "passed"
+      }
+    }
+  },
+  "sourceSha256": {
+    "v10/kdb/source/openbq_kdb/session.py": "3ce07ffca08aa6737410a7ad14fbe9c47ac274688760ea9a5b9420267cd56cb9",
+    "v10/kdb/source/tests/test_session.py": "81668acf1da226c74e3dddb2da30f084e995ce4b9a0f4b1017327321e8fe4223"
+  },
+  "rawLogSha256": {
+    "native-red.log": "64e5e1e86dff10a173848a153b7ce6514e8225fc55317b2ea4f3c3dd18d28da1",
+    "live-grid-current-release.log": "1f8d34f5723d8f809fc628b3f8098d06de597885014e18fc6e1487bd5b30b7a5",
+    "unit-red.log": "7c87f3cc47e22b1f2418ad2811467b47dd516c6739a93887bfecb4cefb21bfa6",
+    "live-grid-full.log": "d3b44b94676f088eb77e147b5129c0f39488a58244ce3382cfeab100df23c468",
+    "native-green.log": "16ed5fbde3f8af23d4293ee7832e6ebcd5e0b99a02fdc5d2c0b6a2ca3886b3ea",
+    "repeated-native-current-release.log": "b8218dd9aea226a30e7910c333af902f2aad72750a2cd6cef7d7df893ccbb69c",
+    "kdb-current-release.log": "814220bb05846c512e432f73a187d34acf959c7c2ac60f66cfff111fd03681f6",
+    "unit-green.log": "65ea760fffafd0e3767dc6bd1ada4fdb4b71ff12c869ffcd1007fec2a5541816",
+    "kdb-full.log": "8fc6aaa51680b5e68039439c674cc37135ccb585f359685e8305ae3e58d5d79f",
+    "repeated-native.log": "b8218dd9aea226a30e7910c333af902f2aad72750a2cd6cef7d7df893ccbb69c"
+  },
+  "limits": "Raw native crash/banner logs remain local to avoid exporting private runtime/license metadata. Prior baseline stays unchanged. Native q checks are loopback synthetic/authenticated, not provider/WAN or mobile acceptance."
+}
