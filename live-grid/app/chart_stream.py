@@ -12,6 +12,7 @@ from fastapi import WebSocket, WebSocketDisconnect
 from .auth import auth_enabled, credentials_ok
 from .chart_stream_protocol import validate, normalize_view, view_key, cursor_cmp, wire
 from .chart_stream_pump import ChartPump, SharedChartSource
+from .chart_stream_validation import validate_outgoing_frame
 
 CONNECTION_BYTES = 8 * 1024 * 1024
 PROCESS_BYTES = 128 * 1024 * 1024
@@ -91,7 +92,7 @@ class Connection:
         self.pending = [e for e in self.pending if not e["released"]]
 
     def enqueue(self, frame, cursor=None, control=False):
-        validate(frame)
+        validate_outgoing_frame(frame)
         text = compact_json(frame)
         size = len(text)  # compact_json emits only ASCII.
         ceiling = CONNECTION_BYTES if control else CONNECTION_BYTES - CONTROL_RESERVE
