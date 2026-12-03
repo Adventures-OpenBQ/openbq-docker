@@ -103,3 +103,11 @@ class ReferenceTests(unittest.TestCase):
         raw = self.client.get('/get_video_with_transcript', params={'video_name': 'Open Data Platform Demo', 'raw': 'true'})
         self.assertIn('OpenBB - Full Demo', raw.text)
         self.assertIn('Transcript handled by the backend', raw.text)
+
+    def test_vega_date_only_observations_keep_their_calendar_day(self):
+        response = self.client.get('/vega_line')
+        self.assertEqual(response.status_code, 200)
+        data = response.json()['data']
+        self.assertEqual(data.get('format', {}).get('parse', {}).get('date'), "date:'%Y-%m-%d'")
+        self.assertEqual(data['values'][0]['date'], '2024-01-01')
+        self.assertEqual(data['values'][0]['price'], 100.88)

@@ -23,6 +23,7 @@ def assemble(source, output):
     subprocess.run([sys.executable, str(ROOT / 'patch-cors.py'), str(output / 'core.py')], check=True)
     subprocess.run([sys.executable, str(ROOT / 'patch-pdf.py'), str(output / 'widgets_types.py')], check=True)
     shutil.copy2(ROOT / 'overlays/widgets_youtube.py', output / 'widgets_youtube.py')
+    shutil.copy2(ROOT / 'overlays/widgets_vegalite.py', output / 'widgets_vegalite.py')
     shutil.copy2(ROOT / 'overlays/LICENSE.youtube-upstream', output / 'LICENSE.youtube-upstream')
     reference = json.loads((output / 'apps.json').read_text())
     local_apps = json.loads((ROOT / 'apps.json').read_text())

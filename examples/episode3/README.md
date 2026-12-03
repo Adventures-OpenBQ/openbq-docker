@@ -27,6 +27,8 @@ resolve through the module's alias. Assembly changes only the matching video
 default and coverage tab, preserving the pinned backend's other tabs and groups.
 `overlays/youtube-source.json` records the exact source and file hash. The upstream
 source pin stays unchanged and no unpublished Git commit is required by the build.
+The reviewed Vega module from commit `57092dd` parses date-only observations as
+local calendar days; `overlays/vega-source.json` records its source and hash.
 
 ## Build and run
 
