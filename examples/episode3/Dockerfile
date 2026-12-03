@@ -6,10 +6,12 @@ ARG REF_BACKEND_REF=a6293707576e16edda8305adda95b07b6a4b968b
 RUN git init --quiet /source \
     && git -C /source fetch --quiet --depth 1 https://github.com/openbq-org/backends-for-openbb.git "$REF_BACKEND_REF" \
     && git -C /source checkout --quiet FETCH_HEAD
-COPY assemble.py source.json patch-cors.py patch-pdf.py reference_app.py server.py apps.json data.json /recipe/
+ARG REF_SOURCE_MANIFEST=source.json
+COPY assemble.py source.json source.updated.json patch-cors.py patch-pdf.py reference_app.py server.py apps.json data.json /recipe/
 COPY assets /recipe/assets
 COPY overlays /recipe/overlays
-RUN python /recipe/assemble.py /source /assembled
+RUN test "$REF_SOURCE_MANIFEST" = source.json || test "$REF_SOURCE_MANIFEST" = source.updated.json
+RUN python /recipe/assemble.py /source /assembled --source-manifest "/recipe/$REF_SOURCE_MANIFEST"
 
 FROM python:3.12-slim@sha256:02108f5d322dd89f1c9e552442c25acb0543dfdbc455693a5599624f20d9155d
 ENV HOME=/tmp PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1

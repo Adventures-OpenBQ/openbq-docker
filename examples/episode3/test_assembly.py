@@ -59,3 +59,30 @@ class AssemblyTests(unittest.TestCase):
             self.assertIn('if video_name == "Open Data Platform Demo"', video)
             bundled = json.loads((output / 'bundle.apps.json').read_text())
             self.assertEqual(bundled[0], apps[0])
+
+    def test_selected_reference_manifest_controls_revision_and_shipped_provenance(self):
+        root = Path(__file__).resolve().parent
+        selected = root / 'source.updated.json'
+        pin = {'repository': 'https://github.com/openbq-org/backends-for-openbb.git',
+               'commit': 'f4feda902a60df9ef8b89ba8304d9bedcdbcb713',
+               'directory': 'getting-started/reference-backend', 'license': 'MIT'}
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp) / 'source'
+            recipe = source / pin['directory']
+            recipe.mkdir(parents=True)
+            (source / 'LICENSE').write_text('MIT fixture')
+            (recipe / 'apps.json').write_text(json.dumps([{'name': 'Onboarding App for Devs', 'tabs': {
+                'updated-only': {'layout': [], 'keep': 'updated widgets'}}}]))
+            output = Path(tmp) / 'out'
+            with patch('assemble.subprocess.check_output', side_effect=[pin['commit'], '']), patch('assemble.subprocess.run'):
+                assemble(source, output, source_manifest=selected)
+            self.assertEqual(json.loads((output / 'source.json').read_text()), pin)
+            self.assertIn('updated-only', json.loads((output / 'apps.json').read_text())[0]['tabs'])
+            self.assertEqual(json.loads((root / 'source.json').read_text())['commit'], 'a6293707576e16edda8305adda95b07b6a4b968b')
+
+    def test_updated_reference_selection_rejects_published_checkout(self):
+        with tempfile.TemporaryDirectory() as tmp, patch('assemble.subprocess.check_output', return_value='a6293707576e16edda8305adda95b07b6a4b968b'):
+            output = Path(tmp) / 'out'
+            with self.assertRaisesRegex(ValueError, 'revision'):
+                assemble(Path(tmp), output, source_manifest=Path(__file__).resolve().parent / 'source.updated.json')
+            self.assertFalse(output.exists())

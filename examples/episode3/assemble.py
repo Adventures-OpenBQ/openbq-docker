@@ -9,8 +9,9 @@ import sys
 
 ROOT = Path(__file__).resolve().parent
 
-def assemble(source, output):
-    pin = json.loads((ROOT / 'source.json').read_text())
+def assemble(source, output, source_manifest=None):
+    manifest = Path(source_manifest) if source_manifest is not None else ROOT / 'source.json'
+    pin = json.loads(manifest.read_text())
     head = subprocess.check_output(['git', '-C', str(source), 'rev-parse', 'HEAD'], text=True).strip()
     if head != pin['commit']:
         raise ValueError('Reference source revision does not match source.json')
@@ -51,10 +52,17 @@ def assemble(source, output):
     (output / 'apps.json').write_text(json.dumps(reference, indent=2) + '\n')
     (output / 'bundle.apps.json').write_text(json.dumps(reference + recipes, indent=2) + '\n')
     (output / 'market-examples.apps.json').write_text(json.dumps(recipes, indent=2) + '\n')
-    for name in ['server.py', 'reference_app.py', 'data.json', 'source.json']:
+    for name in ['server.py', 'reference_app.py', 'data.json']:
         shutil.copy2(ROOT / name, output / name)
+    shutil.copy2(manifest, output / 'source.json')
     shutil.copytree(ROOT / 'assets', output / 'assets')
     print('Assembled pinned OpenBQ reference backend and the Episode 3 market examples')
 
 if __name__ == '__main__':
-    assemble(Path(sys.argv[1]), Path(sys.argv[2]))
+    import argparse
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('source', type=Path)
+    parser.add_argument('output', type=Path)
+    parser.add_argument('--source-manifest', type=Path, default=ROOT / 'source.json')
+    args = parser.parse_args()
+    assemble(args.source, args.output, source_manifest=args.source_manifest)

@@ -4,18 +4,26 @@
 import base64
 import json
 import unittest
+from pathlib import Path
+import reference_app
 from fastapi.testclient import TestClient
 from reference_app import app
 
 class ReferenceTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        pin = json.loads(Path(reference_app.__file__).with_name('source.json').read_text())['commit']
+        cls.expected = {
+            'a6293707576e16edda8305adda95b07b6a4b968b': (72, 74, 80),
+            'f4feda902a60df9ef8b89ba8304d9bedcdbcb713': (84, 86, 92),
+        }[pin]
         cls.client = TestClient(app)
     def test_catalog_resolution(self):
         widgets = self.client.get('/widgets.json').json()
         apps = self.client.get('/apps.json').json()
         self.assertEqual(len(apps), 1)
-        self.assertEqual(sum(len(t['layout']) for a in apps for t in a['tabs'].values()), 74)
+        self.assertEqual(len(widgets), self.expected[0])
+        self.assertEqual(sum(len(t['layout']) for a in apps for t in a['tabs'].values()), self.expected[1])
         self.assertIn('omni-python-widget', widgets)
         for a in apps:
             for tab in a['tabs'].values():
@@ -25,7 +33,7 @@ class ReferenceTests(unittest.TestCase):
         self.assertEqual(represented, set(widgets), 'Every reference widget needs a shipped example')
         bundle = self.client.get('/bundle.apps.json').json()
         self.assertEqual(len(bundle), 2)
-        self.assertEqual(sum(len(t['layout']) for a in bundle for t in a['tabs'].values()), 80)
+        self.assertEqual(sum(len(t['layout']) for a in bundle for t in a['tabs'].values()), self.expected[2])
         # BDOBB v3 refuses layout-level extensions (UNSUPPORTED_EXTENSION), so none may be served.
         self.assertFalse([c for a in bundle for t in a['tabs'].values() for c in t['layout'] if 'extensions' in c])
         optional = self.client.get('/market-examples.apps.json').json()

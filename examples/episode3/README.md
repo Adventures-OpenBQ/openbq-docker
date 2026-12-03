@@ -90,3 +90,18 @@ refused unless allowed. It
 also imports the application as the actual non-root runtime UID. Native BDOBB
 quit/reopen, live Yahoo/SEC requests and private HTTPS acceptance are separate
 checks before a v3.0.0 release claim.
+
+
+### Updated reference variant
+
+The default recipe retains the published 72-widget source pin and its 74-card reference app.
+To also check the newer reference, build this directory with both
+`--build-arg REF_SOURCE_MANIFEST=source.updated.json` and
+`--build-arg REF_BACKEND_REF=f4feda902a60df9ef8b89ba8304d9bedcdbcb713`.
+That public revision is the unmerged reference PR 1 variant: 84 widgets, 86 reference cards,
+and 92 cards with the Episode 3 app. The assembler rejects a selected manifest whose pin
+matches neither the actual clean source checkout nor the requested build ref. It ships
+the selected provenance as `/app/source.json`; selecting a variant does not change the
+published default. Both variants include the same reviewed video, Vega date-parser,
+CORS/PDF and four missing-example fixes. Run `scripts/verify-reference.py URL --profile updated`
+for the updated variant; the default HTTP verification profile remains `published`.
