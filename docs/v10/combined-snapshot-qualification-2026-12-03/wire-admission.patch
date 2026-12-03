@@ -1,0 +1,99 @@
+diff --git a/live-grid/app/chart_stream_pump.py b/live-grid/app/chart_stream_pump.py
+index 2262185..7f67aa1 100644
+--- a/live-grid/app/chart_stream_pump.py
++++ b/live-grid/app/chart_stream_pump.py
+@@ -40,6 +40,15 @@ class OwnerChartSource:
+         return await self._call("streamStatus")
+ 
+ 
++def _copy_wire_value(value):
++    """Copy normalized containers for a subscriber; wire leaves and keys are immutable."""
++    if type(value) is dict:
++        return {key: _copy_wire_value(item) for key, item in value.items()}
++    if type(value) is list:
++        return [_copy_wire_value(item) for item in value]
++    return value
++
++
+ class ChartPump:
+     def __init__(self, source, view):
+         self.source, self.view = source, normalize_view(view)
+@@ -47,7 +56,12 @@ class ChartPump:
+         self.floor = None
+ 
+     async def admit(self):
+-        snapshot = wire(await asyncio.wait_for(self.source.snapshot(self.view), 5))
++        snapshot = await asyncio.wait_for(self.source.snapshot(self.view), 5)
++        # SharedChartSource._read already normalized the cached tree. Other
++        # sources (including overrides of snapshot) may still return native data.
++        snapshot = (
++            _copy_wire_value(snapshot) if type(self.source) is SharedChartSource else wire(snapshot)
++        )
+         self.cursor = snapshot["cursor"]
+         self.floor = snapshot["view_floor"]
+         self.check_items(snapshot["items"], self.cursor)
+diff --git a/live-grid/tests/test_chart_stream.py b/live-grid/tests/test_chart_stream.py
+index 94c0f99..d7d3ad3 100644
+--- a/live-grid/tests/test_chart_stream.py
++++ b/live-grid/tests/test_chart_stream.py
+@@ -696,3 +696,60 @@ def test_batch_checks_each_tick_against_the_view(change):
+     row = FIXTURES[0]["frames"][2]["items"][0]
+     with pytest.raises(ValueError):
+         ChartPump(None, view).check_items([row, dict(row, **change)], row["tick_id"])
++
++
++@pytest.mark.asyncio
++async def test_coalesced_admissions_normalize_snapshot_once_and_own_nested_values(monkeypatch):
++    import asyncio
++    from app import chart_stream_pump as pump
++
++    class NestedSource(Source):
++        async def snapshot(self, view):
++            self.raw = await super().snapshot(view)
++            self.raw[b"metadata"] = {b"nested": ({b"value": b"original"},)}
++            return self.raw
++
++    source = NestedSource()
++    shared = pump.SharedChartSource(source)
++    view = FIXTURES[0]["frames"][1]["view"]
++    passes = 0
++    original = pump.wire
++
++    def counted(value):
++        nonlocal passes
++        if isinstance(value, dict) and "items" in value:
++            passes += 1
++        return original(value)
++
++    monkeypatch.setattr(pump, "wire", counted)
++    try:
++        (first, _), (second, _) = await asyncio.gather(
++            pump.ChartPump(shared, view).admit(), pump.ChartPump(shared, view).admit()
++        )
++        assert source.calls.count("snapshot") == 1
++        assert first == second
++        assert first["metadata"] == {"nested": [{"value": "original"}]}
++        first["metadata"]["nested"][0]["value"] = "changed"
++        first["items"][0]["tick_id"]["seq"] = "0"
++        assert second["metadata"]["nested"][0]["value"] == "original"
++        assert second["items"][0]["tick_id"]["seq"] == "9007199254740993"
++        assert source.raw[b"metadata"][b"nested"][0][b"value"] == b"original"
++        assert passes == 1
++    finally:
++        await shared.close()
++
++
++@pytest.mark.asyncio
++async def test_direct_snapshot_admission_still_converts_native_values():
++    from app.chart_stream_pump import ChartPump
++
++    class NativeSource(Source):
++        async def snapshot(self, view):
++            self.raw = await super().snapshot(view)
++            self.raw[b"extra"] = (b"raw",)
++            return self.raw
++
++    source = NativeSource()
++    snapshot, _ = await ChartPump(source, FIXTURES[0]["frames"][1]["view"]).admit()
++    assert snapshot["extra"] == ["raw"]
++    assert snapshot["items"][0] is not source.raw["items"][0]
