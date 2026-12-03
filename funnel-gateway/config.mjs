@@ -69,7 +69,7 @@ export function validateConfig(settings, secrets) {
     throw new Error("Invalid machine or API credential");
   }
   const maxConcurrent = bounded(settings.maxConcurrent ?? 8, "Max concurrent");
-  const maxSockets = bounded(settings.maxSockets ?? 4, "Max sockets");
+  const maxSockets = bounded(settings.maxSockets ?? 24, "Max sockets");
   // The web preview's own origin. Naming it turns on socket tickets (server.mjs): the one
   // Origin, besides the gateway's own, a WebSocket may arrive from. Unset = off.
   const previewOrigin = settings.previewOrigin === undefined ? null : httpsOrigin(settings.previewOrigin, false, null);

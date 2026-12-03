@@ -196,5 +196,11 @@
     "rule": "generic-api-key",
     "content_sha256": "35bdc68003897ab8069c12a81190cd7c1ff1d1a9472d7d181fca734192f769a6",
     "reason": "Reviewed source-integrity manifest after adopting the OpenBB domain extensions: all 169 values are null (12, absent from the pristine packages as declared) or 64-hex SHA256 digests (157, each independently verified against a fresh install of requirements.lock) of the published openbb 2.0.x originals under openbb_ paths. Prior entries keep their exact values; the 12 added values are digests of the SEC, TMX, ECB and USDA files this change overlays. No credential. Exact whole-file hash, path and rule only; no wildcard."
+  },
+  {
+    "path": "funnel-gateway/gateway.test.mjs",
+    "rule": "generic-api-key",
+    "content_sha256": "354df5fcef4afd8d40c00dd00b256e7d22506bf322e8a5e53167dc9c2ec6cb38",
+    "reason": "Whole-file review: the flagged Sec-WebSocket-Key is the RFC6455 public sample nonce (decoded text: the sample nonce), not a credential; used only by the offline upgrade-rejection fixture. This revision changes only the default maxSockets expectation (4 to 24). Exact whole-file hash, path and rule only; no wildcard."
   }
 ]

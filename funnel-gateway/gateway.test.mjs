@@ -163,7 +163,7 @@ test("configuration fails closed; secrets come from the environment", () => {
     `https://openbq.${TAILNET}`);
   const defaults = validateConfig(settings, secrets);
   assert.deepEqual([defaults.maxConcurrent, defaults.maxSockets, defaults.previewOrigin, defaults.stateDir],
-    [8, 4, null, null]);
+    [8, 24, null, null]);
   assert.equal(validateConfig({ ...settings, previewOrigin: "https://BDOBB.example.vercel.app" }, secrets).previewOrigin,
     "https://bdobb.example.vercel.app");
   assert.deepEqual([1, 32].map(maxSockets => validateConfig({ ...settings, maxSockets }, secrets).maxSockets), [1, 32]);
