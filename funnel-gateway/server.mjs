@@ -19,12 +19,13 @@ import { once } from "node:events";
 import { WebSocket, WebSocketServer } from "ws";
 import { ritaRoute, ritaQuery, ritaAgents, ritaFeedback, RITA_FEEDBACK_MAX } from "./rita-policy.mjs";
 import { mcpRoute, mcpMessage, MCP_SESSION_RE, MCP_VERSION_RE } from "./mcp-policy.mjs";
-import { rasterType, LOGO_RESPONSE_BYTES, tableRoute, tableControlRoute, TABLE_CONTROL_CONCURRENCY, TABLE_RESPONSE_BYTES, upstreamPath, newsSubscription, liveGridSubscription, chartStreamControl, refSubscription, socketTarget, socketTicket, socketTicketNonce, stateFile } from "./policy.mjs";
+import { rasterType, LOGO_RESPONSE_BYTES, tableRoute, tableControlRoute, TABLE_CONTROL_CONCURRENCY, TABLE_RESPONSE_BYTES, upstreamPath, newsSubscription, liveGridSubscription, chartStreamControl, refSubscription, socketTarget, socketTicket, socketTicketNonce, stateFile, studyRoute } from "./policy.mjs";
 
 import { requestState as remoteState } from "./state-store.mjs";
 import {stateVersion, readState, commitState} from "./state-local.mjs";
 
 import { temporalRoute, temporalStatus } from "./temporal-policy.mjs";
+import { chartsRoute, chartsTokenRoute, chartsSocketTarget, chartsStatus, ntfyRoute } from "./charts-policy.mjs";
 
 const MAX_BODY = 2 * 1024 * 1024;
 // The root manifests are static catalogue documents, not data: openbq-api's widgets.json is
@@ -175,6 +176,46 @@ function target(path, config) {
   }
   return { url: new URL(config.refOrigin + path.slice(4)), options: {},
     headers: { Accept: path === LOGO ? "image/svg+xml" : "application/json" } };
+}
+
+/** Bounded study JSON exchange, using only the configured private grid origin. */
+export function requestStudy(method, path, body, config, signal) {
+  return new Promise((resolve, reject) => {
+    const {url, headers} = target(path, config);
+    const req = (url.protocol === "https:" ? httpsRequest : httpRequest)(url, {
+      method, signal, headers: {...headers, ...(body ? {"Content-Type":"application/json", "Content-Length":body.length} : {})},
+    }, response => {
+      if (response.statusCode !== 200) {
+        // This response is classified from headers only. Terminate its body before
+        // returning the admission slot; an error stream may otherwise never end.
+        response.destroy();
+        const status = [400,422,429,503].includes(response.statusCode) ? response.statusCode : 502;
+        resolve({status,json:{detail:"study service rejected request"}});
+        return;
+      }
+      if (Number(response.headers["content-length"]) > MAX_BODY) {
+        response.destroy(); reject(new Error("study response limit")); return;
+      }
+      const parts=[]; let size=0;
+      response.on("data", part => {
+        size += part.length;
+        if (size > MAX_BODY) { response.destroy(); reject(new Error("study response limit")); }
+        else parts.push(part);
+      });
+      response.on("error",reject);
+      response.on("end",()=>{
+        try {
+          const json=JSON.parse(Buffer.concat(parts).toString("utf8"), (_key,value)=>{
+            if (typeof value === "number" && !Number.isFinite(value)) throw new Error("nonfinite study response");
+            return value;
+          });
+          if (!json || json.schema_version !== 1) throw new Error("study response schema");
+          resolve({status:200,json});
+        } catch { reject(new Error("invalid study response")); }
+      });
+    });
+    req.on("error",reject); req.end(body);
+  });
 }
 
 /**
@@ -554,6 +595,31 @@ async function tableExchange(req, res, route, config) {
  */
 const RITA_QUERY_MAX = 1024 * 1024, RITA_STREAM_MAX = 16 * 1024 * 1024, RITA_STREAM_MS = 300000;
 const RITA_AGENTS_MAX = 65536, RITA_HOUR_MS = 3600000;
+/**
+ * A per-principal "limit per hour" counter, in memory. `full` is the cheap pre-check (refuse before
+ * reading a body); `charge` re-reads the hour and records one use, false when the hour is already full.
+ * Only a token holder can name a principal, but it can name many: past 1000 entries `full` and
+ * `charge` sweep the ones with nothing left in the hour.
+ */
+function hourlyLimiter(limit, now) {
+  const uses = new Map();
+  const recent = principal => (uses.get(principal) ?? []).filter(at => now() - at < RITA_HOUR_MS);
+  const sweep = () => { if (uses.size > 1000) for (const [who, times] of uses) if (!times.some(at => now() - at < RITA_HOUR_MS)) uses.delete(who); };
+  return {
+    full(principal) {
+      sweep();
+      const hour = recent(principal);
+      if (hour.length < limit) return false;
+      uses.set(principal, hour); return true;
+    },
+    charge(principal) {
+      const hour = recent(principal);
+      if (hour.length >= limit) { uses.set(principal, hour); return false; }
+      sweep();
+      uses.set(principal, [...hour, now()]); return true;
+    },
+  };
+}
 // The Spark's vLLM runs four sequences at most; two turns leave room for the desktop's own Rita.
 const RITA_CONCURRENT = 2;
 export function getRitaAgents(config, signal) {
@@ -609,6 +675,43 @@ function ritaPrincipal(req) {
  * travel, both ways, and a session id only to the principal whose initialize opened it.
  */
 const MCP_BODY_MAX = 1024 * 1024, MCP_REPLY_MAX = 8 * 1024 * 1024, MCP_MS = 120000, MCP_SESSIONS = 5000;
+// Art's Charts (v12). A snapshot may wait behind four renders of 20 s each (arts_charts
+// snapshots.QUEUE/TIMEOUT), so PNGs get 110 s; MCP tools can render too, so 120 s like /mcp.
+const CHARTS_BODY_MAX = 1048576, CHARTS_ACTION_BODY_MAX = 8192, CHARTS_JSON_MAX = 8 * 1048576, CHARTS_PNG_MAX = 16 * 1048576;
+const CHARTS_PNG_MS = 110000, CHARTS_MCP_MS = 120000, CHARTS_MCP_PER_HOUR = 600;
+// An intraday study chart's first /ta_series_ws frame is far past MAX_SOCKET.
+const CHARTS_FRAME_MAX = 4 * 1048576;
+const IF_MATCH_RE = /^"?[0-9]{1,9}"?$/;
+const noBody = req => !req.headers["transfer-encoding"] && (!req.headers["content-length"] || req.headers["content-length"] === "0");
+
+/** One bounded arts-charts exchange: {status, type, revision, body}, or a throw (the caller's 502). */
+function sendCharts(method, path, body, headers, config, signal, max) {
+  return new Promise((resolve, rejectPromise) => {
+    // Concatenated on the fixed origin, never resolved: the host can only be arts-charts.
+    const request = httpRequest(new URL(config.chartsOrigin + path), { method, headers, signal }, response => {
+      const type = (response.headers["content-type"] ?? "").split(";")[0].trim().toLowerCase();
+      let size = 0; const parts = [];
+      response.on("data", chunk => {
+        size += chunk.length;
+        if (size > max) { response.destroy(); rejectPromise(new Error("Body limit")); } else parts.push(chunk);
+      });
+      response.on("error", rejectPromise);
+      response.on("end", () => resolve({ status: response.statusCode, type,
+        revision: response.headers["x-chart-revision"], body: Buffer.concat(parts) }));
+    });
+    request.once("error", rejectPromise);
+    request.end(body);
+  });
+}
+
+/** arts-charts' study socket, the query chartsSocketTarget re-serialised, behind the pair. */
+export function connectCharts(config, target) {
+  const url = new URL(config.chartsOrigin + target); url.protocol = "ws:";
+  return new WebSocket(url, {
+    headers: { Authorization: config.apiAuthorization, Origin: config.chartsOrigin },
+    handshakeTimeout: 10000, followRedirects: false, maxPayload: CHARTS_FRAME_MAX, perMessageDeflate: false,
+  });
+}
 /** Who an MCP message is charged to: X-Preview-Principal github:<id> once, or the desktop's bucket. */
 function previewPrincipal(req) {
   const count = req.rawHeaders.filter((v, i) => i % 2 === 0 && v.toLowerCase() === "x-preview-principal").length;
@@ -617,9 +720,18 @@ function previewPrincipal(req) {
   return count === 1 && /^github:[1-9][0-9]{0,19}$/.test(value ?? "") ? value : null;
 }
 
+/** The phone's own ntfy credential: exactly one Authorization header, Basic or Bearer, or null. */
+function ntfyAuthorization(req) {
+  const count = req.rawHeaders.filter((v, i) => i % 2 === 0 && v.toLowerCase() === "authorization").length;
+  const value = req.headers.authorization;
+  return count === 1 && /^(?:Basic|Bearer) [A-Za-z0-9+/=._-]{1,512}$/.test(value ?? "") ? value : null;
+}
+const connectNtfy = (url, authorization) => new WebSocket(url, { headers: { Authorization: authorization },
+  handshakeTimeout: 10000, followRedirects: false, maxPayload: MAX_SOCKET, perMessageDeflate: false });
+
 /** Test dependency injection is not exposed through environment variables. */
 export function createGateway(config, { requestJson = getJson, openNews = connectNews,
-  openGrid = connectGrid, openRef = connectRef, sendSubscription = sendGrid, fetchPage = getGridPage,
+  openGrid = connectGrid, openCharts = connectCharts, openNtfy = connectNtfy, openRef = connectRef, sendSubscription = sendGrid, fetchPage = getGridPage,
   requestState = remoteState, postQuery = postRita, now = Date.now, pingMs = 30000, firstFrameMs = 10000, requestMs = 12000 } = {}) {
   let inflight = 0, controlInflight = 0, sockets = 0;
   // Rita's limits: turns open now (all, and whose), and each principal's query times this hour.
@@ -796,6 +908,76 @@ export function createGateway(config, { requestJson = getJson, openNews = connec
       return message ? reply(res, answer.status, { detail: message }) : reply(res, 502);
     } finally { inflight--; }
   }
+  const chartsMcpUse = hourlyLimiter(CHARTS_MCP_PER_HOUR, now);
+  /** One /charts exchange. `credential` false = a token-only route: no Authorization at all. */
+  async function handleCharts(req, res, route, credential) {
+    if (route.kind === "sse") return relayChartsEvents(req, res);
+    const ifMatch = req.headers["if-match"], version = req.headers["mcp-protocol-version"];
+    if (ifMatch !== undefined && !IF_MATCH_RE.test(ifMatch)) return reply(res, 400);
+    if (route.kind === "mcp" && version !== undefined && !MCP_VERSION_RE.test(version)) return reply(res, 400);
+    const principal = route.kind === "mcp" ? previewPrincipal(req) : undefined;
+    if (principal === null) return reply(res, 400);
+    if (principal && chartsMcpUse.full(principal)) return reply(res, 429);
+    if (inflight >= config.maxConcurrent) return reply(res, 429);
+    let body;
+    if (route.body) {
+      body = await jsonBody(req, route.kind === "mcp" ? MCP_BODY_MAX : credential ? CHARTS_BODY_MAX : CHARTS_ACTION_BODY_MAX);
+      if (typeof body === "number") { if (body === 413) res.setHeader("Connection", "close"); return reply(res, body); }
+    } else if (!noBody(req)) return reply(res, 405);
+    // Reading the body yields: re-check the slot and the hour.
+    if (inflight >= config.maxConcurrent) return reply(res, 429);
+    if (principal && !chartsMcpUse.charge(principal)) return reply(res, 429);
+    const headers = { Accept: route.kind === "png" ? "image/png, application/json"
+      : route.kind === "mcp" ? "application/json, text/event-stream" : "application/json" };
+    if (credential) headers.Authorization = config.apiAuthorization;
+    if (ifMatch !== undefined) headers["If-Match"] = ifMatch;
+    if (version !== undefined && route.kind === "mcp") headers["MCP-Protocol-Version"] = version;
+    if (body !== undefined) { headers["Content-Type"] = "application/json"; headers["Content-Length"] = String(body.length); }
+    inflight++;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(),
+      route.kind === "png" ? CHARTS_PNG_MS : route.kind === "mcp" ? CHARTS_MCP_MS : requestMs);
+    const disconnect = () => { if (!res.writableEnded) controller.abort(); };
+    res.once("close", disconnect);
+    try {
+      const answer = await sendCharts(req.method, route.path, body, headers, config, controller.signal,
+        route.kind === "png" ? CHARTS_PNG_MAX : CHARTS_JSON_MAX);
+      const status = chartsStatus(answer.status);
+      if (status === 202 || status === 204) { res.writeHead(status, COMMON); return res.end(); }
+      if (status === 200 && route.kind === "png" && answer.type === "image/png") {
+        res.writeHead(200, { ...COMMON, "Content-Type": "image/png", "Content-Security-Policy": "sandbox; default-src 'none'",
+          ...(/^[0-9]{1,9}$/.test(answer.revision ?? "") ? { "X-Chart-Revision": answer.revision } : {}) });
+        return res.end(answer.body);
+      }
+      // A forged or expired push link: arts-charts answers 401 with an empty body. On a token-only route
+      // that is the caller's own token being refused, so it shows as 401, not as a broken upstream.
+      if (!credential && status === 401 && answer.type !== "application/json") return reply(res, 401);
+      if (status === 502 || answer.type !== "application/json") return reply(res, 502);
+      return reply(res, status, JSON.parse(answer.body.toString("utf8")));
+    } finally { clearTimeout(timer); res.off("close", disconnect); inflight--; }
+  }
+  /** /charts/events: a long-lived SSE stream, one maxSockets slot while open. */
+  function relayChartsEvents(req, res) {
+    if (!noBody(req)) return reply(res, 405);
+    if (sockets >= config.maxSockets) return reply(res, 429);
+    sockets++;
+    let held = true;
+    const release = () => { if (held) { held = false; sockets--; } };
+    const upstream = httpRequest(new URL(config.chartsOrigin + "/charts/events"), { method: "GET",
+      headers: { Authorization: config.apiAuthorization, Accept: "text/event-stream" } }, response => {
+      if (response.statusCode !== 200 || !/^text\/event-stream(?:\s*;|$)/i.test(response.headers["content-type"] ?? "")) {
+        response.destroy(); release(); return reply(res, 502);
+      }
+      res.writeHead(200, { ...COMMON, "Content-Type": "text/event-stream; charset=utf-8", "X-Accel-Buffering": "no" });
+      response.on("data", chunk => { if (!res.write(chunk)) response.pause(); });
+      res.on("drain", () => response.resume());
+      response.on("end", () => res.end());
+      response.on("error", () => res.destroy());
+    });
+    upstream.once("error", () => { release(); if (!res.headersSent) reply(res, 502); else res.destroy(); });
+    res.once("close", () => { release(); upstream.destroy(); });
+    upstream.end();
+  }
   const wss = new WebSocketServer({ noServer: true, maxPayload: MAX_SOCKET, perMessageDeflate: false });
   const server = createServer({ maxHeaderSize: 16384, requestTimeout: 15000, headersTimeout: 10000,
     keepAliveTimeout: 5000 }, async (req, res) => {
@@ -816,6 +998,40 @@ export function createGateway(config, { requestJson = getJson, openNews = connec
         return replyPage(res, await subscriptionsPage());
       }
       // The lock precedes route discovery, health, Host and Origin validation.
+      // Art's Charts' token routes (v12): an ntfy push's link, picture and buttons carry their
+      // own signed token, verified by arts-charts. They pass without the lock, on this door's
+      // own Host, and are forwarded with NO credential (charts-policy.mjs).
+      if (config.chartsOrigin) {
+        const open = requestUrl(req, config);
+        const route = open && chartsTokenRoute(open, req.method);
+        if (route) return await handleCharts(req, res, route, false);
+      }
+      if (config.ntfyOrigin) {
+        const open = requestUrl(req, config);
+        if (open?.pathname.startsWith("/ntfy/")) {
+          const route = ntfyRoute(open, req.method, config.ntfyTopic);
+          if (!route || route.kind !== "json") return reply(res, 404);
+          const authorization = ntfyAuthorization(req);
+          if (!authorization) return reply(res, 401);
+          if (!noBody(req)) return reply(res, 405);
+          if (sockets >= config.maxSockets) return reply(res, 429);
+          sockets++;
+          let held = true; const release = () => { if (held) { held = false; sockets--; } };
+          const upstream = httpRequest(new URL(config.ntfyOrigin + route.path), { method: "GET",
+            headers: { Authorization: authorization, Accept: "application/x-ndjson" } }, response => {
+            if (![200, 401, 403].includes(response.statusCode)) { response.destroy(); release(); return reply(res, 502); }
+            if (response.statusCode !== 200) { response.destroy(); release(); return reply(res, response.statusCode); }
+            res.writeHead(200, { ...COMMON, "Content-Type": "application/x-ndjson; charset=utf-8", "X-Accel-Buffering": "no" });
+            response.on("data", chunk => { if (!res.write(chunk)) response.pause(); });
+            res.on("drain", () => response.resume());
+            response.on("end", () => res.end());
+            response.on("error", () => res.destroy());
+          });
+          upstream.once("error", () => { release(); if (!res.headersSent) reply(res, 502); else res.destroy(); });
+          res.once("close", () => { release(); upstream.destroy(); });
+          return upstream.end();
+        }
+      }
       if (!authorized(req, config)) return reply(res, 401);
       const url = requestUrl(req, config);
       if (!url) return reply(res, 421);
@@ -852,6 +1068,28 @@ export function createGateway(config, { requestJson = getJson, openNews = connec
         } finally {
           stateCalls.delete(controller); res.off("close", abort); req.off("aborted", abort); inflight--;
         }
+      }
+      if (url.pathname.startsWith("/grid/study_")) {
+        const route = studyRoute(url, req.method);
+        if (!route) return reply(res,404);
+        if (!config.gridOrigin) return reply(res,503);
+        if (inflight >= config.maxConcurrent) return reply(res,429);
+        inflight++;
+        const controller = new AbortController();
+        const timer = setTimeout(() => { controller.abort(); if (!req.complete) req.destroy(); },5000);
+        const disconnect = () => { if (!res.writableEnded) controller.abort(); };
+        res.once("close",disconnect);
+        try {
+          let body;
+          if (route.method === "POST") {
+            body = await jsonBody(req,65536);
+            if (typeof body === "number") return reply(res,body);
+          } else if (!noBody(req)) return reply(res,405);
+          const answer = await requestStudy(route.method,route.path,body,config,controller.signal);
+          return reply(res,answer.status,answer.json);
+        } catch {
+          return reply(res,controller.signal.aborted ? 504 : 502);
+        } finally { clearTimeout(timer); res.off("close",disconnect); inflight--; }
       }
       if (url.pathname.startsWith("/grid/api/subscriptions")) {
         const route = subscriptionRoute(url, req.method);
@@ -895,6 +1133,20 @@ export function createGateway(config, { requestJson = getJson, openNews = connec
           const answer = await sendTemporal(req.method, route.path, body, config, controller.signal, authorization);
           return reply(res, temporalStatus(answer.status), answer.json);
         } finally { clearTimeout(timer); res.off("close", disconnect); inflight--; }
+      }
+      if (config.chartsOrigin) {
+        // The desktop's study-socket ticket: /grid/ws_ticket's contract, for /ta_series_ws.
+        if (url.pathname === "/charts/ws_ticket") {
+          if (req.method !== "GET" || !noBody(req)) return reply(res, 405);
+          if (!DESKTOP_ORIGINS.has(origin)) return reply(res, 403);
+          const keys = [...url.searchParams.keys()];
+          const target = keys.length === 1 && keys[0] === "target"
+            ? chartsSocketTarget(url.searchParams.get("target"), config.origin) : null;
+          if (!target) return reply(res, 404);
+          return reply(res, 200, { ticket: socketTicket(config.token, origin + target, now()) });
+        }
+        const route = chartsRoute(url, req.method);
+        if (route) return await handleCharts(req, res, route, true);
       }
       // Off ("rita" unset), /ai is what it always was here: unmatched, its POST a 405.
       if (config.ritaUpstream && url.pathname.startsWith("/ai/")) return await handleRita(req, res, url);
@@ -951,6 +1203,28 @@ export function createGateway(config, { requestJson = getJson, openNews = connec
     socket.on("error", () => {});
     socket.setTimeout(10000, () => socket.destroy());
     const url = requestUrl(req, config);
+    if (url && config.ntfyOrigin && url.pathname.startsWith("/ntfy/")) {
+      const route = ntfyRoute(url, req.method, config.ntfyTopic);
+      const authorization = ntfyAuthorization(req);
+      if (!route || route.kind !== "ws" || req.headers["sec-websocket-protocol"] !== undefined) return reject(socket, 404);
+      if (!authorization) return reject(socket, 401);
+      if (sockets >= config.maxSockets) return reject(socket, 429);
+      return wss.handleUpgrade(req, socket, head, client => {
+        sockets++; socket.setTimeout(0);
+        const target = new URL(config.ntfyOrigin + route.path); target.protocol = "ws:";
+        const upstream = openNtfy(target, authorization);
+        const close = () => { client.terminate(); upstream.terminate(); };
+        let alive = true; client.on("pong", () => { alive = true; });
+        const heartbeat = setInterval(() => { if (!alive) return close(); alive = false; client.ping(); }, pingMs);
+        client.once("close", () => { sockets--; clearInterval(heartbeat); upstream.terminate(); });
+        client.on("error", close); client.on("message", close);          // push-only
+        upstream.on("message", (message, isBinary) => {
+          if (isBinary || message.length > MAX_SOCKET || client.bufferedAmount > 262144) return close();
+          client.send(message, { binary: false });
+        });
+        upstream.on("error", close); upstream.once("close", close);
+      });
+    }
     const tickets = url?.searchParams.getAll("ticket") ?? [];
     let want, nonce = null;
     if (tickets.length && !req.headers.authorization) {
@@ -992,13 +1266,15 @@ export function createGateway(config, { requestJson = getJson, openNews = connec
     // and ws would otherwise have to negotiate it. Anything unmatched is 404, before any
     // upstream is consulted.
     const target = req.method === "GET" && req.headers["sec-websocket-protocol"] === undefined
-      ? socketTarget(want, config.origin) : null;
+      ? socketTarget(want, config.origin) ?? (config.chartsOrigin ? chartsSocketTarget(want, config.origin) : null) : null;
+
     if (!target) return reject(socket, 404);
     const route = target.split("?")[0];
     const chart = route === "/grid/chart_stream_ws";
     const ta = route === "/grid/ta_chart_ws";
     const grid = chart || ta || route === "/grid/live_grid_ws";
     const ref = route === "/ref/live_grid_ws";
+    const charts = route === "/ta_series_ws";
     // Nothing to subscribe to: the operator has approved no feeds, so there is no wire socket
     // to open. 503, not 404 -- the route exists, the upstream is simply not configured, which
     // is what verify.mjs's own probe distinguishes. The grid has the same state here: on
@@ -1039,15 +1315,17 @@ export function createGateway(config, { requestJson = getJson, openNews = connec
        */
       const connect = () => {
         try {
-          upstream = grid ? openGrid(config, target.slice("/grid".length)) : ref ? openRef(config) : openNews(config);
+          upstream = charts ? openCharts(config, target) : grid ? openGrid(config, target.slice("/grid".length)) : ref ? openRef(config) : openNews(config);
         } catch { close(); return false; }
         upstream.on("message", (message, isBinary) => {
-          if (isBinary || message.length > (chart ? MAX_CHART_SOCKET : MAX_SOCKET) || client.readyState !== WebSocket.OPEN ||
-              client.bufferedAmount + (chart ? message.length : 0) > (chart ? MAX_CHART_SOCKET : 262144)) return close();
+          const cap = charts ? CHARTS_FRAME_MAX : chart ? MAX_CHART_SOCKET : MAX_SOCKET;
+          const bufferedCap = charts ? 2 * CHARTS_FRAME_MAX : chart ? MAX_CHART_SOCKET : 262144;
+          if (isBinary || message.length > cap || client.readyState !== WebSocket.OPEN ||
+              client.bufferedAmount + (chart ? message.length : 0) > bufferedCap) return close();
           // The door is the only trust boundary for the wire: rss-ticker is unauthenticated on
           // the tailnet, so the door forwards the {"feeds"} reply and approved-feed articles,
           // nothing else. The grid and the reference relay as they are.
-          if (!grid && !ref) {
+          if (!grid && !ref && !charts) {
             let out;
             try { out = JSON.parse(message.toString()); } catch { return close(); }
             if (!(out && Object.keys(out).join() === "feeds" || approvedIds.has(out?.feed_id))) return;
@@ -1064,7 +1342,7 @@ export function createGateway(config, { requestJson = getJson, openNews = connec
       // socketTarget validated -- and any frame a client does send closes the relay below:
       // live-grid would ignore it, and a door that silently swallows a frame is a door that
       // lies about its contract.
-      if (ta) { clearTimeout(initial); if (!connect()) return; }
+      if (ta || charts) { clearTimeout(initial); if (!connect()) return; }
       client.on("message", (data, binary) => {
         // The wire: one subscription frame, ever -- its protocol needs no second one, so a
         // second frame is a client doing something the contract does not describe. The grid:
@@ -1076,7 +1354,7 @@ export function createGateway(config, { requestJson = getJson, openNews = connec
         // reference's socket (v3) speaks the grid's protocol -- a params frame on open and on
         // every symbol change, re-validated each time -- but it is a keyless local fixture, so
         // no vendor meter applies: FRAME_CAP bounds it.
-        if (binary || ta || (!grid && !ref && subscribed)) return close();
+        if (binary || ta || charts || (!grid && !ref && subscribed)) return close();
         const frame = chart ? chartStreamControl(data) : grid ? liveGridSubscription(data) : ref ? refSubscription(data) : newsSubscription(data, config);
         if (!frame) return close();
         // FRAME_CAP is the one per-socket bound left (the daily and per-minute budgets were

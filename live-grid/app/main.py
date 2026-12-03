@@ -12,6 +12,7 @@ import json
 import logging
 import math
 import os
+import re
 import time
 import uuid
 from contextlib import asynccontextmanager
@@ -26,6 +27,10 @@ from fastapi.responses import HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware import Middleware
 
+import openbq_ta
+from openbq_ta.studies import sync_dir
+
+from app import bars_widget
 from app.auth import BasicAuthMiddleware, auth_enabled
 from app.classify import FEEDS, classify, normalize
 from app.feeds import FeedManager
@@ -46,6 +51,7 @@ from app.sector_map import (
 from app.symbol_meta import get_meta
 from app.ta.figure import add_seam
 from app.ta.figure import delta as ta_delta
+from app.ta.figure import trace_index
 from app.ta.macros import load_all as load_macros_all
 from app.ta.payload import (
     ChartParams,
@@ -53,9 +59,10 @@ from app.ta.payload import (
     bars_to_frame,
     build_payload,
     revised_from,
+    parse_indicators,
     with_anchor,
 )
-from app.ta.sources import EodhdSource
+from app.ta.sources import EodhdSource, LocalSource
 
 log = logging.getLogger("live-grid")
 
@@ -193,6 +200,28 @@ async def fill_gaps(symbol, interval, ticks, lo, hi, store, key, meta, provider=
     if interval == "1m":
         return sorted(merged, key=lambda r: _row_dt(r["date"]))
     return resample(merged, interval)
+
+
+_OBS = re.compile(r"OBS-([1-9][0-9]{0,6})")
+
+
+def _studies_dir() -> Path | None:
+    raw = os.getenv("TA_STUDIES_DIR", "").strip()
+    return Path(raw) if raw else None
+
+
+async def _trades(symbol: str, indicators: str, recorder) -> list:
+    """The newest trades' timestamps, newest first, as many as the deepest OBS-n asks for.
+    Empty when no OBS-n is asked for or the tape cannot be read (no kdb)."""
+    wanted = [int(n) for n in _OBS.findall(indicators or "")]
+    if not wanted or recorder is None:
+        return []
+    try:
+        rows = await asyncio.to_thread(recorder.store.read_ticks, symbol, max(wanted))
+    except Exception as exc:  # noqa: BLE001 - like /ticks: no tape, the OBS-n study is dropped with a note
+        log.warning("trade read failed for %s: %s", symbol, exc)
+        return []
+    return [row["time"] for row in rows]
 
 
 async def build_series(symbol, interval, start, end, recorder, window, provider="kdb",
@@ -477,6 +506,31 @@ def create_app(*, api_key: str | None = None, seed_client=None, client_factory=N
     _STATIC = Path(__file__).parent / "static"
     app.mount("/static", StaticFiles(directory=_STATIC), name="static")
 
+    @app.get("/widgets/bars")
+    async def widget_bars(request: Request):
+        """The bars/SMA widget (spec 2026-11-04 §4). Read-only. A refusal is a 400 or 422
+        with detail, an outage a 502; never partial rows."""
+        try:
+            q = bars_widget.query(request, bars_widget.KEYS)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from None
+        symbol, interval = q.get("symbol", "AAPL"), q.get("interval", "1d")
+        if interval not in bars_widget.INTERVALS:
+            raise HTTPException(
+                400, f"interval {interval!r} is not one of {', '.join(bars_widget.INTERVALS)}")
+        start, end = bars_widget.window(interval, date.today())
+        try:
+            bars, _ = await build_series(symbol, interval, start, end, recorder,
+                                         _tick_window(), "kdb", lake=lake)
+        except Exception:  # noqa: BLE001 - becomes the 502 below, never the upstream text
+            raise HTTPException(502, "bars unavailable") from None
+        frame = LocalSource().series(
+            bars_to_frame(bars), parse_indicators(bars_widget.INDICATORS)).frame
+        try:
+            return {"rows": bars_widget.bar_rows(frame, interval)}
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from None
+
     def _window(start: str | None, end: str | None, days: int = 365) -> tuple[str, str]:
         today = date.today()
         return (start or str(today - timedelta(days=days)), end or str(today))
@@ -513,6 +567,8 @@ def create_app(*, api_key: str | None = None, seed_client=None, client_factory=N
             chart = spec.get("live_chart", {})
             chart.setdefault("extra_metadata", {})["chart_stream_v1"] = True
             chart["wsEndpoint"] = "chart_stream_ws"
+        if app.state.study_proxy.configured:
+            spec.get("live_grid", {}).setdefault("extra_metadata", {})["study_columns_v1"] = True
         if "subscriptions" in spec:
             spec["subscriptions"]["endpoint"] = f"{_own_url(request)}/subscriptions"
         return JSONResponse(spec)
@@ -692,6 +748,7 @@ def create_app(*, api_key: str | None = None, seed_client=None, client_factory=N
                        show_seam: bool = False):
         s, e = _window(start, end)
         indicators = with_anchor(indicators, anchor)
+        sync_dir(_studies_dir())
         params = ChartParams(symbol, interval, source, macro, indicators, s, e, provider)
         bars_error = None
         try:
@@ -703,7 +760,8 @@ def create_app(*, api_key: str | None = None, seed_client=None, client_factory=N
             bars, meta, bars_error = [], {}, exc
         try:
             figure, _, _, _ = await build_payload(
-                params, bars_to_frame(bars, interval=params.interval), eodhd_source=_eodhd
+                params, bars_to_frame(bars, interval=params.interval), eodhd_source=_eodhd,
+                trades=await _trades(symbol, indicators, recorder),
             )
         except Exception as exc:  # noqa: BLE001
             log.warning("ta_chart failed for %s: %s", symbol, exc)
@@ -724,6 +782,7 @@ def create_app(*, api_key: str | None = None, seed_client=None, client_factory=N
     @app.websocket("/ta_chart_ws")
     async def ta_chart_ws(ws: WebSocket) -> None:
         await ws.accept()
+        sync_dir(_studies_dir())
         query = ws.query_params
         s, e = _window(query.get("start"), query.get("end"))
         params = ChartParams(
@@ -737,7 +796,7 @@ def create_app(*, api_key: str | None = None, seed_client=None, client_factory=N
         show_seam = query.get("show_seam", "").lower() in ("1", "true", "yes", "on")
         interval_s = float(os.getenv("TA_PUSH_INTERVAL_MS", "1000")) / 1000.0
         previous: list[str] = []
-        previous_marks: tuple[str, ...] = ()
+        previous_marks: tuple = ()
         rev = 0
         try:
             while True:
@@ -764,7 +823,8 @@ def create_app(*, api_key: str | None = None, seed_client=None, client_factory=N
                     bars, meta, bars_error = [], {}, exc
                 try:
                     figure, panes, frame, annotations = await build_payload(
-                        params, bars_to_frame(bars, interval=params.interval), eodhd_source=_eodhd
+                        params, bars_to_frame(bars, interval=params.interval), eodhd_source=_eodhd,
+                        trades=await _trades(params.symbol, params.indicators, recorder),
                     )
                 # Mirrors /ta_chart's 502: not a missing-bars degradation, this
                 # is unrecoverable (bad macro, bad indicator params), so end
@@ -788,7 +848,11 @@ def create_app(*, api_key: str | None = None, seed_client=None, client_factory=N
                 # in the title, so an EODHD fetch that starts failing mid-stream
                 # would otherwise swap the series to local values while the
                 # title, frozen at rev 0, still reads "eodhd".
-                marks = tuple(sorted({a.column for a in annotations}))
+                # The trace layout and title ride along: a study dropped or restored
+                # between pushes (iterate raised, OBS-n short of trades) moves traces,
+                # and a delta addresses them by position.
+                marks = (tuple(sorted({a.column for a in annotations})),
+                         tuple(trace_index(panes)), figure["layout"]["title"]["text"])
                 if (rev == 0 or any_repaints(panes) or bars_error is not None
                         or marks != previous_marks):
                     await ws.send_json({"type": "figure", "rev": rev, "figure": figure})
@@ -818,6 +882,7 @@ def create_app(*, api_key: str | None = None, seed_client=None, client_factory=N
     def health():
         body = {"status": "ok", "feeds": manager.status(), "leases": len(leases)}
         body["feeds_bad_messages"] = manager.bad_messages
+        body["quote_fanout"] = quote_fanout.stats()
         if tasks:
             # L4: a background task that crashed is restarted; it shows here, and the
             # status is degraded while the last crash is under TASK_DEGRADED_S old.
@@ -843,6 +908,7 @@ def create_app(*, api_key: str | None = None, seed_client=None, client_factory=N
             "calls_per_indicator": 5,
             "min_refetch_s": float(os.getenv("TA_EODHD_MIN_REFETCH_S", "60")),
         }
+        body["openbq_ta"] = openbq_ta.__version__
         # Kept for clients that read it: the widget is always published now
         # (unset, its endpoint is the request's own address).
         body["subscriptions"] = {"published": True}
@@ -1066,14 +1132,33 @@ def create_app(*, api_key: str | None = None, seed_client=None, client_factory=N
         }
 
     @app.get("/ticks")
-    async def ticks(symbol: str, limit: int = 200):
+    async def ticks(symbol: str, limit: int = 200, interval: str | None = None,
+                    start: str | None = None):
         """The newest ticks held in the kdb cache for one symbol, newest first.
 
         kdb is in-memory at this version: a restarted store holds nothing, and
         a deployment may carry no store at all. Both answer an empty list with
         a 200 -- the widget then reads as "no ticks" rather than as an error
         card, which is the honest rendering of an empty cache.
+
+        With `interval` (and optional `start`), bars instead: app/tick_bars.py.
+        `limit` is ignored there. Unlike the raw form, a kdb or lake read failure
+        is a 503, not an empty 200: an empty answer means "no ticks held", and a
+        caller would draw a gap where it should fall back to its own history.
         """
+        if interval is not None:
+            from app.tick_bars import TicksRequestError, tick_bars
+
+            sym = symbol.strip().upper()
+            if not sym:
+                raise HTTPException(status_code=422, detail="symbol must be a non-empty string")
+            try:
+                return await tick_bars(sym, interval.strip(), start, recorder, lake)
+            except TicksRequestError as exc:
+                raise HTTPException(status_code=422, detail=str(exc)) from None
+            except Exception as exc:  # noqa: BLE001 - the caller falls back to its history
+                log.warning("tick bars unavailable for %s: %s", sym, exc)
+                raise HTTPException(status_code=503, detail="tick store unavailable") from None
         if limit < 1:
             raise HTTPException(status_code=422, detail="limit must be a positive integer")
         # Capped rather than 422'd: a caller asking for more than a card can
@@ -1170,6 +1255,8 @@ def create_app(*, api_key: str | None = None, seed_client=None, client_factory=N
 
     from app.chart_stream import attach_chart_stream
     attach_chart_stream(app, chart_source)
+    from app.study_proxy import attach_study_proxy
+    attach_study_proxy(app)
     return app
 
 

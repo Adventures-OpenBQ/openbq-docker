@@ -132,6 +132,12 @@
     "reason": "Public canonical chart-stream protocol example view_key values are SHA256 of the JSON normalized advertised views; recomputation verified for every checkpoint. They are data identity hashes, not credentials."
   },
   {
+    "path": "v12/arts-charts/source/client/src/lib/accepted/contract/chart-stream-v1.examples.json",
+    "rule": "generic-api-key",
+    "content_sha256": "2fe846f2ad2ef578a7c84e4471243e7c2f6186d22be925b4321953ee7f0a3c97",
+    "reason": "Public canonical chart-stream protocol example view_key values are SHA256 of the JSON normalized advertised views; recomputation verified for every checkpoint. They are data identity hashes, not credentials."
+  },
+  {
     "path": "v10/kdb/source/tests/integration/test_auth_bootstrap.py",
     "rule": "generic-api-key",
     "content_sha256": "b3719a1f6490e979107c5779eefe9289285122f5e451bd4af9e79eb15c3a52d9",

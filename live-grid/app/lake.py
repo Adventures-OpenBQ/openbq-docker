@@ -233,6 +233,61 @@ def join(history: list[dict], lake_rows: list[dict], lake_spans: list[tuple],
     return sorted(kept + list(lake_rows) + list(tick_rows), key=lambda r: _row_dt(r["date"]))
 
 
+def _day_bars(lake, symbol: str, day: date, interval: str):
+    """One flushed day's bars cut to its `day_span`, and that span; None if not flushed."""
+    ticks = lake.read_day(symbol, day)
+    if ticks is None:
+        return None
+    lo, hi = day_span(ticks, interval)
+    return [r for r in bars(ticks, interval) if lo <= r["date"] < hi], (lo, hi)
+
+
+async def lake_bars(lake, symbol: str, interval: str, start: str, end: str, today: date):
+    """Bars from the flushed days in [start, end] before `today`, each day cut to its
+    `day_span`: (rows, spans, days). Each day is read and aggregated off the event loop.
+    A store failure raises; the caller decides."""
+    import asyncio
+
+    rows: list[dict] = []
+    spans: list[tuple] = []
+    days: list[date] = []
+    for day in lake.wanted_days(start, end, today):
+        got = await asyncio.to_thread(_day_bars, lake, symbol, day, interval)
+        if got is None:
+            continue
+        kept, (lo, hi) = got
+        if kept:
+            days.append(day)
+            spans.append((lo, hi))
+            rows.extend(kept)
+    return rows, spans, days
+
+
+async def kdb_bars(store, symbol: str, interval: str, after: datetime | None, until: datetime):
+    """kdb's bars from the first bucket its ticks fully cover (never before `after`)
+    to the earlier of its last tick and `until`: (rows, boundary, span). `span` is
+    tick_span's (first, last), or None when kdb holds nothing for the symbol (then
+    rows is [] and boundary None). Both IPC calls run off the event loop; a failure
+    raises, and the caller decides."""
+    import asyncio
+
+    from openbq_kdb.aggregate import aggregate_ticks
+
+    from app.series import seam_boundary
+
+    span = await asyncio.to_thread(store.tick_span, symbol)
+    if span is None:
+        return [], None, None
+    boundary = seam_boundary(span[0], interval)
+    if after is not None:
+        boundary = max(boundary, after)
+    hi = min(span[1], until)
+    if hi < boundary:
+        return [], boundary, span
+    rows = await asyncio.to_thread(aggregate_ticks, store, symbol, interval, boundary, hi)
+    return rows, boundary, span
+
+
 async def series_with_lake(symbol, interval, start, end, recorder, window, history, meta, lake,
                            today: date | None = None):
     """build_series' path when the store is configured (see the module docstring)."""
