@@ -25,6 +25,10 @@ PROGRESS_SECONDS = 15
 POLL_SECONDS = 0.05
 
 
+def compact_json(value):
+    return json.dumps(value, separators=(",", ":"), ensure_ascii=True, allow_nan=False)
+
+
 class Overloaded(Exception):
     pass
 
@@ -88,8 +92,8 @@ class Connection:
 
     def enqueue(self, frame, cursor=None, control=False):
         validate(frame)
-        text = json.dumps(frame, separators=(",", ":"), allow_nan=False)
-        size = len(text.encode())
+        text = compact_json(frame)
+        size = len(text)  # compact_json emits only ASCII.
         ceiling = CONNECTION_BYTES if control else CONNECTION_BYTES - CONTROL_RESERVE
         if (
             self.bytes + size > ceiling
@@ -121,6 +125,28 @@ class Connection:
             generation=sub["generation"],
             **fields,
         )
+
+    def snapshot_chunks(self, sub, items):
+        index = 0
+        frame = self.frame(sub, "snapshot_chunk", chunk_index=str(index), items=[])
+        size = len(compact_json(frame))
+        for item in items:
+            # The empty envelope already includes the array brackets. Each
+            # subsequent element also contributes one comma to the wire size.
+            row_bytes = len(compact_json(item))
+            chunk = frame["items"]
+            if chunk and size + 1 + row_bytes > CHUNK_BYTES:
+                yield frame
+                index += 1
+                frame = self.frame(sub, "snapshot_chunk", chunk_index=str(index), items=[])
+                chunk = frame["items"]
+                size = len(compact_json(frame))
+            size += row_bytes + bool(chunk)
+            if size > CHUNK_BYTES:
+                raise Overloaded()
+            chunk.append(item)
+        if frame["items"]:
+            yield frame
 
     async def reset(self, sub, reason, status=None):
         sub["active"] = False
@@ -301,31 +327,7 @@ class Connection:
                     item_count=str(len(items)),
                 )
                 frames = [begin]
-                chunk = []
-                for item in items:
-                    candidate = self.frame(
-                        sub,
-                        "snapshot_chunk",
-                        chunk_index=str(len(frames) - 1),
-                        items=chunk + [item],
-                    )
-                    if len(json.dumps(candidate, separators=(",", ":")).encode()) > CHUNK_BYTES:
-                        if not chunk:
-                            raise Overloaded()
-                        frames.append(
-                            self.frame(
-                                sub, "snapshot_chunk", chunk_index=str(len(frames) - 1), items=chunk
-                            )
-                        )
-                        chunk = [item]
-                    else:
-                        chunk.append(item)
-                if chunk:
-                    frames.append(
-                        self.frame(
-                            sub, "snapshot_chunk", chunk_index=str(len(frames) - 1), items=chunk
-                        )
-                    )
+                frames.extend(self.snapshot_chunks(sub, items))
                 frames.append(
                     self.frame(
                         sub,

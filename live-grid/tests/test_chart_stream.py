@@ -582,3 +582,50 @@ def test_secured_optin_invalid_credentials_fail_before_feed_start(monkeypatch):
     ) as error:
         create_app(api_key="synthetic")
     assert "private credential" not in str(error.value)
+
+
+def test_snapshot_chunk_exact_wire_budget(monkeypatch):
+    from app import chart_stream
+
+    conn = chart_stream.Connection(None, None)
+    sub = {"sid": 'a"b', "generation": "g"}
+    row = {"nested": ["雪", "\n", 1]}
+    rows = [row] * 24
+
+    def size(index, items):
+        frame = conn.frame(sub, "snapshot_chunk", chunk_index=str(index), items=items)
+        return len(json.dumps(frame, separators=(",", ":")).encode())
+
+    cap = size(0, [row, row])
+    monkeypatch.setattr(chart_stream, "CHUNK_BYTES", cap)
+    chunks = list(conn.snapshot_chunks(sub, rows))
+    assert [len(frame["items"]) for frame in chunks] == [2] * 10 + [1] * 4
+    assert all(
+        size(i, frame["items"]) <= cap and frame["chunk_index"] == str(i)
+        for i, frame in enumerate(chunks)
+    )
+    assert list(conn.snapshot_chunks(sub, [])) == []
+    oversized = {"x": "x" * cap}
+    for items in ([oversized], [row, oversized]):
+        with pytest.raises(chart_stream.Overloaded):
+            list(conn.snapshot_chunks(sub, items))
+
+
+def test_snapshot_sizing_visits_each_row_once(monkeypatch):
+    from app import chart_stream
+
+    rows = [{"seq": i} for i in range(100)]
+    dumps = json.dumps
+    visits = 0
+
+    def counted(value, **options):
+        nonlocal visits
+        if isinstance(value, dict):
+            visits += 1 if "seq" in value else len(value.get("items", []))
+        return dumps(value, **options)
+
+    conn = chart_stream.Connection(None, None)
+    monkeypatch.setattr(json, "dumps", counted)
+    frames = list(conn.snapshot_chunks({"sid": "s", "generation": "g"}, rows))
+    assert [row for frame in frames for row in frame["items"]] == rows
+    assert visits == len(rows)
