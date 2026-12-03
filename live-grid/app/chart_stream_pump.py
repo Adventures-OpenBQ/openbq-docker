@@ -40,6 +40,15 @@ class OwnerChartSource:
         return await self._call("streamStatus")
 
 
+def _copy_wire_value(value):
+    """Copy normalized containers for a subscriber; wire leaves and keys are immutable."""
+    if type(value) is dict:
+        return {key: _copy_wire_value(item) for key, item in value.items()}
+    if type(value) is list:
+        return [_copy_wire_value(item) for item in value]
+    return value
+
+
 class ChartPump:
     def __init__(self, source, view):
         self.source, self.view = source, normalize_view(view)
@@ -47,7 +56,12 @@ class ChartPump:
         self.floor = None
 
     async def admit(self):
-        snapshot = wire(await asyncio.wait_for(self.source.snapshot(self.view), 5))
+        snapshot = await asyncio.wait_for(self.source.snapshot(self.view), 5)
+        # SharedChartSource._read already normalized the cached tree. Other
+        # sources (including overrides of snapshot) may still return native data.
+        snapshot = (
+            _copy_wire_value(snapshot) if type(self.source) is SharedChartSource else wire(snapshot)
+        )
         self.cursor = snapshot["cursor"]
         self.floor = snapshot["view_floor"]
         self.check_items(snapshot["items"], self.cursor)

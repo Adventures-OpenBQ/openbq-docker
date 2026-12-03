@@ -696,3 +696,60 @@ def test_batch_checks_each_tick_against_the_view(change):
     row = FIXTURES[0]["frames"][2]["items"][0]
     with pytest.raises(ValueError):
         ChartPump(None, view).check_items([row, dict(row, **change)], row["tick_id"])
+
+
+@pytest.mark.asyncio
+async def test_coalesced_admissions_normalize_snapshot_once_and_own_nested_values(monkeypatch):
+    import asyncio
+    from app import chart_stream_pump as pump
+
+    class NestedSource(Source):
+        async def snapshot(self, view):
+            self.raw = await super().snapshot(view)
+            self.raw[b"metadata"] = {b"nested": ({b"value": b"original"},)}
+            return self.raw
+
+    source = NestedSource()
+    shared = pump.SharedChartSource(source)
+    view = FIXTURES[0]["frames"][1]["view"]
+    passes = 0
+    original = pump.wire
+
+    def counted(value):
+        nonlocal passes
+        if isinstance(value, dict) and "items" in value:
+            passes += 1
+        return original(value)
+
+    monkeypatch.setattr(pump, "wire", counted)
+    try:
+        (first, _), (second, _) = await asyncio.gather(
+            pump.ChartPump(shared, view).admit(), pump.ChartPump(shared, view).admit()
+        )
+        assert source.calls.count("snapshot") == 1
+        assert first == second
+        assert first["metadata"] == {"nested": [{"value": "original"}]}
+        first["metadata"]["nested"][0]["value"] = "changed"
+        first["items"][0]["tick_id"]["seq"] = "0"
+        assert second["metadata"]["nested"][0]["value"] == "original"
+        assert second["items"][0]["tick_id"]["seq"] == "9007199254740993"
+        assert source.raw[b"metadata"][b"nested"][0][b"value"] == b"original"
+        assert passes == 1
+    finally:
+        await shared.close()
+
+
+@pytest.mark.asyncio
+async def test_direct_snapshot_admission_still_converts_native_values():
+    from app.chart_stream_pump import ChartPump
+
+    class NativeSource(Source):
+        async def snapshot(self, view):
+            self.raw = await super().snapshot(view)
+            self.raw[b"extra"] = (b"raw",)
+            return self.raw
+
+    source = NativeSource()
+    snapshot, _ = await ChartPump(source, FIXTURES[0]["frames"][1]["view"]).admit()
+    assert snapshot["extra"] == ["raw"]
+    assert snapshot["items"][0] is not source.raw["items"][0]
