@@ -313,6 +313,9 @@ class KdbSession:
         def invoke():
             from openbq_kdb.protocol import named_call
             result = named_call(self._connection(), operation, *args)
+            if operation == "readChartSnapshot" and convert == "py":
+                from openbq_kdb.protocol import snapshot_py
+                return snapshot_py(result)
             return result.pd() if convert == "pd" else result.py()
         return self.run(invoke)
 
