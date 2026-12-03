@@ -164,9 +164,8 @@ def build_sector_figure(weights: dict[str, float], changes: dict[str, float | No
 def refresh_prev_close(quotes: QuoteTable, symbols: list[str], client) -> None:
     """Re-read each symbol's previous close without touching its live row.
 
-    QuoteTable.seed would also overwrite the price, volume and day range with
-    EODHD's delayed REST snapshot, so seed a scratch table and take only the
-    previous close from it, then re-derive the change from the live price.
+    Read through a scratch table so this refresh changes only the baseline,
+    leaving snapshot-only volume/open metadata untouched too.
     """
     scratch = QuoteTable()
     scratch.seed(symbols, client)

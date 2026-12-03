@@ -19,6 +19,7 @@ from datetime import date, datetime, timedelta, timezone
 from app.market_time import wire_time
 from pathlib import Path
 
+import anyio
 from fastapi import FastAPI, HTTPException, Query, Request, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, JSONResponse, Response
@@ -32,6 +33,8 @@ from app.figure import build_figure
 from app.leases import DEFAULT_TTL, MAX_LEASE_TTL_S, LeaseRegistry
 from app.openbb_client import fetch_series
 from app.quotes import QuoteTable
+from app.quote_fanout import QuoteFanout
+from app.quote_delivery import publish_quotes
 from app.sector_map import (
     SECTOR_ETFS,
     WeightsUnavailable,
@@ -58,7 +61,7 @@ log = logging.getLogger("live-grid")
 
 WIDGETS_PATH = Path(__file__).resolve().parent.parent / "widgets.json"
 APPS_PATH = Path(__file__).resolve().parent.parent / "apps.json"
-FLUSH_INTERVAL = 0.25  # seconds between coalesced row flushes per connection
+FLUSH_INTERVAL = 0.25  # minimum idle time after a sent batch, per quote connection
 # /health says "degraded" while a background task's last crash is younger than this (L4).
 TASK_DEGRADED_S = 300.0
 
@@ -253,10 +256,13 @@ async def build_series(symbol, interval, start, end, recorder, window, provider=
     return clip_window(stitch(history, ticks, boundary), start, end), meta
 
 
-def create_app(*, api_key: str | None = None, seed_client=None, client_factory=None, chart_source=None) -> FastAPI:
+def create_app(*, api_key: str | None = None, seed_client=None, client_factory=None,
+               chart_source=None, quote_fanout=None) -> FastAPI:
     """Build the app. Test seams: `seed_client` replaces the SDK REST client,
-    `client_factory` is passed through to FeedManager (mock websockets)."""
+    `client_factory` supplies mock feed sockets, and `quote_fanout` lets the
+    replay compare the original sender without adding a deployment switch."""
     key = api_key if api_key is not None else _api_key()
+    quote_fanout = quote_fanout if quote_fanout is not None else QuoteFanout()
 
     recorder = None
     if os.getenv("LIVE_GRID_CHART", "true").strip().lower() in ("1", "true", "yes", "on"):
@@ -311,9 +317,21 @@ def create_app(*, api_key: str | None = None, seed_client=None, client_factory=N
 
     lake = LakeTicks.from_env()
 
+    quote_loop = None
+
+    def live_seed_changed(symbol):
+        # Seeds run in worker threads, while routing/events belong to the loop.
+        loop = quote_loop
+        if loop is not None:
+            try:
+                loop.call_soon_threadsafe(manager.mark_dirty, symbol)
+            except RuntimeError:
+                pass  # loop already closed during shutdown
+
     quotes = QuoteTable(
         on_tick=recorder.record if recorder else None,
         snapshots=recorder.store if recorder else None,
+        on_seed=live_seed_changed,
     )
     manager_kwargs = {} if client_factory is None else {"client_factory": client_factory}
     manager = FeedManager(key or "", quotes, recorder=recorder, **manager_kwargs)
@@ -361,7 +379,8 @@ def create_app(*, api_key: str | None = None, seed_client=None, client_factory=N
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
-        nonlocal diagnostics
+        nonlocal diagnostics, quote_loop
+        quote_loop = asyncio.get_running_loop()
         # Restore the pinned subscriptions before the drain loop starts, so the
         # first _sync_feeds already has them and a restart does not drop the feed.
         _apply_watchlist()
@@ -383,6 +402,7 @@ def create_app(*, api_key: str | None = None, seed_client=None, client_factory=N
         try:
             yield
         finally:
+            quote_loop = None
             task.cancel()
             sweep_task.cancel()
             chart_task.cancel()
@@ -413,6 +433,7 @@ def create_app(*, api_key: str | None = None, seed_client=None, client_factory=N
 
     app = FastAPI(lifespan=lifespan)
     app.state.quotes = quotes
+    app.state.quote_fanout = quote_fanout
     app.state.manager = manager
     app.state.leases = leases
     app.state.watchlist = watchlist
@@ -805,6 +826,9 @@ def create_app(*, api_key: str | None = None, seed_client=None, client_factory=N
                                  "seconds_ago": round(now - v["at"], 1)} for k, v in tasks.items()}
             if any(now - v["at"] < TASK_DEGRADED_S for v in tasks.values()):
                 body["status"] = "degraded"
+
+        body["quote_fanout"] = quote_fanout.stats()
+        body["quote_delivery"] = manager.delivery_stats()
         if recorder is not None:
             body["ticks"] = recorder.stats()
             body["ticks"]["endpoint"] = getattr(recorder.store.session, "endpoint", None)
@@ -1027,18 +1051,14 @@ def create_app(*, api_key: str | None = None, seed_client=None, client_factory=N
         # lazily builds it (same as /live_grid and the websocket baseline
         # seed do), otherwise this route 404s forever on a cold process.
         client = _seed_client()
-        rows = await asyncio.to_thread(quotes.seed, [sym], client)
-        row = rows[0] if rows else None
+        row, prev_close = await asyncio.to_thread(quotes.snapshot, sym, client)
         price = (row or {}).get("price")
         if price is None:
             raise HTTPException(status_code=404, detail=f"no snapshot for {sym}")
         return {
             "symbol": sym,
             "price": float(price),
-            # seed() stashes the vendor's previous close in the table's own
-            # private cache, not on the row -- read it from there rather
-            # than deriving it (price - change), which would drift.
-            "prev_close": quotes._prev_close.get(sym),
+            "prev_close": prev_close,
             "delayed": True,
         }
 
@@ -1110,31 +1130,40 @@ def create_app(*, api_key: str | None = None, seed_client=None, client_factory=N
                             await asyncio.to_thread(quotes.seed, missing, client)
                         except Exception as exc:  # noqa: BLE001
                             log.warning("ws baseline seed failed: %s", exc)
-            except (WebSocketDisconnect, RuntimeError):
-                stop.set()
+            except (WebSocketDisconnect, RuntimeError, json.JSONDecodeError, UnicodeDecodeError):
+                pass
+            except Exception:  # noqa: BLE001 -- retain cause while still releasing the publisher
+                log.warning("quote consumer failed", exc_info=True)
+            finally:
+                stop.set()  # malformed frames must not strand an idle publisher
 
         async def produce() -> None:
-            """Coalesced flush: EODHD trades can tick hundreds of times a
-            second; the latest row per dirty symbol every ~250ms is plenty."""
+            """Dirty-data wake-up, with bounded coalescing and per-socket backpressure."""
             try:
-                while not stop.is_set():
-                    await asyncio.sleep(FLUSH_INTERVAL)
-                    for sym in sorted(manager.pop_dirty(conn_id)):
-                        row = quotes.rows.get(sym)
-                        if row is not None:
-                            await ws.send_json(row)
+                await publish_quotes(ws, conn_id, manager, quotes, quote_fanout, stop,
+                                     interval=FLUSH_INTERVAL)
             except (WebSocketDisconnect, RuntimeError):
+                pass
+            except Exception:  # noqa: BLE001 -- retain unexpected encoding/send failures
+                log.warning("quote publisher failed", exc_info=True)
+            finally:
                 stop.set()
 
         if key is None and seed_client is None:
             await ws.close(code=1011, reason="EODHD_API_KEY is not set")
             return
+        quote_fanout.connect()
         consumer = asyncio.create_task(consume())
         producer = asyncio.create_task(produce())
-        await stop.wait()
-        for t in (consumer, producer):
-            t.cancel()
-        manager.unregister(conn_id)
+        try:
+            await stop.wait()
+        finally:
+            with anyio.CancelScope(shield=True):
+                for task in (consumer, producer):
+                    task.cancel()
+                await asyncio.gather(consumer, producer, return_exceptions=True)
+                manager.unregister(conn_id)
+                quote_fanout.disconnect()
 
     from app.chart_stream import attach_chart_stream
     attach_chart_stream(app, chart_source)
