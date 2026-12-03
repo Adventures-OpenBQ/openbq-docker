@@ -1042,6 +1042,44 @@
             "groups": []
           }
         ]
+      },
+      "reference-coverage": {
+        "id": "reference-coverage",
+        "name": "Reference coverage",
+        "layout": [
+          {
+            "i": "company_list",
+            "x": 0,
+            "y": 0,
+            "w": 40,
+            "h": 20,
+            "groups": []
+          },
+          {
+            "i": "openbq_demo_nulls",
+            "x": 0,
+            "y": 20,
+            "w": 40,
+            "h": 20,
+            "groups": []
+          },
+          {
+            "i": "openbq_demo_prices",
+            "x": 0,
+            "y": 40,
+            "w": 40,
+            "h": 20,
+            "groups": []
+          },
+          {
+            "i": "plotly_chart_with_raw_data",
+            "x": 0,
+            "y": 60,
+            "w": 40,
+            "h": 20,
+            "groups": []
+          }
+        ]
       }
     },
     "groups": [
@@ -1066,7 +1104,7 @@
     ]
   },
   {
-    "name": "Episode 3 \u2014 Keyless market examples",
+    "name": "Episode 3 — Keyless market examples",
     "description": "Keyless SEC and original OpenBQ yfinance V5 examples. Statements are long-form line_item/value rows, pivoted by reporting date. Requires the v3 ODP image; Yahoo availability and rate limits are external.",
     "img": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMDI0IiBoZWlnaHQ9IjEwMjQiIHZpZXdCb3g9IjAgMCAxMjggMTI4IiByb2xlPSJpbWciIGFyaWEtbGFiZWw9IkJET0JCMiBhcHAgaWNvbiI+CiAgPHRpdGxlPkJET0JCMiBhcHAgaWNvbjwvdGl0bGU+CiAgPHBhdGggZmlsbD0iIzEyMTYxZCIgZD0iTTAgMGgxMjh2MTI4SDB6Ii8+PGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMTYgMTYpIHNjYWxlKDMpIj48ZyBmaWxsPSIjMjJjOTliIj48cGF0aCBkPSJNNCA0aDJ2MjJoMjJ2Mkg0eiIvPjxwYXRoIGQ9Ik0xMCAxNmgzdjZoLTN6TTE2IDEwaDN2MTJoLTN6TTIyIDRoM3YxOGgtM3oiLz48L2c+PC9nPgo8L3N2Zz4K",
     "img_dark": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMDI0IiBoZWlnaHQ9IjEwMjQiIHZpZXdCb3g9IjAgMCAxMjggMTI4IiByb2xlPSJpbWciIGFyaWEtbGFiZWw9IkJET0JCMiBhcHAgaWNvbiI+CiAgPHRpdGxlPkJET0JCMiBhcHAgaWNvbjwvdGl0bGU+CiAgPHBhdGggZmlsbD0iIzEyMTYxZCIgZD0iTTAgMGgxMjh2MTI4SDB6Ii8+PGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMTYgMTYpIHNjYWxlKDMpIj48ZyBmaWxsPSIjMjJjOTliIj48cGF0aCBkPSJNNCA0aDJ2MjJoMjJ2Mkg0eiIvPjxwYXRoIGQ9Ik0xMCAxNmgzdjZoLTN6TTE2IDEwaDN2MTJoLTN6TTIyIDRoM3YxOGgtM3oiLz48L2c+PC9nPgo8L3N2Zz4K",

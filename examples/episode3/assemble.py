@@ -23,9 +23,14 @@ def assemble(source, output):
     subprocess.run([sys.executable, str(ROOT / 'patch-cors.py'), str(output / 'core.py')], check=True)
     subprocess.run([sys.executable, str(ROOT / 'patch-pdf.py'), str(output / 'widgets_types.py')], check=True)
     reference = json.loads((output / 'apps.json').read_text())
-    recipes = [a for a in json.loads((ROOT / 'apps.json').read_text()) if a['name'].startswith('Episode 3')]
+    local_apps = json.loads((ROOT / 'apps.json').read_text())
+    recipes = [a for a in local_apps if a['name'].startswith('Episode 3')]
     if len(reference) != 1 or len(recipes) != 1:
         raise ValueError('Unexpected app catalog: review the reference recipe')
+    # Keep the pinned backend's tabs (including newer widget types) and add
+    # the four catalogue examples exercised by the release walk.
+    reference_template = next(app for app in local_apps if app['name'] == reference[0]['name'])
+    reference[0]['tabs']['reference-coverage'] = reference_template['tabs']['reference-coverage']
     # v3: no BDOBB layout extensions (BDOBB v3 refuses them); the Pivot examples app arrives with v4.
     (output / 'apps.json').write_text(json.dumps(reference, indent=2) + '\n')
     (output / 'bundle.apps.json').write_text(json.dumps(reference + recipes, indent=2) + '\n')
