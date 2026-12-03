@@ -10,6 +10,8 @@ straddling bar comes from history and ticks own only what they cover whole.
 """
 
 from datetime import datetime, timedelta, timezone
+from functools import lru_cache
+import re
 
 EPOCH = datetime(1970, 1, 1)
 
@@ -27,20 +29,30 @@ def window_end(end: str) -> datetime:
     day's ticks. An unparseable value clips nothing, which is exactly the
     behaviour that existed before this function.
     """
+    import pandas as pd
+
     text = str(end).strip()
     try:
         parsed = datetime.fromisoformat(text)
     except ValueError:
         return datetime.max
+    if parsed.tzinfo is not None:
+        parsed = parsed.astimezone(timezone.utc).replace(tzinfo=None)
     if len(text) == 10:  # YYYY-MM-DD -- a whole day, not its first instant
-        return parsed + timedelta(days=1) - timedelta(microseconds=1)
-    return _row_dt(parsed)
+        last_us = parsed + timedelta(days=1) - timedelta(microseconds=1)
+        try:
+            return pd.Timestamp(pd.Timestamp(last_us).value + 999)
+        except (ValueError, OverflowError):
+            return last_us  # Outside pandas' ns range, retain legacy history dates.
+    return _row_dt(text)
 
 
 def window_start(start: str) -> datetime:
     """Normalize the inclusive lower bound to naive UTC, like window_end."""
     try:
         return _row_dt(str(start).strip())
+    except _TimestampPrecisionError:
+        raise
     except ValueError:
         return datetime.min
 
@@ -89,21 +101,84 @@ def tick_capable(interval: str, window: timedelta) -> bool:
     return width <= window
 
 
+class _TimestampPrecisionError(ValueError):
+    """A supplied instant cannot be represented exactly at nanosecond precision."""
+
+
+@lru_cache(maxsize=32768)
+def _iso_datetime(text):
+    """Cache only immutable interpretations, never source rows or Timestamp objects."""
+    parsed = datetime.fromisoformat(text)
+    fraction = re.search(r"[.,](\d{7,})", text)
+    if fraction:
+        import pandas as pd
+        try:
+            if len(fraction[1]) > 9:
+                raise ValueError("precision finer than ns")
+            return True, pd.Timestamp(text.replace(",", ".")).value
+        except (ValueError, OverflowError) as exc:
+            raise _TimestampPrecisionError("nanosecond timestamp exceeds supported range or format") from exc
+    normalized = parsed.astimezone(timezone.utc).replace(tzinfo=None) if parsed.tzinfo is not None else parsed
+    return False, normalized
+
+
 def _row_dt(value) -> datetime:
-    """History rows carry the provider's ISO strings (passed through the
-    response untouched, on purpose); tick rows carry datetimes. Compare as
-    naive UTC datetimes without rewriting either on the wire: EODHD intraday
-    strings end in `Z`, ticks never carry an offset."""
-    dt = value if isinstance(value, datetime) else datetime.fromisoformat(str(value))
-    if dt.tzinfo is not None:
-        dt = dt.astimezone(timezone.utc).replace(tzinfo=None)
-    return dt
+    """Compare exact UTC instants without rewriting original wire timestamps."""
+    if isinstance(value, datetime):
+        dt = value
+        if dt.tzinfo is not None:
+            dt = dt.astimezone(timezone.utc).replace(tzinfo=None)
+        return dt
+    text = str(value)
+    # Custom string hashes/equality and oversized keys retain uncached parsing.
+    parse = _iso_datetime if type(text) is str and len(text) <= 128 else _iso_datetime.__wrapped__
+    precise, parsed = parse(text)
+    if precise:
+        import pandas as pd
+        return pd.Timestamp(parsed)  # Timestamp attributes must remain private.
+    return parsed
+
+
+def _native_history_type(history):
+    """Use native comparisons only for ordinary, native-leading history."""
+    if (type(history) is not list or not history or type(history[0]) is not dict
+            or any(type(key) is not str for key in history[0])):
+        return None
+    value = history[0].get("date")
+    if type(value) is datetime or not issubclass(type(value), datetime):
+        return None
+    import pandas as pd
+    return pd.Timestamp if type(value) is pd.Timestamp and value.tzinfo is None else None
+
+
+def _native_bound(value):
+    """Prepare a comparison bound once; keep unsupported inputs unchanged.
+
+    Timestamp-to-datetime comparisons coerce the Python bound for every row.
+    Only exact naive datetimes within ns range can use this equivalent bound.
+    Row dates, subtraction resolution, and non-native comparisons stay original.
+    """
+    if type(value) is not datetime or value.tzinfo is not None:
+        return value
+    import pandas as pd
+    try:
+        converted = pd.Timestamp(value)
+        _ = converted.value  # Wide dates retain their original comparison path.
+        return converted
+    except (ValueError, OverflowError):
+        return value
 
 
 def stitch(history: list[dict], ticks: list[dict], boundary: datetime) -> list[dict]:
     """History strictly before `boundary`, then tick-derived bars, time-ordered."""
     if not ticks:
         return list(history)
+    native = _native_history_type(history)
+    if native is not None:
+        cut = _native_bound(boundary)
+        kept = [row for row in history
+                if (stamp := _row_dt(row["date"])) < (cut if type(stamp) is native else boundary)]
+        return sorted(kept + list(ticks), key=lambda row: _row_dt(row["date"]))
     kept = [row for row in history if _row_dt(row["date"]) < boundary]
     if not kept:
         return sorted(ticks, key=lambda r: _row_dt(r["date"]))

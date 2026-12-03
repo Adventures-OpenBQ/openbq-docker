@@ -612,7 +612,11 @@ def _q_symbol(value: str):
 
 def _q_timestamp(value: datetime):
     import pykx as kx
+    from pandas import Timestamp
 
+    if type(value) is Timestamp:
+        # PyKX's Python-datetime converter rejects Timestamp; NumPy retains ns.
+        value = value.to_datetime64()
     return kx.TimestampAtom(value)
 
 

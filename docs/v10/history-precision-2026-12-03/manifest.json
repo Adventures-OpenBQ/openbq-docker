@@ -1,0 +1,39 @@
+{
+  "baseCommit": "f38a8932c1c50162a78b1c4e8b667c4f1363efbc",
+  "componentObservations": 480,
+  "componentPairs": 240,
+  "cohorts": [
+    "initial-development",
+    "same-code-AA",
+    "final-development",
+    "release-pinned"
+  ],
+  "sourceAndTestSha256": {
+    "live-grid/app/series.py": "3329913210b5f644b782b347703efa7c95c4e4ea88c78a87f080509b14669625",
+    "live-grid/app/lake.py": "c93babfe2b30f071ffaa23423abab0bc7691ca90e630dcea4786828e0fa527ee",
+    "v10/kdb/source/openbq_kdb/store.py": "e6f0edca867458ed4c7860f584e226a0a5a3a20bffd408779e737a0f5aa9f449",
+    "scripts/benchmark-series-timestamps.py": "ba9b4aadee17362da12627a13daf1a062c233c21ca86e84df78f01f6b4272061",
+    "live-grid/tests/test_series_precision.py": "e52063e4acaee160b8deabba7c3171e661a0820e39671c8c6d4b146e8e5e47df",
+    "live-grid/tests/test_series_parse_cache.py": "200a3a621d5a7259eb83bf3e301d2141ba7c40b42e9af41025d035a25bb21c38",
+    "live-grid/tests/test_lake_window_bounds.py": "c8fcfc3f2e0ff878d734f318ab0e58ca467177a4c164dc4a93ccb046a9a939e1",
+    "v10/kdb/source/tests/test_timestamp_bounds.py": "85a914b20de644bda8ea3bb4d921990c32c804e9a8ad23717c4ab35f1a381036"
+  },
+  "archiveSha256": "8adbe5da6287705ca090931d0981d9e4ff0d3fcc7a40f41785a1c169a60b9961",
+  "memberSha256": {
+    "evidence.json": "8f89e313d7d081d4baa9c661e3de4dba9645f52e5de757157284339c6d544558"
+  },
+  "validation": {
+    "releasePinned": {
+      "liveGridPassed": 699,
+      "liveGridSkipped": 1,
+      "networkDeselected": 14,
+      "kdbPassed": 201,
+      "kdbSkipped": 21
+    },
+    "development": {
+      "liveGridPassed": 699,
+      "kdbPassed": 200
+    },
+    "review": "Fresh read-only review, no findings; falsey timezone normalization corrected and verified."
+  }
+}
