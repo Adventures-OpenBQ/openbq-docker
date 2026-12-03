@@ -629,3 +629,70 @@ def test_snapshot_sizing_visits_each_row_once(monkeypatch):
     frames = list(conn.snapshot_chunks({"sid": "s", "generation": "g"}, rows))
     assert [row for frame in frames for row in frame["items"]] == rows
     assert visits == len(rows)
+
+
+def test_batch_validates_high_water_once_and_every_identity(monkeypatch):
+    from app import chart_stream_protocol as protocol
+    from app.chart_stream_pump import ChartPump
+
+    pump = ChartPump(None, FIXTURES[0]["frames"][1]["view"])
+    high = {"epoch": "a", "seq": str(2**63 - 1)}
+    row = FIXTURES[0]["frames"][2]["items"][0]
+    identities = [dict(high, seq=seq) for seq in ("0", "9007199254740993", high["seq"])]
+    calls = []
+    original = protocol.validate
+
+    def counted(value, schema=None):
+        if isinstance(value, dict) and "epoch" in value:
+            calls.append(id(value))
+        return original(value, schema)
+
+    monkeypatch.setattr(protocol, "validate", counted)
+    pump.check_items([dict(row, tick_id=identity) for identity in identities], high)
+    assert calls.count(id(high)) == 1
+    assert all(calls.count(id(identity)) == 1 for identity in identities)
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {"epoch": "a", "seq": "01"},
+        {"epoch": "a", "seq": str(2**63)},
+        {"epoch": "b", "seq": "1"},
+        {"epoch": "a", "seq": "9007199254740994"},
+        {"epoch": "a", "seq": "1", "extra": True},
+    ],
+)
+def test_batch_rejects_invalid_later_identity(bad):
+    from app.chart_stream_pump import ChartPump
+
+    pump = ChartPump(None, FIXTURES[0]["frames"][1]["view"])
+    high = {"epoch": "a", "seq": "9007199254740993"}
+    row = FIXTURES[0]["frames"][2]["items"][0]
+    with pytest.raises(ValueError):
+        pump.check_items([dict(row, tick_id=high.copy()), dict(row, tick_id=bad)], high)
+
+
+def test_empty_snapshot_rejects_malformed_high_water():
+    from app.chart_stream_pump import ChartPump
+
+    pump = ChartPump(None, FIXTURES[0]["frames"][1]["view"])
+    with pytest.raises(ValueError):
+        pump.check_items([], {"epoch": "a", "seq": "01"})
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"sym": "MSFT"},
+        {"time": "2026-11-20T14:29:59.999999999Z"},
+        {"time": "2026-11-20T14:31:00.000000000Z"},
+    ],
+)
+def test_batch_checks_each_tick_against_the_view(change):
+    from app.chart_stream_pump import ChartPump
+
+    view = dict(FIXTURES[0]["frames"][1]["view"], end="2026-11-20T14:31:00.000000000Z")
+    row = FIXTURES[0]["frames"][2]["items"][0]
+    with pytest.raises(ValueError):
+        ChartPump(None, view).check_items([row, dict(row, **change)], row["tick_id"])
