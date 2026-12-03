@@ -105,3 +105,5 @@ the selected provenance as `/app/source.json`; selecting a variant does not chan
 published default. Both variants include the same reviewed video, Vega date-parser,
 CORS/PDF and four missing-example fixes. Run `scripts/verify-reference.py URL --profile updated`
 for the updated variant; the default HTTP verification profile remains `published`.
+
+The reviewed Plotly overlay puts the Returns/Transactions legend above its dual-axis chart so right-axis ticks and title remain readable in narrow cards. It keeps the upstream figure data and uses the same locked Plotly dependency.
