@@ -16,7 +16,7 @@ catalog has 86 cards covering 84 IDs. That larger qualification catalog is separ
 from the published 72-widget source pin.
 
 The keyless market dashboard is a separate download at `/market-examples.apps.json`.
-It uses the original OpenBQ yfinance V5 extension and the SEC widget ID from ODP.
+Its Yahoo cards use the pinned Danglewood provider through the compatibility routes. The insider trading card uses the SEC widget from ODP.
 `/bundle.apps.json` combines the reference and market dashboards: **80 cards**
 (74 + 6) on the published reference pin. Market examples remain plain tables in
 v3; analytical pivot examples arrive in v4.
