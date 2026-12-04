@@ -31,6 +31,7 @@ import anyio
 from fastapi import APIRouter, WebSocket
 
 from arts_charts.live_grid import ChartStream, Refused, follow
+from arts_charts.ta.session import is_intraday
 
 log = logging.getLogger("arts-charts.stream")
 
@@ -59,14 +60,21 @@ def _instant(value: str, plus_day: bool = False) -> str:
     return at.strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+def card_start(interval: str) -> str:
+    """The card's default window start when its params name none: five days back intraday, a
+    year otherwise -- the widget's own (client window.ts barsWindow; chart_tools.ticker_query is
+    its other port). The bar provider refuses a year of 1m or 5m bars."""
+    return str(date.today() - timedelta(days=5 if is_intraday(interval) else 365))
+
+
 def candle_view(query) -> dict:
-    """The chart-stream view of a card's params: its window as /series reads it (a year back
-    when it names no start). ValueError when chart-stream has no candles for it."""
+    """The chart-stream view of a card's params and window (`start` set, card_start when the
+    card named none). ValueError when chart-stream has no candles for it."""
     symbol, interval = query.get("symbol", "AAPL").upper(), query.get("interval", "1d")
     if interval not in INTERVALS or not SYMBOL.fullmatch(symbol):
         raise ValueError(f"no live candles for {symbol} at {interval}")
     view = {"symbol": symbol, "mode": "candles", "interval": interval, "max_items": MAX_ITEMS,
-            "start": _instant(query.get("start") or str(date.today() - timedelta(days=365)))}
+            "start": _instant(query["start"])}
     if query.get("end"):
         view["end"] = _instant(query["end"], plus_day=True)
     return view
@@ -96,6 +104,11 @@ def stream_router(study_feed, chart_stream: ChartStream | None, study_refusal=la
         # A card's symbol list streams its list:1, the ticker its main feed has always been.
         if "symbol" in query:
             query["symbol"] = query["symbol"].split(",")[0].strip()
+        # The host sends no window: both feeds read the card's default, not /series' year, and
+        # the studies warm up before it as the poll's padStart does (candle_view reads it unpadded).
+        if not query.get("start"):
+            query["start"] = card_start(query.get("interval", "1d"))
+            query.setdefault("warmup", "auto")
         refusal = study_refusal(query)
         if refusal is not None:
             log.warning("arts_chart_ws refused: %s", refusal)

@@ -16,7 +16,7 @@ export type ChartStreamView = {
   candlesUnavailable: boolean;
   complete: boolean;
   truncated: boolean;
-  /** list:1's study panes; null until a `series`. */
+  /** list:1's study panes; null until a `series`, and after one that names a bars failure (the card polls them). */
   studies: StudyPane[] | null;
 };
 
@@ -59,7 +59,8 @@ function candles(view: ChartStreamView, m: Message): ChartStreamView {
 }
 
 function studies(view: ChartStreamView, m: Message): ChartStreamView {
-  if (m.type === "series") return { ...view, studies: parsePanes(m.panes) };
+  // The server names a bars failure in the subtitle, as useStudySeries reads it.
+  if (m.type === "series") return { ...view, studies: String(m.subtitle ?? "").includes("bars unavailable") ? null : parsePanes(m.panes) };
   if (m.type === "delta" && view.studies) return { ...view, studies: applyDelta(view.studies, parsePanes(m.panes)) };
   return view;
 }
