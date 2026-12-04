@@ -1,0 +1,8 @@
+{
+  "repository": "https://github.com/openbq-org/backends-for-openbb",
+  "commit": "330c1ccbe5b70a5e7b5a78251ff586267b9c211f",
+  "path": "getting-started/reference-backend/widgets_youtube.py",
+  "sha256": "440f1671fb4f4dc30587977938ab688753f6e75342dda7094db7a4cd83b1b0d5",
+  "license": "MIT",
+  "adaptation": "Copy exact reviewed module; rewrite only matching retired video_name defaults in assembled app catalogs, preserving all other upstream tabs/groups"
+}
