@@ -44,11 +44,15 @@ def installed(name):
 has_equity = installed("openbb-equity")
 has_derivatives = installed("openbb-derivatives")
 standard = [
-    ("" if has_derivatives else "yfinance_") + "derivatives_options_chains_yfinance_obb",
+    ("derivatives_options_chains_yfinance_obb" if has_derivatives
+     else "yfinance_derivatives_options_chains_custom_obb"),
     *[("" if has_equity else "yfinance_") + "equity_fundamental_" + kind + "_yfinance_obb"
       for kind in ("income", "balance", "cash")],
 ]
 assert all(k in widgets for k in standard), [k for k in standard if k not in widgets]
+if not has_derivatives:
+    assert "yfinance_derivatives_options_surface_custom_obb" in widgets
+print("PASS: exact Yahoo catalog IDs", standard)
 standard_root = "/api/v1" if has_equity else "/api/v1/yfinance"
 
 seen = {}
