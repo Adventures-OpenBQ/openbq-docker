@@ -1630,5 +1630,11 @@
     "rule": "generic-api-key",
     "content_sha256": "da0d7b9499d6037d8df597ebdeb354d92b986ad8cd0a045275b3b12e93fbdc7d",
     "reason": "All 170 entries are package source hashes or null for new files. The only added entry is the verified SHA256 of the installed openbb-imf 3.0.0 PortWatch chart module. Existing OpenAPI and other source digests are unchanged."
+  },
+  {
+    "path": "provider-fixes/original-sha256.json",
+    "rule": "generic-api-key",
+    "content_sha256": "efa8e853fc0c83a574821e8eb631d58390c448fe654a876b459e16caf81821ee",
+    "reason": "All prior package source digests preserved. Only new value is the upstream IMF dispatcher SHA256 verified in V3; the flagged OpenAPI source digest is unchanged."
   }
 ]
