@@ -4,6 +4,8 @@
 
 The `v3` Docker stage installs [Danglewood’s provider](https://github.com/deeleeramone/openbb-danglewood/tree/openbb-yfinance-v2.1.0/providers/yfinance) from its published AGPL-3.0-only wheel. [source.json](source.json) records the release commit and wheel digest. This stage pairs yfinance 1.8.0 with curl_cffi 0.17.0 for Yahoo’s GraphQL company-news endpoint. Its image build checks all three news tabs against the recorded request and article contracts. The provider supplies the standard Yahoo routes. A compatibility package retains the earlier dashboard contracts. The separate V11 TemporalDB host uses its reviewed capture-capable provider.
 
+The seven Yahoo-specific options analytics remain under `/yfinance/derivatives/options` when the derivatives domain is installed. The chain uses the shared domain route in that configuration. The four files in `options-discovery/` apply [Danglewood PR #4](https://github.com/deeleeramone/openbb-danglewood/pull/4) to the pinned wheel. The installer verifies the original and replacement hashes and retains the OpenBQ dashboard attachments.
+
 The market app uses four confirmed auto-generated widgets:
 
 - `yfinance_equity_historical_yfinance_obb`

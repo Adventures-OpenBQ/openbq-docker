@@ -1,0 +1,18 @@
+{
+  "assets/apps.json": {
+    "original": "9163f8f7ba0faa8a20dfd65bee3bce4523f9a9fcca9fe2754d4dcae088531531",
+    "patched": "6d0bd31929d865dc26bb1efd298a0ca308f2422120a3b79aabe966c328c26c68"
+  },
+  "routers/derivatives.py": {
+    "original": "577ffc0425768040110876fad01e5310ab09312458098a22f278c2a73c2f27bc",
+    "patched": "d3603ab21cbbd3d9d0c1381d9dcb21e8fdb1f3093b83a4813e62a9d73f12a971"
+  },
+  "utils/apps.py": {
+    "original": "88edbe7cbe5351f9a26a36b5db168abb2dd7e5473b4698715895bec9d80e7618",
+    "patched": "b353674186a499f04e74e2064d37b76743d970eda448c4f31c990f13896a7b89"
+  },
+  "yfinance_router.py": {
+    "original": "e6121ed2a427f125111393c2074d25a54a9887e5a480fdde80a42ed97ec25d83",
+    "patched": "49268245e6cee4b3b4e576ca9b2557b8c72c6929b703107352565ae418fb7471"
+  }
+}
