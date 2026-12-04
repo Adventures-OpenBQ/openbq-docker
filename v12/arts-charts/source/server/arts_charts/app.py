@@ -45,7 +45,7 @@ from fastapi import FastAPI
 from starlette.middleware import Middleware
 from mcp.server.transport_security import TransportSecuritySettings
 
-from arts_charts.auth import BasicAuthMiddleware, StackAuth, odp_credentials
+from arts_charts.auth import BasicAuthMiddleware, StackAuth, odp_credentials, socket_ticket_router
 from arts_charts.calendar import ExchangeCalendar
 from arts_charts.chart_tools import chart_mcp
 from arts_charts.companions import companions_router
@@ -117,6 +117,7 @@ def create_app(bars: BarSource | None = None, calendar: ExchangeCalendar | None 
     app.include_router(router(composed, calendar, default))
     # Before documents_router: /charts/{chart_id} would otherwise read `widgets.json` as an id.
     app.include_router(companions_router(store))
+    app.include_router(socket_ticket_router())
     # The tools reach this app's own routes in-process: same validation,
     # revision checks and change feed as a card's request.
     # It passes through the auth middleware like any client, so it carries the pair.

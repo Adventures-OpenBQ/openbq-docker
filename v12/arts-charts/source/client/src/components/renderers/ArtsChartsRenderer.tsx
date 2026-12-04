@@ -11,6 +11,8 @@ import { configureArtsCharts, getHost, type ArtsChartsHost } from "../../host";
 import { useTickCache, type AvwapSeries, type Candle } from "../../hooks/useTickCache";
 import { chartTickRelay } from "../../lib/chartTickRelay";
 import { useSeriesBars } from "../../hooks/useSeriesBars";
+import { useAcceptedCandles } from "../../hooks/useAcceptedCandles";
+import { normalizeView, type CandleView } from "../../lib/accepted/candles";
 import { useStudySeries, type StudyFeed, type StudySeries } from "../../hooks/useStudySeries";
 import { useTaRegistry } from "../../hooks/useTaRegistry";
 import { useChartDocument } from "../../hooks/useChartDocument";
@@ -266,8 +268,10 @@ function ChartCard({
   backend, widget, params, state: rawState, onPatch, exchange: dashboardExchange, onParam, groups, groupsDisabled,
   card,
   controlsSlot, paramsOpen, onOpenParams, onOk, onCancel, paramsDirty,
-  refreshKey, host, stampRef,
+  refreshKey, host, stampRef, capabilities,
 }: {
+  /** The plugin frame's `capabilities` trait: both `stream:*` tokens mean the host relays live candles and studies. */
+  capabilities?: string[];
   /**
    * The app this chart runs in (arts-charts-openbq). Optional: an app that
    * calls configureArtsCharts(host) at startup need not pass it again.
@@ -649,8 +653,22 @@ function ChartCard({
   // nothing left to choose (below), and the popover shows the window
   // read-only rather than an expression Apply could ever act on.
   const rangeFixed = (params.start !== undefined && params.start !== "") || (params.end !== undefined && params.end !== "");
+  // Chosen once, at first draw: a card never switches between relay and polling mid-life.
+  const [relay] = useState(() => !!capabilities?.includes("stream:chart-stream") && !!capabilities.includes("stream:study-series"));
+  const instant = (value: string) => (Number.isNaN(Date.parse(value)) ? value : new Date(value).toISOString());
+  // The stream's end is exclusive; /series reads a bare-day end through the end of that UTC day.
+  const endInstant = (value: string) => (/^\d{4}-\d\d-\d\d$/.test(value) ? new Date(Date.parse(value) + 86_400_000).toISOString() : instant(value));
+  const view: CandleView = { symbol: symbol.toUpperCase(), mode: "candles", interval, start: instant(start), max_items: 2000, ...(params.end ? { end: endInstant(params.end) } : {}) };
+  // Candles stream only for a view the stream accepts (built-in interval, symbol pattern, end after start); any other view polls.
+  const streamCandles = relay && (() => { try { normalizeView(view); return true; } catch { return false; } })();
+  const accepted = useAcceptedCandles({ backend, enabled: streamCandles, view });
+  // The stream replaces the /series poll only once it has delivered candles; until then the card
+  // polls and draws as on 1.1.0, with no stream note over the polled chart.
+  const streamed = streamCandles && accepted.candles.length > 0;
+  // A drop outranks the reader's last note, which it keeps across the drop.
+  const relayNote = streamed ? (accepted.status === "error" ? "Live candles unavailable; retrying" : accepted.note) : null;
   const cardBars = useSeriesBars({
-    backend, symbol, interval, provider: barsProvider, start, end, enabled: httpBars || liveCard,
+    backend, symbol, interval, provider: barsProvider, start, end, enabled: !streamed && (httpBars || liveCard),
     ...(liveCard ? { chartsFetch: charts, pollMs: LIVE_POLL_MS, session: sessionMode } : {}),
   });
   // A failed poll clears `meta` but useSeriesBars keeps its candles, whose last
@@ -672,12 +690,12 @@ function ChartCard({
   // deletes"): every series below is fed only the in-session bars, so the
   // time scale is built without the extended hours and the axis omits them.
   // Identity is kept when the filter is off -- `candles` keys the effects.
-  const allCandles = httpBars ? cardBars.candles : (liveBars ?? tick.candles);
+  const allCandles = streamed ? accepted.candles : httpBars ? cardBars.candles : (liveBars ?? tick.candles);
   const candles = useMemo(
     () => (regular && calendar !== null ? sessionBars(allCandles, calendar) : allCandles),
     [allCandles, regular, calendar],
   );
-  const status = httpBars ? cardBars.status : tick.status;
+  const status = streamed ? accepted.status : httpBars ? cardBars.status : tick.status;
   const latencyMs = httpBars ? null : tick.latencyMs;
   // v12.4.2: which of the EODHD plane's two sources answered, for the status
   // bar. `null` before `/series` has ever answered (there is nothing to
@@ -1186,12 +1204,17 @@ function ChartCard({
   );
   const studyParams = useMemo(() => studyParamsFor(ownSeries, symbol, studyStart), [studyParamsFor, ownSeries, symbol, studyStart]);
   const studyUrlOf = useCallback(
-    (p: Record<string, string>) => (liveCard && chartsSocket !== undefined
-      ? studySocketUrl(chartsSocket("/ta_series_ws"), p)
-      : buildWidgetWsUrl(backend, widget, p)),
+    (p: Record<string, string>) => {
+      return liveCard && chartsSocket !== undefined ? studySocketUrl(chartsSocket("/ta_series_ws"), p) : buildWidgetWsUrl(backend, widget, p);
+    },
     [liveCard, chartsSocket, backend, widget],
   );
-  const studyUrl = useMemo(() => studyUrlOf(studyParams), [studyUrlOf, studyParams]);
+  // Only list:1's studies take the relay (the host allows two streams per card); the relay
+  // takes a stream name and the host url's allow-listed query. Extra tickers keep polling.
+  const studyUrl = useMemo(() => {
+    const url = studyUrlOf(studyParams);
+    return relay && url !== null ? "study-series" + new URL(url).search : url;
+  }, [studyUrlOf, studyParams, relay]);
   /**
    * Each slot's study socket (spec 2026-11-13 studies §2 Slots): open only while its ticker has
    * a study, asked for that ticker's studies alone. A ticker's url depends on its own studies
@@ -1208,7 +1231,7 @@ function ChartCard({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [extraSlots, versus.wired, performance.byId, studyBase, registry.catalog, interval, calendar, studyUrlOf, studyParamsFor],
   );
-  const { panes: mainPanes, extras: extraFeeds = NO_FEEDS } = useStudySeries({ url: studyUrl, extraUrls: extraStudyUrls, readSnapshot: getHost().readStudySnapshot });
+  const { panes: mainPanes, extras: extraFeeds = NO_FEEDS, streamed: studiesStreamed } = useStudySeries({ url: studyUrl, extraUrls: extraStudyUrls, readSnapshot: getHost().readStudySnapshot, stream: relay });
   /** list:1's panes, then each extra ticker's, tagged; an extra pane id is prefixed so its guides stay its own (plan R4). */
   const panes = useMemo(() => [
     ...mainPanes.map((pane) => ({ ...pane, ticker: symbol })),
@@ -3808,6 +3831,7 @@ function ChartCard({
       </div>
       {clippedTo === undefined ? null : <div className="chart-range-note" role="status">Range limited to {clippedTo} at this interval</div>}
       {listTruncated ? <div className="chart-range-note" role="status">list truncated to {MAX_LIST}</div> : null}
+      {relayNote === null ? null : <div className="chart-range-note" role="status">{relayNote}</div>}
       {/* Mounted on every live card, empty or not, so a screen reader announces the note that arrives in it. */}
       {liveCard ? <div className="chart-live-note" role="status">{liveText}{volumeText === null ? null : <div>{volumeText}</div>}</div> : null}
       {(state.levels ?? []).some((level) => level.origin !== undefined) && (
@@ -3894,7 +3918,9 @@ function ChartCard({
         status={status}
         // Which plane is actually connected, so the bar names the route the
         // bars came over rather than the one this widget started life on.
-        studySnapshot={getHost().readStudySnapshot !== undefined}
+        studySnapshot={!relay && getHost().readStudySnapshot !== undefined}
+        // On the relay each half names its stream once that stream has delivered, its poll until then.
+        route={relay ? `${streamed ? "chart-stream" : "/series"} + ${studiesStreamed ? "study-series" : "/ta_snapshot"}` : undefined}
         plane={eodhd ? "eodhd" : httpBars ? "series" : "kdb"}
         // /series' failure text, on the EODHD plane only -- the tick plane
         // reports its own state through the dot and has no message to add.

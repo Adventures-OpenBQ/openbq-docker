@@ -71,7 +71,7 @@ const BARS_SOURCE_LABEL: Record<"vault" | "mixed", string> = {
  */
 export function StatusBar({
   status, latencyMs, lastBarTime, intervalSeconds, series, tools, timeZone, session = "extended", exchange = null,
-  plane = "kdb", studySnapshot = false, error = null, warning = null, barsSource = null, summary, paramsOpen, onOpenParams,
+  plane = "kdb", studySnapshot = false, route, error = null, warning = null, barsSource = null, summary, paramsOpen, onOpenParams,
 }: {
   status: TickStatus;
   latencyMs: number | null;
@@ -87,6 +87,8 @@ export function StatusBar({
   /** The chart's one source (v12.3.1): the tick plane, EODHD's history, or a server's /series (arts-charts-openbq). */
   plane?: "kdb" | "eodhd" | "series";
   studySnapshot?: boolean;
+  /** The routes actually drawing, when the card says so itself (the plugin's stream relay); outranks `plane`. */
+  route?: string;
   /** The plane's last failure, if it has one: the state reading's tooltip. */
   error?: string | null;
   /**
@@ -128,9 +130,9 @@ export function StatusBar({
           {STATE_LABEL[status]}
         </span>
         <span>
-          {plane === "eodhd" && (barsSource === "vault" || barsSource === "mixed")
+          {route ?? (plane === "eodhd" && (barsSource === "vault" || barsSource === "mixed")
             ? BARS_SOURCE_LABEL[barsSource]
-            : studySnapshot ? "/series + /ta_snapshot" : PLANE_LABEL[plane]}
+            : studySnapshot ? "/series + /ta_snapshot" : PLANE_LABEL[plane])}
         </span>
         {warning === null || warning === "" ? null : <span className="chart-status-warning">{warning}</span>}
         {/* Only while the stream is live, and only on the tick plane: an

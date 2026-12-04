@@ -92,7 +92,8 @@ checked in `funnel-gateway/charts-policy.mjs`:
 | `/charts/widgets.json`, `/charts/widgets/documents`, `/charts/widgets/alerts` | GET (BDOBB's companion widgets; read-only; no query. The bars widget is live-grid's, not on the door) |
 | `/charts/mcp` | POST (MCP, 600 calls an hour per principal) |
 | `/charts/{id}/snapshot.png`, `/charts/{id}/snapshots/{id}.png` | GET |
-| `/charts/ws_ticket`, `/ta_series_ws` | the study socket's ticket and socket |
+| `/charts/ws_ticket` (also `/ws_ticket`), `/ta_series_ws` | the study socket's ticket and socket |
+| `/widgets.json` | GET (arts-charts' root catalogue, which lists the Art's Charts card for a desktop backend based on the door's root) |
 | `/series`, `/ta_registry`, `/ta_macros`, `/ta_snapshot` | GET |
 | `/inbox`, `/inbox/{id}` (+ `/read`, `/snapshots/{n}.png`) | GET POST DELETE |
 | `/watches`, `/schedules` | GET |

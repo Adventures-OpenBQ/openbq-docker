@@ -163,6 +163,10 @@ export function useSeriesBars({
       // then switched back to local must not carry that message into the
       // status dot's tooltip for the rest of its life.
       setError(null);
+      // Nor does it keep bars: a poll paused for a stream comes back for another
+      // view, and its old answer (frozen at the handover) is not that view's.
+      setCandles((c) => (c.length === 0 ? c : []));
+      setMeta(null);
       return;
     }
     let cancelled = false;

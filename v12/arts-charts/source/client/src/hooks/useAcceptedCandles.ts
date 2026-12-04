@@ -7,6 +7,7 @@ import { AcceptedCandles,byteLength,normalizeView,parseFrame,viewKey,type Candle
 import type { Candle,TickStatus } from './useTickCache';
 
 type Output={status:TickStatus;candles:Candle[];note:string|null};
+const NONE:Candle[]=[];
 /** Original accepted-data candle transport. Its only URL comes from the host resolver. */
 export function useAcceptedCandles({backend,view,enabled,subscriptionId='arts-chart'}:{backend:BackendConfig;view:CandleView;enabled:boolean;subscriptionId?:string}): Output {
   const [output,setOutput]=useState<Output>({status:'idle',candles:[],note:null});
@@ -44,8 +45,10 @@ export function useAcceptedCandles({backend,view,enabled,subscriptionId='arts-ch
         const resolve=getHost().chartStreamUrl;
         if(!resolve)throw Error('Host has no accepted-data URL resolver');
         const url=await resolve(latest.current);if(stale())return;
-        const target=new URL(url);if(!['ws:','wss:'].includes(target.protocol)||target.username||target.password)throw Error('Invalid accepted-data URL');
-        const ws=new globalThis.WebSocket(url);socket=ws;
+        // In a plugin frame `url` is a stream name and the host owns the address and ticket.
+        const make=getHost().createStreamSocket;
+        if(!make) {const target=new URL(url);if(!['ws:','wss:'].includes(target.protocol)||target.username||target.password)throw Error('Invalid accepted-data URL');}
+        const ws=make?make(url) as unknown as WebSocket:new globalThis.WebSocket(url);socket=ws;
         const send=(control:Record<string,unknown>)=>{
           const encoded=JSON.stringify({protocol_version:1,subscription_id:subscriptionId,request_id:`arts-${++request}`,...control});
           controls=controls.filter(at=>Date.now()-at<1000);
@@ -93,5 +96,6 @@ export function useAcceptedCandles({backend,view,enabled,subscriptionId='arts-ch
   // identity includes normalized source/view inputs; resolver reads latest credentials at admission.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   },[identity,enabled]);
-  return output;
+  // Until the effect above has switched views, `output` is the previous view's: never report it as this one's.
+  return visibleIdentity.current===identity?output:{status:enabled?'connecting':'idle',candles:NONE,note:null};
 }

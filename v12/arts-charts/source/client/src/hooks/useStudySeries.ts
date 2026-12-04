@@ -1,8 +1,8 @@
 // Copyright 2026 SecretoftheUniverse.com LLC. Licensed under the Business Source License 1.1.
 // SPDX-License-Identifier: BUSL-1.1
 
-import { useEffect, useMemo, useState } from "react";
-import type { ArtsChartsHost } from "../host";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { getHost, type ArtsChartsHost } from "../host";
 import { logError } from "../lib/logger";
 import { useReconnectingSocket } from "./useReconnectingSocket";
 import type { TickStatus } from "./useTickCache";
@@ -123,7 +123,8 @@ function applyDelta(current: StudyPane[], incoming: StudyPane[]): StudyPane[] {
 function plotted(url: string | null): string {
   if (url === null) return "";
   try {
-    const q = new URL(url).searchParams;
+    // The base reads a relay stream name (`study-series?...`) too; an absolute url ignores it.
+    const q = new URL(url, "relay:/").searchParams;
     return ["symbol", "interval", "indicators", "macro", "source"].map((k) => q.get(k) ?? "").join("|");
   } catch {
     return url;
@@ -133,9 +134,17 @@ function plotted(url: string | null): string {
 export type StudyFeed = { panes: StudyPane[]; note: string | null };
 
 /** One study socket: its panes, and why it is not drawing when the server said (spec 2026-11-13 §2 Failures). */
-function useFeed(url: string | null, readSnapshot?: ArtsChartsHost["readStudySnapshot"]): { status: TickStatus; panes: StudyPane[]; note: string | null } {
+function useFeed(url: string | null, readSnapshot?: ArtsChartsHost["readStudySnapshot"], stream = false): { status: TickStatus; panes: StudyPane[]; note: string | null; streamed: boolean } {
   const [panes, setPanes] = useState<StudyPane[]>([]);
   const [note, setNote] = useState<string | null>(null);
+  // `stream`: a relayed stream replaces the snapshot poll only once it has delivered a `series`
+  // frame for this url; until then the poll draws and the stream writes nothing. The ref gates
+  // a poll answer that lands after delivery but before the poll effect is torn down.
+  const deliveredUrl = useRef<string | null>(null);
+  const [streamedUrl, setStreamedUrl] = useState<string | null>(null);
+  const streamed = stream && url !== null && streamedUrl === url;
+  // A delivery belongs to one visit to a url: back on it later (A -> B -> A), the new stream has delivered nothing yet.
+  useEffect(() => { deliveredUrl.current = null; setStreamedUrl(null); }, [url]);
 
   const identity = plotted(url);
   useEffect(() => {
@@ -149,19 +158,19 @@ function useFeed(url: string | null, readSnapshot?: ArtsChartsHost["readStudySna
 
   const [snapshotStatus, setSnapshotStatus] = useState<TickStatus>("idle");
   useEffect(() => {
-    if (!readSnapshot || !url) return;
-    const query = Object.fromEntries(new URL(url).searchParams);
+    if (!readSnapshot || !url || streamed) return;
+    const query = Object.fromEntries(new URL(url, "relay:/").searchParams);
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout>;
     async function load() {
       try {
         const frame = await readSnapshot!(query, controller.signal) as Record<string, unknown>;
-        if (controller.signal.aborted) return;
+        if (controller.signal.aborted || (stream && deliveredUrl.current === url)) return;
         setPanes(parsePanes(frame.panes));
         setNote(null);
         setSnapshotStatus("live");
       } catch (error) {
-        if (controller.signal.aborted) return;
+        if (controller.signal.aborted || (stream && deliveredUrl.current === url)) return;
         setSnapshotStatus("error");
         setNote(error instanceof Error ? error.message : "Studies unavailable");
       }
@@ -170,9 +179,13 @@ function useFeed(url: string | null, readSnapshot?: ArtsChartsHost["readStudySna
     setSnapshotStatus("connecting");
     void load();
     return () => { controller.abort(); clearTimeout(timer); };
-  }, [url, readSnapshot]);
+  }, [url, readSnapshot, streamed, stream]);
 
-  const { status } = useReconnectingSocket(readSnapshot ? null : url, {
+  // In a plugin frame on a relaying host the study socket is the host's stream, not a WebSocket.
+  const socketed = stream || !readSnapshot;
+  const relay = socketed ? getHost().createStreamSocket : undefined;
+  const writes = () => !stream || deliveredUrl.current === url;
+  const { status } = useReconnectingSocket(socketed ? url : null, {
     onMessage: (event) => {
       let message: Record<string, unknown>;
       try {
@@ -183,15 +196,16 @@ function useFeed(url: string | null, readSnapshot?: ArtsChartsHost["readStudySna
       }
       const incoming = parsePanes(message.panes);
       if (message.type === "series") {
+        if (stream && url !== null) { deliveredUrl.current = url; setStreamedUrl(url); }
         setPanes(incoming);
         // live-grid names a bars failure in the frame's subtitle (router ta_series_ws).
         setNote(String(message.subtitle ?? "").includes("bars unavailable") ? "bars unavailable" : null);
-      } else if (message.type === "delta") setPanes((current) => applyDelta(current, incoming));
+      } else if (message.type === "delta" && writes()) setPanes((current) => applyDelta(current, incoming));
     },
-    onClose: (reason) => { if (reason !== undefined) setNote(reason); },
-  });
+    onClose: (reason) => { if (reason !== undefined && writes()) setNote(reason); },
+  }, relay ? { makeSocket: relay as unknown as (url: string) => WebSocket } : {});
 
-  return { status: readSnapshot && url ? snapshotStatus : status, panes, note };
+  return { status: readSnapshot && url && !streamed ? snapshotStatus : status, panes, note, streamed };
 }
 
 const NO_EXTRAS: readonly (string | null)[] = [];
@@ -201,9 +215,14 @@ const NO_EXTRAS: readonly (string | null)[] = [];
  * (spec 2026-11-13 §2, plan R3). Always four extra feeds -- MAX_EXTRA_SYMBOLS, fixed because
  * hooks cannot be called in a loop -- and a null url opens nothing.
  */
-export function useStudySeries({ url, extraUrls = NO_EXTRAS, readSnapshot }: { url: string | null; extraUrls?: readonly (string | null)[]; readSnapshot?: ArtsChartsHost["readStudySnapshot"] }):
-  { status: TickStatus; panes: StudyPane[]; extras: StudyFeed[] } {
-  const main = useFeed(url, readSnapshot);
+export function useStudySeries({ url, extraUrls = NO_EXTRAS, readSnapshot, stream = false }: {
+  url: string | null; extraUrls?: readonly (string | null)[]; readSnapshot?: ArtsChartsHost["readStudySnapshot"];
+  /** list:1's feed takes the host's stream relay once it delivers (the host allows two streams per card); extra tickers poll. */
+  stream?: boolean;
+}):
+  /** `streamed`: list:1's relayed stream has delivered for its url and replaced the poll. */
+  { status: TickStatus; panes: StudyPane[]; extras: StudyFeed[]; streamed: boolean } {
+  const main = useFeed(url, readSnapshot, stream);
   const a = useFeed(extraUrls[0] ?? null, readSnapshot);
   const b = useFeed(extraUrls[1] ?? null, readSnapshot);
   const c = useFeed(extraUrls[2] ?? null, readSnapshot);
@@ -214,5 +233,5 @@ export function useStudySeries({ url, extraUrls = NO_EXTRAS, readSnapshot }: { u
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [a.panes, a.note, b.panes, b.note, c.panes, c.note, d.panes, d.note],
   );
-  return { status: main.status, panes: main.panes, extras };
+  return { status: main.status, panes: main.panes, extras, streamed: main.streamed };
 }

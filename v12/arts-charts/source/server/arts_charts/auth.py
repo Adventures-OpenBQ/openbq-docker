@@ -20,6 +20,13 @@ and carries its own signed, single-watch, single-action token instead.
 Two GETs are open to a per-item `link` token in `?t=`: `/inbox/<id>` and
 `/inbox/<id>/snapshots/<n>.png`, the click and attachment URLs of an ntfy push. The token
 is signed for that one item (tokens.py), so it opens nothing else; the handlers never see it.
+
+The study socket is open to a `socket` ticket: the desktop app's webview socket cannot carry
+the pair, so `GET /ws_ticket?target=<the socket's path and query>` -- behind the pair, from
+the app's own Origin -- signs a thirty-second ticket over that Origin and that exact text,
+and `/ta_series_ws?<that query>&ticket=<it>` is admitted on it (the funnel gateway's
+/charts/ws_ticket contract). Stateless like every token here: it can be spent again until it
+expires, and all it opens is that one read-only subscription.
 """
 from __future__ import annotations
 
@@ -32,9 +39,10 @@ import secrets
 from urllib.parse import parse_qsl
 
 import httpx
+from fastapi import APIRouter, HTTPException, Request
 from starlette.routing import get_route_path
 
-from arts_charts.tokens import TokenError, verify
+from arts_charts.tokens import TokenError, sign, verify
 
 _TRUE = ("1", "true", "yes", "on")
 #: (method, exact path) pairs that carry their own credential. Nothing else.
@@ -60,6 +68,56 @@ def link_ok(scope) -> bool:
         return verify(os.environ.get("ARTS_CHARTS_SECRET"), token, "link").get("item") == found[1]
     except TokenError:
         return False
+
+
+#: The desktop app's webview origins (macOS/iOS, Windows/Android): the gateway's own list.
+DESKTOP_ORIGINS = frozenset({"tauri://localhost", "http://tauri.localhost"})
+SOCKET_PATH = "/ta_series_ws"
+TICKET_SECONDS = 30
+
+
+def _origin(scope) -> str | None:
+    return next((v.decode("latin-1") for k, v in scope.get("headers") or [] if k == b"origin"), None)
+
+
+def socket_ticket_query(scope) -> bytes | None:
+    """The study socket's query with a good ticket cut off, or None. The ticket is the LAST
+    parameter, spelled literally; what precedes it is the text that was signed."""
+    if get_route_path(scope) != SOCKET_PATH:
+        return None
+    query, found, token = scope.get("query_string", b"").decode("latin-1").rpartition("ticket=")
+    if not found or (query and not query.endswith("&")):
+        return None
+    query = query[:-1]
+    try:
+        claims = verify(os.environ.get("ARTS_CHARTS_SECRET"), token, "socket")
+    except TokenError:
+        return None
+    origin = _origin(scope)
+    wanted = SOCKET_PATH + ("?" + query if query else "")
+    if origin not in DESKTOP_ORIGINS or claims.get("origin") != origin or claims.get("target") != wanted:
+        return None
+    return query.encode("latin-1")
+
+
+def socket_ticket_router() -> APIRouter:
+    api = APIRouter()
+
+    @api.get("/ws_ticket")
+    def ws_ticket(request: Request) -> dict:
+        origin = request.headers.get("origin")
+        if origin not in DESKTOP_ORIGINS:
+            raise HTTPException(403, "desktop app only")
+        target = request.query_params.get("target", "")
+        if (list(request.query_params.keys()) != ["target"] or len(target) > 4096
+                or not (target == SOCKET_PATH or target.startswith(SOCKET_PATH + "?"))):
+            raise HTTPException(404, "no such socket")
+        secret = os.environ.get("ARTS_CHARTS_SECRET")
+        if not secret:
+            raise HTTPException(503, "ARTS_CHARTS_SECRET is not set")
+        return {"ticket": sign(secret, "socket", TICKET_SECONDS, origin=origin, target=target)}
+
+    return api
 
 
 def auth_enabled() -> bool:
@@ -111,6 +169,8 @@ class BasicAuthMiddleware:
                        if k == b"authorization"), None)
         if credentials_ok(header):
             await self.app(scope, receive, send)
+        elif scope["type"] == "websocket" and (query := socket_ticket_query(scope)) is not None:
+            await self.app({**scope, "query_string": query}, receive, send)  # the handler never sees the ticket
         elif scope["type"] == "websocket":
             await send({"type": "websocket.close", "code": 1008})  # before accept
         else:
@@ -153,9 +213,10 @@ class _RedactToken(logging.Filter):
 
     def filter(self, record: logging.LogRecord) -> bool:
         if isinstance(record.args, tuple):
-            record.args = tuple(re.sub(r"([?&]t=)[^&\s]*", r"\1REDACTED", a)
+            record.args = tuple(re.sub(r"([?&](?:t|ticket)=)[^&\s]*", r"\1REDACTED", a)
                                 if isinstance(a, str) else a for a in record.args)
         return True
 
 
 logging.getLogger("uvicorn.access").addFilter(_RedactToken())
+logging.getLogger("uvicorn.error").addFilter(_RedactToken())  # where uvicorn logs a websocket's request line

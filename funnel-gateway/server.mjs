@@ -1136,7 +1136,8 @@ export function createGateway(config, { requestJson = getJson, openNews = connec
       }
       if (config.chartsOrigin) {
         // The desktop's study-socket ticket: /grid/ws_ticket's contract, for /ta_series_ws.
-        if (url.pathname === "/charts/ws_ticket") {
+        // Also at the root, where a desktop backend based on the door's root asks ({base}/ws_ticket).
+        if (url.pathname === "/charts/ws_ticket" || url.pathname === "/ws_ticket") {
           if (req.method !== "GET" || !noBody(req)) return reply(res, 405);
           if (!DESKTOP_ORIGINS.has(origin)) return reply(res, 403);
           const keys = [...url.searchParams.keys()];

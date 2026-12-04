@@ -24,7 +24,7 @@ const u = path => new URL(path, ORIGIN);
 test("every listed /charts route is admitted exactly, with its query keys", () => {
   for (const [method, path, kind] of [
     ["GET", "/charts", "json"], ["POST", "/charts", "json"], ["GET", "/charts/events", "sse"],
-    ["GET", "/charts/widgets.json", "json"],
+    ["GET", "/charts/widgets.json", "json"], ["GET", "/widgets.json", "json"],
     ["GET", "/charts/widgets/documents", "json"], ["GET", "/charts/widgets/alerts", "json"],
     ["POST", "/charts/mcp", "mcp"], ["GET", `/charts/${id}`, "json"], ["PUT", `/charts/${id}`, "json"],
     ["DELETE", `/charts/${id}`, "json"], ["GET", `/charts/${id}/history`, "json"],
@@ -244,6 +244,12 @@ test("/charts/ws_ticket: desktop Origin only, target checked, ticket opens the s
   assert.equal((await call(port, "/charts/ws_ticket?target=" + encodeURIComponent("/grid/live_grid_ws"), { headers: { origin: "tauri://localhost" } })).status, 404);
   const issued = await call(port, "/charts/ws_ticket?target=" + encodeURIComponent(target), { headers: { origin: "tauri://localhost" } });
   const { ticket } = JSON.parse(issued.body);
+  // The root spelling is the same route: same refusals, and its ticket opens the socket.
+  assert.equal((await call(port, "/ws_ticket?target=" + encodeURIComponent(target))).status, 403);
+  assert.equal((await call(port, "/ws_ticket?target=" + encodeURIComponent("/grid/live_grid_ws"), { headers: { origin: "tauri://localhost" } })).status, 404);
+  const rooted = JSON.parse((await call(port, "/ws_ticket?target=" + encodeURIComponent(target), { headers: { origin: "tauri://localhost" } })).body).ticket;
+  const viaRoot = new WebSocket(`ws://127.0.0.1:${port}${target}&ticket=${rooted}`, { headers: { host: new URL(ORIGIN).host, origin: "tauri://localhost" } });
+  await once(viaRoot, "message"); viaRoot.close();
   const url = `ws://127.0.0.1:${port}${target}&ticket=${ticket}`;
   const ok = new WebSocket(url, { headers: { host: new URL(ORIGIN).host, origin: "tauri://localhost" } });
   await once(ok, "message"); ok.close();
@@ -331,7 +337,7 @@ test("/ntfy websocket: the caller's Authorization goes upstream, a client frame 
 
 test("companion widgets: token required, pair injected, no query, path tricks never reach arts-charts", async t => {
   const { port, seen } = await stack(t, (req, res) => json(res, 200, { rows: [] }));
-  for (const path of ["/charts/widgets.json", "/charts/widgets/documents", "/charts/widgets/alerts"])
+  for (const path of ["/charts/widgets.json", "/widgets.json", "/charts/widgets/documents", "/charts/widgets/alerts"])
     assert.equal((await call(port, path, { bearer: false })).status, 401, path);
   assert.equal(seen.length, 0);
   const ok = await call(port, "/charts/widgets/documents");

@@ -65,7 +65,9 @@ export function reconnectDelay(base: number, drops: number): number {
 export function useReconnectingSocket(
   url: string | null,
   handlers: SocketHandlers,
-  { reconnectMs = 3000, reconnectKey = "" }: { reconnectMs?: number; reconnectKey?: string } = {},
+  // `makeSocket` is read once per url/key; a caller passes a stable factory (a host's stream relay).
+  { reconnectMs = 3000, reconnectKey = "", makeSocket = (u: string) => new globalThis.WebSocket(u) }:
+    { reconnectMs?: number; reconnectKey?: string; makeSocket?: (url: string) => WebSocket } = {},
 ): { status: SocketStatus; socket: RefObject<WebSocket | null> } {
   const [status, setStatus] = useState<SocketStatus>("idle");
   const socket = useRef<WebSocket | null>(null);
@@ -97,7 +99,7 @@ export function useReconnectingSocket(
       const gen = ++generation;
       const stale = () => cancelled || gen !== generation;
       setStatus("connecting");
-      const ws = new globalThis.WebSocket(url);
+      const ws = makeSocket(url);
       socket.current = ws;
       // Guards re-entrancy: onerror and onclose both point at retry(), and
       // ws.close() below can itself invoke onclose synchronously (real
@@ -115,8 +117,12 @@ export function useReconnectingSocket(
         socket.current = null;
         setStatus("error");
         // A server that refuses a socket says why in the close frame (live-grid closes 1011 with it).
+        // It is the server's own text and lands in a note: one line, no control or bidi characters, bounded.
         const reason = (event as { reason?: unknown } | undefined)?.reason;
-        current.current.onClose?.(typeof reason === "string" && reason !== "" ? reason : undefined);
+        const plain = typeof reason === "string" ? [...reason.replace(/[\s\p{Cc}\p{Cf}]+/gu, " ").trim()] : [];
+        current.current.onClose?.(typeof reason !== "string" || reason === "" ? undefined
+          : plain.length === 0 ? "Connection closed by the server"
+          : plain.length > 120 ? `${plain.slice(0, 119).join("")}…` : plain.join(""));
         drops = openedAt !== null && Date.now() - openedAt >= STABLE_MS ? 0 : drops + 1;
         timer = setTimeout(() => {
           timer = null;

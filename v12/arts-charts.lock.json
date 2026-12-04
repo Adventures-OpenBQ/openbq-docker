@@ -3,8 +3,8 @@
   "image": "openbq-arts-charts:12.0.0",
   "source_repository": "https://github.com/Adventures-OpenBQ/arts-charts-openbq",
   "tag": null,
-  "source_commit": "88625390f2d1469d25b1c60888634e018c8a227f",
-  "source_tree_sha256": "a60daa4bddb00872c4767fd1e4a4996479e37148c398a9020fb86fdb79f07514",
+  "source_commit": "4cea57beaff7527a15c811c32885b15bc82fc8bc",
+  "source_tree_sha256": "a6a5c47b9a591cfb903412e3e11f42763f67af2c29f77940ef19ebc41da1da54",
   "license": "BUSL-1.1",
   "paths": [
     "LICENSE",
