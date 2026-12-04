@@ -8,8 +8,8 @@ import { getJson, connectNews } from "./server.mjs";
 
 /**
  * The preflight before the door opens: openbq-api, reached on the bridge with the stack's
- * Basic pair, must answer 422 to a symbol-less quote -- credentials accepted, validation
- * reached, no provider called. 401 means the pair is wrong. The same request WITHOUT the pair
+ * Basic pair, must answer with a nonempty JSON widget catalogue. No provider is called.
+ * 401 means the pair is wrong. The same request WITHOUT the pair
  * must answer 401: anything else means the API's lock (OPENBB_API_AUTH in credentials.env) is
  * OFF, which is the one state in which this door must not open (lock first, then door).
  * openbq-docker serves no /ai, so there is no Rita leg. When the wire is
@@ -18,16 +18,33 @@ import { getJson, connectNews } from "./server.mjs";
  * no subscription frame is ever sent, so no feed is polled and no article body is fetched.
  */
 export async function checkUpstreams(config) {
-  const quote = headers => new Promise((resolve, reject) => {
-    const req = request(new URL("/api/v1/equity/price/quote", config.apiOrigin), {
+  const catalogue = headers => new Promise((resolve, reject) => {
+    const req = request(new URL("/widgets.json", config.apiOrigin), {
       headers, signal: AbortSignal.timeout(10000),
-    }, res => { res.destroy(); resolve(res.statusCode); });
+    }, res => {
+      const chunks = [];
+      let bytes = 0;
+      res.on("data", chunk => {
+        bytes += chunk.length;
+        if (bytes > 16 * 1024 * 1024) {
+          req.destroy(new Error("API catalogue preflight failed: response exceeds 16 MiB"));
+        } else chunks.push(chunk);
+      });
+      res.on("error", reject);
+      res.on("end", () => resolve({ code: res.statusCode, type: res.headers["content-type"], body: Buffer.concat(chunks).toString("utf8") }));
+    });
     req.on("error", reject); req.end();
   });
-  const code = await quote({ Authorization: config.apiAuthorization });
-  if (code !== 422) throw new Error(`API auth preflight failed (HTTP ${code})`);
-  const open = await quote({});
-  if (open !== 401) throw new Error(`API lock preflight failed: no credential answered HTTP ${open}, wanted 401`);
+  const authenticated = await catalogue({ Authorization: config.apiAuthorization });
+  if (authenticated.code !== 200) throw new Error(`API auth preflight failed (HTTP ${authenticated.code})`);
+  let widgets;
+  try { widgets = JSON.parse(authenticated.body); } catch { /* rejected below without logging response contents */ }
+  if (authenticated.type?.split(";")[0].trim().toLowerCase() !== "application/json" ||
+      widgets === null || typeof widgets !== "object" || Array.isArray(widgets) || Object.keys(widgets).length === 0) {
+    throw new Error("API catalogue preflight failed: expected a nonempty JSON widget catalogue");
+  }
+  const open = await catalogue({});
+  if (open.code !== 401) throw new Error(`API lock preflight failed: no credential answered HTTP ${open.code}, wanted 401`);
   // The first approved feed stands in for the whole map: what is being proved is that the
   // pinned dial, the certificate and the pool itself work, not that every feed has articles.
   const feed = Object.values(config.feeds)[0];
