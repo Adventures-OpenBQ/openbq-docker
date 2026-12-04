@@ -153,12 +153,10 @@
   background: var(--text-muted);
   vertical-align: middle;
 }
-.chart-status-dot[data-state="live"] { background: var(--up); animation: chart-status-pulse 1.6s ease-in-out infinite; }
+/* No pulse: an endless animation repainted every card, about half a core for eight live cards. */
+.chart-status-dot[data-state="live"] { background: var(--up); }
 .chart-status-dot[data-state="connecting"] { background: var(--text-muted); }
 .chart-status-dot[data-state="error"] { background: var(--down); }
-@media (prefers-reduced-motion: reduce) {
-  .chart-status-dot[data-state="live"] { animation: none; }
-}
 .arts-charts { display: flex; flex-direction: column; width: 100%; height: 100%; }
 /* A card on a server chart document (useChartDocument): the sync's note floats over the plot's foot. */
 .chart-doc { position: relative; width: 100%; height: 100%; }
@@ -825,7 +823,6 @@
 .arts-charts[data-narrow="true"] .chart-symbol-name { display: none; }
 .arts-charts[data-narrow="true"] .chart-chip-where { display: none; }
 .arts-charts[data-narrow="true"] .chart-legend-group > .chart-legend-label { display: none; }
-@keyframes chart-status-pulse { 50% { opacity: 0.35; } }
 
 /* The inbox (ArtsChartsInbox, step 3b): a button with an unread badge, and the panel it opens under itself. */
 .arts-inbox { position: relative; display: inline-block; }

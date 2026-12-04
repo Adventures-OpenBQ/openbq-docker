@@ -115,7 +115,11 @@ def companions_router(store: Store) -> APIRouter:
         return JSONResponse({**MANIFEST, "arts_chart": {
             "name": "Art's Charts", "category": "Art's Charts", "type": "arts-charts",
             "description": "Price, volume, technical studies and chart drawings.",
-            "endpoint": "/series", "gridData": {"w": 40, "h": 18},
+            # POST: FINOS core:data:query merges the card's reads into this request (query.py).
+            # streamEndpoint: core:data:stream's one socket per card (stream.py).
+            "endpoint": "/series", "method": "POST",
+            "data": {"dataKey": "bars", "streamEndpoint": "/arts_chart_ws"},
+            "gridData": {"w": 40, "h": 18},
             "params": [
                 {"paramName": "symbol", "label": "Symbol", "type": "text",
                  "value": "AAPL", "groupType": "symbol"},

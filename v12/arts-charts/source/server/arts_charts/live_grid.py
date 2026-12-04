@@ -18,16 +18,26 @@ Two calls, both under live-grid's Basic-auth middleware with the stack's pair:
 
 live-grid's `/series` is never called: it fetches EODHD history first.
 Neither the URL nor the credentials reach a log line.
+
+The live card's candles are a third conversation, a WebSocket: live-grid's chart-stream-v1
+(`/chart_stream_ws`, live-grid app/chart_stream.py), held here for stream.py. ChartStream
+opens it with the stack's pair; `follow` subscribes one candle view, pongs each heartbeat,
+acks the cursor it holds and keeps the accepted candles (CandleBook, the 1.2.1 client's
+lib/accepted/candles.ts ported, trusting live-grid's own outgoing validation).
 """
 from __future__ import annotations
 
+import itertools
+import json
 import logging
 import time
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import datetime, timezone
 
 import httpx
+from websockets.asyncio.client import connect as ws_connect
+from websockets.exceptions import ConnectionClosed
 
 from arts_charts.history_pacer import HistoryPacer
 
@@ -118,3 +128,133 @@ class LiveGridBars:
                 self._logged[symbol] = exc
                 log.warning("live-grid ticks unavailable for %s (%s)", symbol, _brief(exc))
             return None
+
+
+#: live-grid's chart-stream-v1 socket and its own per-connection bound (app/chart_stream.py).
+CHART_STREAM_PATH = "/chart_stream_ws"
+CHART_FRAME_MAX = 8 * 1024 * 1024
+#: An ack waits this long after the data it covers (the 1.2.1 client's debounce); live-grid
+#: allows ten controls a second and wants an ack within 15 s, and heartbeats come every 5 s.
+ACK_EVERY_S = 0.25
+SUBSCRIPTION = "arts-chart"
+
+
+class Refused(Exception):
+    """live-grid closed the subscription on policy (1008: e.g. its subscription limit)."""
+
+
+class ChartStream:
+    """Opens live-grid's chart-stream socket. `authorization` gives the stack's pair per call:
+    live-grid refuses this socket to anyone without it."""
+
+    def __init__(self, base_url: str, authorization: Callable[[], str | None],
+                 connect: Callable = ws_connect):
+        self._url = "ws" + base_url.rstrip("/").removeprefix("http") + CHART_STREAM_PATH
+        self._authorization, self._connect = authorization, connect
+
+    async def open(self):
+        """An open socket, or an exception: refused (403), unreachable, or timed out."""
+        header = self._authorization()
+        return await self._connect(self._url, open_timeout=TIMEOUT, max_size=CHART_FRAME_MAX,
+                                   additional_headers={"Authorization": header} if header else None)
+
+
+def _seq(cursor: dict) -> int:
+    return int(cursor["seq"])
+
+
+def drawable(rows) -> list[dict]:
+    """Candles the chart draws: a bucket with no trade yet (null prices) is left out."""
+    return [{"time": int(utc(row["key"]["bucket_start"][:19]).timestamp()), "open": row["open"],
+             "high": row["high"], "low": row["low"], "close": row["close"],
+             "volume": row["volume"] or 0}
+            for row in rows if None not in (row["open"], row["high"], row["low"], row["close"])]
+
+
+class CandleBook:
+    """One subscription's accepted candles by bucket, newest `max_items` kept."""
+
+    def __init__(self, max_items: int):
+        self.max_items, self.rows, self.stage = max_items, {}, None
+        self.generation: str | None = None
+        self.cursor: dict | None = None
+        self.floor = ""
+
+    def _trim(self) -> None:
+        kept = sorted(at for at in self.rows if at >= self.floor)
+        if len(kept) > self.max_items:
+            kept = kept[-self.max_items:]
+            self.floor = kept[0]
+        self.rows = {at: self.rows[at] for at in kept}
+
+    def receive(self, frame: dict) -> dict | None:
+        """The downstream message `frame` makes -- a whole `snapshot` or a `change` of the
+        candles it moved -- or None."""
+        kind = frame["type"]
+        if kind == "snapshot_begin":
+            self.generation, self.cursor = frame["generation"], None
+            self.stage = {"rows": {}, "floor": frame["view_floor"]["bucket_start"],
+                          "complete": frame["coverage"]["complete"], "truncated": frame["truncated"]}
+            return None
+        if frame.get("generation") != self.generation:
+            return None
+        if kind == "snapshot_chunk" and self.stage is not None:
+            self.stage["rows"].update((c["key"]["bucket_start"], c) for c in frame["items"])
+        elif kind == "snapshot_end" and self.stage is not None:
+            stage, self.stage = self.stage, None
+            self.rows, self.floor, self.cursor = stage["rows"], stage["floor"], frame["cursor"]
+            self._trim()
+            return {"type": "snapshot", "candles": drawable(self.rows[at] for at in sorted(self.rows)),
+                    "complete": stage["complete"], "truncated": stage["truncated"]}
+        elif kind == "candles" and self.cursor is not None:
+            moved = []
+            for row in frame["candles"]:
+                at, old = row["key"]["bucket_start"], self.rows.get(row["key"]["bucket_start"])
+                if at >= self.floor and (old is None or _seq(row["revision"]) > _seq(old["revision"])):
+                    self.rows[at] = row
+                    moved.append(at)
+            self._trim()
+            if _seq(frame["through_cursor"]) > _seq(self.cursor):
+                self.cursor = frame["through_cursor"]
+            changed = drawable(self.rows[at] for at in sorted(moved) if at in self.rows)
+            return {"type": "change", "candles": changed} if changed else None
+        return None
+
+
+async def follow(upstream, view: dict, emit: Callable[[dict], Awaitable[None]],
+                 clock: Callable[[], float] = time.monotonic) -> bool:
+    """Subscribe `view` on `upstream` and `emit` its candle messages until live-grid asks for a
+    resync or the socket drops (returns whether a snapshot was emitted: the caller subscribes
+    afresh, which resnapshots). Refused when live-grid closes it on policy: do not retry."""
+    requests = itertools.count(1)
+
+    async def control(kind: str, **fields) -> None:
+        await upstream.send(json.dumps({"protocol_version": 1, "type": kind,
+                                        "subscription_id": SUBSCRIPTION,
+                                        "request_id": f"arts-{next(requests)}", **fields}))
+
+    book, owed_since, snapshotted = CandleBook(view["max_items"]), None, False
+    try:
+        await control("subscribe", view=view)
+        while True:
+            frame = json.loads(await upstream.recv())
+            kind = frame.get("type")
+            if kind in ("resync_required", "error"):
+                log.info("live-grid chart-stream reset the subscription (%s)", frame.get("reason"))
+                return snapshotted
+            if (message := book.receive(frame)) is not None:
+                await emit(message)
+                snapshotted = snapshotted or message["type"] == "snapshot"
+            if frame.get("generation") != book.generation or book.cursor is None:
+                continue
+            if kind == "heartbeat":
+                await control("pong", generation=book.generation)
+            elif kind in ("snapshot_end", "candles") and owed_since is None:
+                owed_since = clock()
+            if owed_since is not None and clock() - owed_since >= ACK_EVERY_S:
+                await control("ack", generation=book.generation, cursor=book.cursor)
+                owed_since = None
+    except ConnectionClosed as exc:
+        if exc.rcvd is not None and exc.rcvd.code == 1008:
+            raise Refused(exc.rcvd.reason or "refused") from None
+        return snapshotted

@@ -19,6 +19,8 @@ dependencies = [
     "openbq-ta==0.2.0",
     "polars>=1.20",
     "pyyaml>=6.0",
+    # live-grid's chart-stream socket (live_grid.ChartStream)
+    "websockets>=14",
 ]
 
 [project.optional-dependencies]

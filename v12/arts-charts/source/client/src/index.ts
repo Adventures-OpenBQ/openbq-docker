@@ -3,7 +3,6 @@
 export { ArtsChartsRenderer } from "./components/renderers/ArtsChartsRenderer";
 export { configureRenderMetrics, readRenderMetrics } from "./lib/chart/renderMetrics";
 export { ArtsChartsInbox } from "./components/inbox/ArtsChartsInbox";
-export { ArtsChartsSnapshot } from "./components/snapshot/ArtsChartsSnapshot";
 export { configureArtsCharts } from "./host";
 export type {
   AnchorChipsProps, ArtsChartsHost, ChartsFetch, DatetimePickerProps, GroupActions, GroupLinkProps, HostDialog, HostFs,

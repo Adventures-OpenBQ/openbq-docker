@@ -1,0 +1,64 @@
+# Copyright 2026 SecretoftheUniverse.com LLC. Licensed under the Business Source License 1.1.
+# SPDX-License-Identifier: BUSL-1.1
+"""POST /series: the arts_chart card's one endpoint, which FINOS core:data:query posts to.
+
+A plain body (no `op`) answers GET /series for the card's query: first paint. A body
+`{"op": <name>, "args": {...}}` answers one of the card's reads, and `args` is that read's
+query. The operation set is closed; anything else is a 400 `{detail: {code, message}}`.
+A front, not a second implementation: each read is the app's own GET route, reached
+in-process, so validation and answers are exactly the GET's.
+"""
+from __future__ import annotations
+
+import json
+import re
+
+import httpx
+from fastapi import APIRouter, HTTPException, Request
+from fastapi.responses import Response
+
+#: The reads that are this app's GET route of the same name.
+ROUTED = {"series", "ta_registry", "ta_snapshot"}
+SAVED_CHART = re.compile(r"charts/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
+#: FINOS core:data:query's own body cap.
+MAX_BODY = 256 * 1024
+
+
+def _refuse(code: str, message: str):
+    raise HTTPException(400, {"code": code, "message": message})
+
+
+def query_router(api: httpx.AsyncClient) -> APIRouter:
+    """POST /series over `api`, an in-process client of the app that serves the GET reads."""
+    router = APIRouter()
+
+    @router.post("/series")
+    async def query(request: Request) -> Response:
+        raw = await request.body()
+        if len(raw) > MAX_BODY:
+            raise HTTPException(413, {"code": "too_large", "message": "the body is at most 256 KiB"})
+        try:
+            body = json.loads(raw) if raw.strip() else {}
+        except ValueError:
+            _refuse("invalid_body", "the body is a JSON object")
+        if not isinstance(body, dict) or set(body) - {"op", "args"}:
+            _refuse("invalid_body", 'the body is {} or {"op": name, "args": {...}}')
+        op, args = body.get("op"), body.get("args", {})
+        if op is None:
+            path, params = "/series", request.query_params.multi_items()
+        else:
+            if not isinstance(args, dict) or not all(isinstance(v, str) for v in args.values()):
+                _refuse("invalid_args", "args is an object of text values")
+            if op == "symbol_meta":
+                # shortcut: no meta source on this server, so the header shows the ticker alone (as
+                # the GET path did, which had no route); proxy live-grid's /symbol_meta if wanted.
+                return Response("[]", media_type="application/json")
+            if not isinstance(op, str) or not (op in ROUTED or SAVED_CHART.fullmatch(op)):
+                _refuse("unknown_op", "op is one of ta_registry, ta_snapshot, series, symbol_meta,"
+                                      " charts/<id>")
+            path, params = "/" + op, args
+        answer = await api.get(path, params=params)
+        return Response(answer.content, answer.status_code,
+                        media_type=answer.headers.get("content-type"))
+
+    return router

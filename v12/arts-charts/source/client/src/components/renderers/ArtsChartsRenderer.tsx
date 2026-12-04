@@ -1,7 +1,7 @@
 // Copyright 2026 SecretoftheUniverse.com LLC. Licensed under the Business Source License 1.1.
 // SPDX-License-Identifier: BUSL-1.1
 
-import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type MutableRefObject, type ReactNode } from "react";
 import type { Stamp } from "../../lib/chartDocument";
 import {
   AreaSeries, BarSeries, CandlestickSeries, CrosshairMode, HistogramSeries, LineSeries, LineStyle, LineType,
@@ -11,8 +11,7 @@ import { configureArtsCharts, getHost, type ArtsChartsHost } from "../../host";
 import { useTickCache, type AvwapSeries, type Candle } from "../../hooks/useTickCache";
 import { chartTickRelay } from "../../lib/chartTickRelay";
 import { useSeriesBars } from "../../hooks/useSeriesBars";
-import { useAcceptedCandles } from "../../hooks/useAcceptedCandles";
-import { normalizeView, type CandleView } from "../../lib/accepted/candles";
+import { createChartStream, streamServes, streamSymbol } from "../../lib/chartStream";
 import { useStudySeries, type StudyFeed, type StudySeries } from "../../hooks/useStudySeries";
 import { useTaRegistry } from "../../hooks/useTaRegistry";
 import { useChartDocument } from "../../hooks/useChartDocument";
@@ -119,6 +118,8 @@ const DEFAULT_PANELS = parsePanels(DEFAULT_PANELS_TEXT).panels;
  * <SeriesBars symbol=… onBars=…/> child per ticker, lifting its bars up.
  */
 const MAX_EXTRA_SYMBOLS = 4;
+// A card with no stream: a reader that never hears anything, so the stream hooks run unconditionally.
+const IDLE_STREAM = createChartStream();
 const NO_FEEDS: StudyFeed[] = [];
 
 /** An area series' fill opacity when the series does not name one (spec, Series). */
@@ -268,10 +269,15 @@ function ChartCard({
   backend, widget, params, state: rawState, onPatch, exchange: dashboardExchange, onParam, groups, groupsDisabled,
   card,
   controlsSlot, paramsOpen, onOpenParams, onOk, onCancel, paramsDirty,
-  refreshKey, host, stampRef, capabilities,
+  refreshKey, host, stampRef, capabilities, onStreamParams,
 }: {
-  /** The plugin frame's `capabilities` trait: both `stream:*` tokens mean the host relays live candles and studies. */
+  /** The plugin frame's `capabilities` trait: `core:data:stream` means the host streams live candles and studies. */
   capabilities?: string[];
+  /**
+   * On a streaming host: the stream's params the chart itself changed (its interval, its studies' `indicators`),
+   * to write into the card's params so the host reopens the stream for what the chart shows. A stable function.
+   */
+  onStreamParams?: (values: Record<string, string>) => void;
   /**
    * The app this chart runs in (arts-charts-openbq). Optional: an app that
    * calls configureArtsCharts(host) at startup need not pass it again.
@@ -653,20 +659,19 @@ function ChartCard({
   // nothing left to choose (below), and the popover shows the window
   // read-only rather than an expression Apply could ever act on.
   const rangeFixed = (params.start !== undefined && params.start !== "") || (params.end !== undefined && params.end !== "");
-  // Chosen once, at first draw: a card never switches between relay and polling mid-life.
-  const [relay] = useState(() => !!capabilities?.includes("stream:chart-stream") && !!capabilities.includes("stream:study-series"));
-  const instant = (value: string) => (Number.isNaN(Date.parse(value)) ? value : new Date(value).toISOString());
-  // The stream's end is exclusive; /series reads a bare-day end through the end of that UTC day.
-  const endInstant = (value: string) => (/^\d{4}-\d\d-\d\d$/.test(value) ? new Date(Date.parse(value) + 86_400_000).toISOString() : instant(value));
-  const view: CandleView = { symbol: symbol.toUpperCase(), mode: "candles", interval, start: instant(start), max_items: 2000, ...(params.end ? { end: endInstant(params.end) } : {}) };
-  // Candles stream only for a view the stream accepts (built-in interval, symbol pattern, end after start); any other view polls.
-  const streamCandles = relay && (() => { try { normalizeView(view); return true; } catch { return false; } })();
-  const accepted = useAcceptedCandles({ backend, enabled: streamCandles, view });
-  // The stream replaces the /series poll only once it has delivered candles; until then the card
-  // polls and draws as on 1.1.0, with no stream note over the polled chart.
-  const streamed = streamCandles && accepted.candles.length > 0;
-  // A drop outranks the reader's last note, which it keeps across the drop.
-  const relayNote = streamed ? (accepted.status === "error" ? "Live candles unavailable; retrying" : accepted.note) : null;
+  // Chosen once, at first draw: a card never switches between stream and polling mid-life.
+  const [stream] = useState(() => (capabilities?.includes("core:data:stream") ? getHost().chartStream : undefined) ?? IDLE_STREAM);
+  const streamView = useSyncExternalStore(stream.subscribe, stream.read);
+  // The host opens the stream with the card's own params and no window: it serves this chart's
+  // candles only while the chart shows list:1 at the card's interval over the default window.
+  const streamServesCandles = streamView.state === "live" && !params.start && !params.end
+    && symbol.toUpperCase() === streamSymbol(params).toUpperCase() && interval === params.interval;
+  // The stream replaces the /series poll only while it is live and has delivered candles; otherwise
+  // the card polls and draws as on 1.1.0, with no stream note over the polled chart.
+  const streamed = streamServesCandles && (streamView.candles?.length ?? 0) > 0;
+  const relayNote = !streamed ? null
+    : streamView.truncated ? "Accepted candle window is truncated; earlier composed history is retained"
+    : !streamView.complete ? "Accepted trade coverage is incomplete" : null;
   const cardBars = useSeriesBars({
     backend, symbol, interval, provider: barsProvider, start, end, enabled: !streamed && (httpBars || liveCard),
     ...(liveCard ? { chartsFetch: charts, pollMs: LIVE_POLL_MS, session: sessionMode } : {}),
@@ -690,12 +695,12 @@ function ChartCard({
   // deletes"): every series below is fed only the in-session bars, so the
   // time scale is built without the extended hours and the axis omits them.
   // Identity is kept when the filter is off -- `candles` keys the effects.
-  const allCandles = streamed ? accepted.candles : httpBars ? cardBars.candles : (liveBars ?? tick.candles);
+  const allCandles = streamed ? streamView.candles! : httpBars ? cardBars.candles : (liveBars ?? tick.candles);
   const candles = useMemo(
     () => (regular && calendar !== null ? sessionBars(allCandles, calendar) : allCandles),
     [allCandles, regular, calendar],
   );
-  const status = streamed ? accepted.status : httpBars ? cardBars.status : tick.status;
+  const status = streamed ? "live" : httpBars ? cardBars.status : tick.status;
   const latencyMs = httpBars ? null : tick.latencyMs;
   // v12.4.2: which of the EODHD plane's two sources answered, for the status
   // bar. `null` before `/series` has ever answered (there is nothing to
@@ -1209,12 +1214,18 @@ function ChartCard({
     },
     [liveCard, chartsSocket, backend, widget],
   );
-  // Only list:1's studies take the relay (the host allows two streams per card); the relay
-  // takes a stream name and the host url's allow-listed query. Extra tickers keep polling.
-  const studyUrl = useMemo(() => {
-    const url = studyUrlOf(studyParams);
-    return relay && url !== null ? "study-series" + new URL(url).search : url;
-  }, [studyUrlOf, studyParams, relay]);
+  const studyUrl = useMemo(() => studyUrlOf(studyParams), [studyUrlOf, studyParams]);
+  // The host opens the stream from the card's params: the ones the chart changes itself go back there.
+  const streamIndicators = studyParams.indicators;
+  useEffect(() => {
+    if (stream === IDLE_STREAM || !onStreamParams) return;
+    const changes: Record<string, string> = {};
+    if (interval !== params.interval) changes.interval = interval;
+    if (streamIndicators !== undefined && streamIndicators !== (params.indicators ?? "")) changes.indicators = streamIndicators;
+    if (Object.keys(changes).length) onStreamParams(changes);
+  }, [stream, onStreamParams, interval, params.interval, streamIndicators, params.indicators]);
+  // Only list:1's studies ride the stream, while it is live and computes what this chart asks for; extra tickers poll.
+  const streamStudies = streamView.state === "live" && streamView.studies !== null && studyUrl !== null && streamServes(studyParams, params);
   /**
    * Each slot's study socket (spec 2026-11-13 studies §2 Slots): open only while its ticker has
    * a study, asked for that ticker's studies alone. A ticker's url depends on its own studies
@@ -1231,7 +1242,8 @@ function ChartCard({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [extraSlots, versus.wired, performance.byId, studyBase, registry.catalog, interval, calendar, studyUrlOf, studyParamsFor],
   );
-  const { panes: mainPanes, extras: extraFeeds = NO_FEEDS, streamed: studiesStreamed } = useStudySeries({ url: studyUrl, extraUrls: extraStudyUrls, readSnapshot: getHost().readStudySnapshot, stream: relay });
+  const { panes: polledPanes, extras: extraFeeds = NO_FEEDS } = useStudySeries({ url: streamStudies ? null : studyUrl, extraUrls: extraStudyUrls, readSnapshot: getHost().readStudySnapshot });
+  const mainPanes = streamStudies ? streamView.studies! : polledPanes;
   /** list:1's panes, then each extra ticker's, tagged; an extra pane id is prefixed so its guides stay its own (plan R4). */
   const panes = useMemo(() => [
     ...mainPanes.map((pane) => ({ ...pane, ticker: symbol })),
@@ -3918,9 +3930,9 @@ function ChartCard({
         status={status}
         // Which plane is actually connected, so the bar names the route the
         // bars came over rather than the one this widget started life on.
-        studySnapshot={!relay && getHost().readStudySnapshot !== undefined}
-        // On the relay each half names its stream once that stream has delivered, its poll until then.
-        route={relay ? `${streamed ? "chart-stream" : "/series"} + ${studiesStreamed ? "study-series" : "/ta_snapshot"}` : undefined}
+        studySnapshot={stream === IDLE_STREAM && getHost().readStudySnapshot !== undefined}
+        // On a streaming host each half names the stream while it draws from it, its poll otherwise.
+        route={stream === IDLE_STREAM ? undefined : `${streamed ? "stream" : "/series"} + ${streamStudies ? "stream" : "/ta_snapshot"}`}
         plane={eodhd ? "eodhd" : httpBars ? "series" : "kdb"}
         // /series' failure text, on the EODHD plane only -- the tick plane
         // reports its own state through the dot and has no message to add.

@@ -21,6 +21,7 @@ Settings, all from the environment:
                             yfinance.YfinanceEquityHistorical
   ARTS_CHARTS_LIVE_GRID_URL live-grid's base URL (e.g. http://live-grid:6903), called with the
                             stack's pair; unset, no chart is live (history alone, meta.live false)
+                            and /arts_chart_ws refuses every socket (cards poll)
   OPENBB_API_AUTH, OPENBB_API_USERNAME, OPENBB_API_PASSWORD
                             the stack's pair: when OPENBB_API_AUTH is truthy every route demands
                             it (except an ntfy button, which carries its own signed token)
@@ -45,15 +46,17 @@ from fastapi import FastAPI
 from starlette.middleware import Middleware
 from mcp.server.transport_security import TransportSecuritySettings
 
-from arts_charts.auth import BasicAuthMiddleware, StackAuth, odp_credentials, socket_ticket_router
+from arts_charts.auth import (BasicAuthMiddleware, StackAuth, odp_credentials, socket_ticket_router,
+                              stack_authorization)
 from arts_charts.calendar import ExchangeCalendar
 from arts_charts.chart_tools import chart_mcp
 from arts_charts.companions import companions_router
 from arts_charts.composed import ComposedBars
 from arts_charts.documents import Feed, documents_router
 from arts_charts.inbox import inbox_router
-from arts_charts.live_grid import LiveGridBars
+from arts_charts.live_grid import ChartStream, LiveGridBars
 from arts_charts.odp_bars import OdpBars
+from arts_charts.query import query_router
 from arts_charts.router import BarSource, default_provider, router
 from arts_charts.schedules import schedules_router
 from arts_charts.snapshots import DEFAULT_RENDER_DIR, Snapshots, kept_snapshot_router, snapshot_router
@@ -68,11 +71,13 @@ MCP_PATH = "/charts/mcp"
 def create_app(bars: BarSource | None = None, calendar: ExchangeCalendar | None = None,
                live: LiveGridBars | None = None,
                now: Callable[[], datetime] | None = None,
-               temporal: BarSource | None = None) -> FastAPI:
+               temporal: BarSource | None = None,
+               chart_stream: ChartStream | None = None) -> FastAPI:
     """Migrate the store, then serve the studies routes, Rita's chart tools and the
     document API. Tests: `bars` replaces both providers' OdpBars, `calendar` the ODP
     holiday calendar (with `bars` injected and no `calendar`, none is used), `live`
-    the live-grid source, `now` the composition's clock and `temporal` TemporalDB Gold."""
+    the live-grid source, `now` the composition's clock, `temporal` TemporalDB Gold and
+    `chart_stream` live-grid's chart-stream socket."""
     store = Store(os.environ.get("ARTS_CHARTS_DB", DEFAULT_URL))
     store.migrate()  # at service start, before the first request (spec S5)
     if bars is None:
@@ -103,6 +108,8 @@ def create_app(bars: BarSource | None = None, calendar: ExchangeCalendar | None 
         raise SystemExit(f"ARTS_CHARTS_DEFAULT_PROVIDER must be one of {', '.join(history)}")
     if live is None and os.environ.get("ARTS_CHARTS_LIVE_GRID_URL"):
         live = LiveGridBars(os.environ["ARTS_CHARTS_LIVE_GRID_URL"], auth=StackAuth())
+    if chart_stream is None and os.environ.get("ARTS_CHARTS_LIVE_GRID_URL"):
+        chart_stream = ChartStream(os.environ["ARTS_CHARTS_LIVE_GRID_URL"], stack_authorization)
     composed = ComposedBars(history, live, calendar, now, extended)
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
@@ -114,7 +121,7 @@ def create_app(bars: BarSource | None = None, calendar: ExchangeCalendar | None 
     app = FastAPI(title="arts-charts", lifespan=lifespan)
     # router() loads the operator's custom studies into the registry, so it
     # is built first: the document API and the tools read that registry.
-    app.include_router(router(composed, calendar, default))
+    app.include_router(router(composed, calendar, default, chart_stream))
     # Before documents_router: /charts/{chart_id} would otherwise read `widgets.json` as an id.
     app.include_router(companions_router(store))
     app.include_router(socket_ticket_router())
@@ -123,6 +130,7 @@ def create_app(bars: BarSource | None = None, calendar: ExchangeCalendar | None 
     # It passes through the auth middleware like any client, so it carries the pair.
     api = httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://arts-charts",
                             auth=StackAuth())
+    app.include_router(query_router(api))
     snapshots = Snapshots(api, Path(os.environ.get("ARTS_CHARTS_RENDER_DIR", DEFAULT_RENDER_DIR)))
     tools = chart_mcp(api, snapshots, store)
     # Mounted as a route at the exact path (a Mount would 307 `/charts/mcp` to

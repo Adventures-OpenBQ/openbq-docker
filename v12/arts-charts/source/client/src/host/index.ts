@@ -1,5 +1,6 @@
 // Copyright 2026 SecretoftheUniverse.com LLC. Licensed under the Business Source License 1.1.
 // SPDX-License-Identifier: BUSL-1.1
+import type { ChartStream } from "../lib/chartStream";
 import type { ComponentType } from "react";
 import type { HostDates } from "./dates";
 import type { BackendConfig, DashboardCard, Granularity, ParamGroup, WidgetDef, WidgetParam } from "../lib/types";
@@ -69,16 +70,6 @@ export type GroupActions = {
  */
 export type ChartsFetch = (path: string, init?: RequestInit) => Promise<Response>;
 
-/** A WebSocket-shaped stream: the host owns the real socket and relays text frames. */
-export type StreamSocket = {
-  readyState: number; bufferedAmount: number;
-  send(data: string): void; close(): void;
-  onopen: (() => void) | null;
-  onmessage: ((ev: { data: string }) => void) | null;
-  onclose: ((ev: { code?: number; reason?: string }) => void) | null;
-  onerror: (() => void) | null;
-};
-
 /** Everything Art's Charts needs from the app it runs in. */
 export type ArtsChartsHost = {
   /** The host's date grammar (spec 2026-11-04 §1, S4): Art's Charts carries none. BDOBB
@@ -105,11 +96,8 @@ export type ArtsChartsHost = {
    * step 1b). Absent: no server, and every card is the card it always was.
    */
   chartsFetch?: ChartsFetch;
-  /** Fresh ticketed accepted-data URL on EVERY reconnect. Never persist its ticket.
-   *  Used only after widgets.json advertises live_chart.extra_metadata.chart_stream_v1. */
-  chartStreamUrl?: (backend: BackendConfig) => Promise<string>;
-  /** Open a host-relayed stream; `url` is a stream name with an optional query (`study-series?symbol=...`), never an address. */
-  createStreamSocket?: (url: string) => StreamSocket;
+  /** The card's core:data:stream reader (live candles and list:1's studies). Absent: the card polls. */
+  chartStream?: ChartStream;
   /**
    * The chart server's WebSocket URL (`ws:` or `wss:`, no query) for a
    * server-relative path (`/ta_series_ws`); the card adds its own parameters.

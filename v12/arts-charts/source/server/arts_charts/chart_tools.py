@@ -260,25 +260,6 @@ async def _json(response: httpx.Response, *ok: int,
                   else f"arts-charts answered {response.status_code}")
 
 
-#: The schema of an arts_chart_snapshot artifact's content (v12 part 3).
-SNAPSHOT_SCHEMA = "arts-chart-snapshot/1"
-
-
-def snapshot_artifact(doc: dict, shot: dict, meta: dict) -> dict:
-    """The agent-rita artifact item for a kept snapshot (v12 part 3 R1-R3): ids and
-    numbers only -- the client fetches the PNG by the two ids, never by a URL."""
-    body = doc["body"]
-    return {"$rita_kind": "artifact", "artifact": {
-        "type": "arts_chart_snapshot", "uuid": shot["id"],
-        "name": f"{body['symbol']} · {body['interval']}",
-        "description": f"Art's Charts snapshot, revision {shot['revision']}",
-        "content": {"schema": SNAPSHOT_SCHEMA, "chart_id": doc["id"], "snapshot_id": shot["id"],
-                    "revision": shot["revision"], "width": meta["width"],
-                    "height": meta["height"], "created_at": shot["created_at"],
-                    "title": doc["title"], "symbol": body["symbol"],
-                    "interval": body["interval"]}}}
-
-
 def chart_mcp(api: httpx.AsyncClient, snapshots: Snapshots, store: Store) -> MCPServer:
     """The chart tools over `api`, an httpx client on this app's own routes; `store` keeps
     the PNGs snapshot_chart renders for a chat."""
@@ -327,7 +308,8 @@ def chart_mcp(api: httpx.AsyncClient, snapshots: Snapshots, store: Store) -> MCP
     @tools.tool(structured_output=False, description=(
         "Render a chart as its card draws it and return the PNG's link (a path on this "
         "server) with the numbers the picture shows -- the same readout as describe_chart. "
-        "In a chat the picture is also shown to the user, beside your answer. "
+        "In a chat the PNG is kept on this server, and the answer names it by chart_id, "
+        "snapshot_id and revision. "
         f"width {WIDTH} and height {HEIGHT} by default."))
     async def snapshot_chart(ctx: Context, chart_id: str, width: int = WIDTH,
                              height: int = HEIGHT) -> list[str]:
@@ -347,8 +329,8 @@ def chart_mcp(api: httpx.AsyncClient, snapshots: Snapshots, store: Store) -> MCP
             return [_out({"link": f"/charts/{chart_id}/snapshot.png?width={width}&height={height}",
                           **meta, "bytes": len(png), **described})]
         shot = await asyncio.to_thread(store.add_chart_snapshot, chart_id, meta["revision"], png)
-        return [_out(snapshot_artifact(doc, shot, meta)),
-                _out({"link": f"/charts/{chart_id}/snapshots/{shot['id']}.png",
+        return [_out({"chart_id": chart_id, "snapshot_id": shot["id"],
+                      "link": f"/charts/{chart_id}/snapshots/{shot['id']}.png",
                       **meta, "bytes": len(png), **described})]
 
     @tools.tool(structured_output=False, description=(

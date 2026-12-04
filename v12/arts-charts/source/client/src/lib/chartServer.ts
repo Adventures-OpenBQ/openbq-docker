@@ -204,9 +204,7 @@ export async function deleteInboxItem(f: ChartsFetch, id: string): Promise<void>
  * A snapshot PNG as a `data:` URL -- an `<img src>` cannot carry the host's
  * credentials, so the bytes come through `chartsFetch` -- or null once the
  * server no longer keeps it (the 30-day purge). `url` is
- * server-relative: an inbox item's own (`/inbox/<id>/snapshots/<n>.png`) or a
- * kept chat snapshot's (`/charts/<id>/snapshots/<snapshot>.png`, built by
- * ArtsChartsSnapshot).
+ * server-relative: an inbox item's own (`/inbox/<id>/snapshots/<n>.png`).
  */
 export async function snapshotDataUrl(f: ChartsFetch, url: string): Promise<string | null> {
   const response = await f(url);

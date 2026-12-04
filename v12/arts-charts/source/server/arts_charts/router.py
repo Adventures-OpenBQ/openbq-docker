@@ -41,12 +41,14 @@ from openbq_ta.registry import REGISTRY, StudyError
 from openbq_ta.studies import installed
 from arts_charts.ta.series_payload import build_series_payload, series_delta
 from arts_charts.performance import measure_phase
+from arts_charts.stream import stream_router
 from arts_charts.study_cache import SharedCalculations
 from arts_charts.ta.session import regular_only
 from arts_charts.ta.warmup import pad_start, warmup_bars
 
 if TYPE_CHECKING:  # composed.py reaches back here through conditions -> chart_body
     from arts_charts.composed import ComposedBars
+    from arts_charts.live_grid import ChartStream
 
 log = logging.getLogger("arts_charts")
 
@@ -139,10 +141,11 @@ def session_seconds(sessions, symbol: str, day: str) -> float | None:
 
 
 def router(bars: ComposedBars, calendar: ExchangeCalendar | None = None,
-           default_provider: str = PROVIDER) -> APIRouter:
+           default_provider: str = PROVIDER, chart_stream: ChartStream | None = None) -> APIRouter:
     """The five routes over `bars`; a request naming no provider gets `default_provider`.
     Custom studies load from TA_STUDIES_DIR now, before the catalog is projected,
-    exactly as live-grid's create_app did."""
+    exactly as live-grid's create_app did. The card's combined socket (stream.py) shares the
+    study feed with /ta_series_ws and takes its candles from `chart_stream`."""
     api = APIRouter()
     studies.load_all()
     sessions = UsEquitySessions(classify, calendar)
@@ -338,18 +341,12 @@ def router(bars: ComposedBars, calendar: ExchangeCalendar | None = None,
 
     @api.websocket("/ta_series_ws")
     async def ta_series_ws(ws: WebSocket) -> None:
-        """The lightweight-charts client's study feed (live-grid, ported).
-
-        The first frame is a full `series` push. With no tick source, nothing
-        moves until the pacer refetches (once a bar), so only then is anything
-        pushed again: a full push when a delta cannot carry the truth, a delta
-        otherwise, by live-grid's own rule. `warmup=auto` moves `start` first.
-        """
+        """The lightweight-charts client's study feed (live-grid, ported)."""
         await ws.accept()
-        query = ws.query_params
-        s, e = window(query.get("start"), query.get("end"))
-        requested_start = s
-        params = ChartParams(
+        await study_feed(ws.query_params, ws.send_json, ws.close)
+
+    def study_params(query, s, e) -> ChartParams:
+        return ChartParams(
             symbol=query.get("symbol", "AAPL"),
             interval=query.get("interval", "1d"),
             source=query.get("source", "local"),
@@ -359,15 +356,41 @@ def router(bars: ComposedBars, calendar: ExchangeCalendar | None = None,
             basis=query.get("basis", "adjusted"),
             session=query.get("session", "extended"),
         )
+
+    def checked(params: ChartParams):
+        """The study feed's refusals; the versus tickers it wants when it serves `params`."""
+        refuse(params)
+        bars.check(params.provider, params.interval)
+        wanted, refused = versus(params)
+        definition_signature(params)  # validate macro existence before entering the stream
+        return wanted, refused
+
+    def study_refusal(query) -> str | None:
+        """Why the study feed would refuse `query` (its close reason), or None."""
+        try:
+            checked(study_params(query, *window(query.get("start"), query.get("end"))))
+        except Exception as exc:  # noqa: BLE001 - every refusal is the feed's own
+            return close_reason(exc)
+        return None
+
+    async def study_feed(query, send, close) -> None:
+        """A study socket's frames for `query`, through `send(frame)`; `close(code, reason)`
+        ends it on a refusal.
+
+        The first frame is a full `series` push. With no tick source, nothing
+        moves until the pacer refetches (once a bar), so only then is anything
+        pushed again: a full push when a delta cannot carry the truth, a delta
+        otherwise, by live-grid's own rule. `warmup=auto` moves `start` first.
+        """
+        s, e = window(query.get("start"), query.get("end"))
+        requested_start = s
+        params = study_params(query, s, e)
         warm: dict = {}
         try:
-            refuse(params)
-            bars.check(params.provider, params.interval)
-            wanted, refused = versus(params)
-            definition_signature(params)  # validate macro existence before entering the stream
+            wanted, refused = checked(params)
         except Exception as exc:  # noqa: BLE001 - a refusal is as permanent as a bad macro
             log.warning("ta_series_ws refused for %s: %s", params.symbol, exc)
-            await ws.close(code=1011, reason=close_reason(exc))
+            await close(code=1011, reason=close_reason(exc))
             return
         interval_s = float(os.getenv("TA_PUSH_INTERVAL_MS", "1000")) / 1000.0
         warmup = warmup_for(params)
@@ -395,7 +418,7 @@ def router(bars: ComposedBars, calendar: ExchangeCalendar | None = None,
                         wanted, refused = versus(params)
                 except Exception as exc:  # noqa: BLE001 - invalid reload must close, not hang
                     log.warning("ta_series_ws definition refused for %s: %s", params.symbol, exc)
-                    await ws.close(code=1011, reason=close_reason(exc))
+                    await close(code=1011, reason=close_reason(exc))
                     return
                 # The card's bars and each vs ticker's are fetched together; an exception is the
                 # answer (a bars outage degrades, it does not end the stream).
@@ -414,7 +437,7 @@ def router(bars: ComposedBars, calendar: ExchangeCalendar | None = None,
                                 params, warmup, answer, answers_versus, refused)
                     except Exception as exc:  # noqa: BLE001 - bad macro/indicator: end the stream
                         log.warning("ta_series_ws failed for %s: %s", params.symbol, exc)
-                        await ws.close(code=1011, reason=close_reason(exc))
+                        await close(code=1011, reason=close_reason(exc))
                         return
                     subtitle = chart_subtitle(params)
                     if bars_error is not None:
@@ -426,7 +449,7 @@ def router(bars: ComposedBars, calendar: ExchangeCalendar | None = None,
                         payload = build_series_payload(
                             frame, panes, params.symbol, subtitle, annotations, params.source)
                         with measure_phase("socket_send", rev):
-                            await ws.send_json({"type": "series", "rev": rev, **payload, **warm})
+                            await send({"type": "series", "rev": rev, **payload, **warm})
                     else:
                         payload = series_delta(
                             frame, panes,
@@ -434,7 +457,7 @@ def router(bars: ComposedBars, calendar: ExchangeCalendar | None = None,
                             annotations, params.source,
                         )
                         with measure_phase("socket_send", rev):
-                            await ws.send_json({"type": "delta", "rev": rev, **payload})
+                            await send({"type": "delta", "rev": rev, **payload})
                     previous, previous_marks, rev = dates, marks, rev + 1
                     previous_definition, previous_frame = definition, frame
                 elapsed = asyncio.get_running_loop().time() - started
@@ -444,6 +467,8 @@ def router(bars: ComposedBars, calendar: ExchangeCalendar | None = None,
         except Exception as exc:  # noqa: BLE001
             log.warning("ta_series_ws ended for %s: %s", params.symbol, exc)
             return
+
+    api.include_router(stream_router(study_feed, chart_stream, study_refusal))
 
     @api.get("/ta_snapshot")
     async def ta_snapshot(symbol: str = "AAPL", interval: str = "1d", source: str = "local",

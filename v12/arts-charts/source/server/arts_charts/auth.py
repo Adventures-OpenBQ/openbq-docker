@@ -21,12 +21,13 @@ Two GETs are open to a per-item `link` token in `?t=`: `/inbox/<id>` and
 `/inbox/<id>/snapshots/<n>.png`, the click and attachment URLs of an ntfy push. The token
 is signed for that one item (tokens.py), so it opens nothing else; the handlers never see it.
 
-The study socket is open to a `socket` ticket: the desktop app's webview socket cannot carry
-the pair, so `GET /ws_ticket?target=<the socket's path and query>` -- behind the pair, from
-the app's own Origin -- signs a thirty-second ticket over that Origin and that exact text,
-and `/ta_series_ws?<that query>&ticket=<it>` is admitted on it (the funnel gateway's
-/charts/ws_ticket contract). Stateless like every token here: it can be spent again until it
-expires, and all it opens is that one read-only subscription.
+The two sockets (SOCKET_PATHS) are open to a `socket` ticket: the desktop app's webview socket
+cannot carry the pair, so `GET /ws_ticket?target=<the socket's path and query>` -- behind the
+pair, from the app's own Origin -- signs a thirty-second ticket over that Origin and that exact
+text, and `<that path>?<that query>&ticket=<it>` is admitted on it (the funnel gateway's
+/charts/ws_ticket contract). FINOS needs no ticket: its host adds the pair to the handshake.
+Stateless like every token here: it can be spent again until it expires, and all it opens is
+that one read-only subscription.
 """
 from __future__ import annotations
 
@@ -72,7 +73,8 @@ def link_ok(scope) -> bool:
 
 #: The desktop app's webview origins (macOS/iOS, Windows/Android): the gateway's own list.
 DESKTOP_ORIGINS = frozenset({"tauri://localhost", "http://tauri.localhost"})
-SOCKET_PATH = "/ta_series_ws"
+#: The study socket and the card's combined stream (stream.py).
+SOCKET_PATHS = ("/ta_series_ws", "/arts_chart_ws")
 TICKET_SECONDS = 30
 
 
@@ -81,9 +83,10 @@ def _origin(scope) -> str | None:
 
 
 def socket_ticket_query(scope) -> bytes | None:
-    """The study socket's query with a good ticket cut off, or None. The ticket is the LAST
+    """A socket's query with a good ticket cut off, or None. The ticket is the LAST
     parameter, spelled literally; what precedes it is the text that was signed."""
-    if get_route_path(scope) != SOCKET_PATH:
+    path = get_route_path(scope)
+    if path not in SOCKET_PATHS:
         return None
     query, found, token = scope.get("query_string", b"").decode("latin-1").rpartition("ticket=")
     if not found or (query and not query.endswith("&")):
@@ -94,7 +97,7 @@ def socket_ticket_query(scope) -> bytes | None:
     except TokenError:
         return None
     origin = _origin(scope)
-    wanted = SOCKET_PATH + ("?" + query if query else "")
+    wanted = path + ("?" + query if query else "")
     if origin not in DESKTOP_ORIGINS or claims.get("origin") != origin or claims.get("target") != wanted:
         return None
     return query.encode("latin-1")
@@ -110,7 +113,7 @@ def socket_ticket_router() -> APIRouter:
             raise HTTPException(403, "desktop app only")
         target = request.query_params.get("target", "")
         if (list(request.query_params.keys()) != ["target"] or len(target) > 4096
-                or not (target == SOCKET_PATH or target.startswith(SOCKET_PATH + "?"))):
+                or target.partition("?")[0] not in SOCKET_PATHS):
             raise HTTPException(404, "no such socket")
         secret = os.environ.get("ARTS_CHARTS_SECRET")
         if not secret:
@@ -185,11 +188,17 @@ class StackAuth(httpx.Auth):
     middleware."""
 
     def auth_flow(self, request):
-        if auth_enabled():
-            user, password = _pair()
-            request.headers["Authorization"] = "Basic " + base64.b64encode(
-                f"{user}:{password}".encode()).decode()
+        if (value := stack_authorization()) is not None:
+            request.headers["Authorization"] = value
         yield request
+
+
+def stack_authorization() -> str | None:
+    """The pair as an `Authorization` value when the stack has auth on, else None."""
+    if not auth_enabled():
+        return None
+    user, password = _pair()
+    return "Basic " + base64.b64encode(f"{user}:{password}".encode()).decode()
 
 
 def odp_credentials(env) -> tuple[str, str] | None:
