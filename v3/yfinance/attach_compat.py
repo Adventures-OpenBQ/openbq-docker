@@ -1,0 +1,50 @@
+# Copyright 2026 SecretoftheUniverse.com LLC. SPDX-License-Identifier: Apache-2.0
+"""Attach the dashboard routes to the two entry points owned by the upstream wheel."""
+
+from hashlib import sha256
+from importlib.metadata import distribution, version
+from pathlib import Path
+from tempfile import NamedTemporaryFile
+
+provider = distribution("openbb-yfinance")
+if provider.version != "2.1.0" or version("openbq-yfinance-compat") != "1.0.0":
+    raise RuntimeError(
+        "Review dashboard route attachment for this provider/adapter version"
+    )
+
+hooks = (
+    (
+        "__init__.py",
+        "d382d212a6474db894964febc729e55669fc65b30cf2bd0b82d9fa2ad8c8bc3b",
+        "add_models",
+        "yfinance_provider",
+    ),
+    (
+        "yfinance_router.py",
+        "e6121ed2a427f125111393c2074d25a54a9887e5a480fdde80a42ed97ec25d83",
+        "add_routes",
+        "router",
+    ),
+)
+changes = []
+for filename, digest, register, target in hooks:
+    path = provider.locate_file(f"openbb_yfinance/{filename}")
+    original = path.read_bytes()
+    hook = (
+        f"\n# OpenBQ dashboard compatibility attachment\n"
+        f"from openbq_yfinance_compat import {register}\n{register}({target})\n"
+    ).encode()
+    if original.endswith(hook) and sha256(original[: -len(hook)]).hexdigest() == digest:
+        continue
+    if sha256(original).hexdigest() != digest:
+        raise RuntimeError(f"Unexpected upstream contents in {filename}")
+    changes.append((path, original + hook))
+
+for path, content in changes:
+    # A local resolver may hard-link a wheel from its cache into the environment.
+    # Replace the installed inode so attaching here also preserves that cache.
+    with NamedTemporaryFile(dir=path.parent, delete=False) as temp:
+        temp.write(content)
+        replacement = Path(temp.name)
+    replacement.chmod(path.stat().st_mode)
+    replacement.replace(path)

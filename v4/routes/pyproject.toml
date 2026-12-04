@@ -9,7 +9,7 @@ version = "4.0.0"
 description = "BDOBB v4 trading-calendar and fiscal-year-end routes for OpenBQ"
 requires-python = ">=3.12"
 license = "Apache-2.0"
-dependencies = ["openbb-core[pandas]>=2.0.1,<3", "openbq-calendar==0.1.0", "openbq-yfinance>=3"]
+dependencies = ["openbb-core[pandas]>=2.0.1,<3", "openbq-calendar==0.1.0", "yfinance>=1.7,<2"]
 
 [project.entry-points."openbb_core_extension"]
 calendar = "openbq_routes.calendar:router"

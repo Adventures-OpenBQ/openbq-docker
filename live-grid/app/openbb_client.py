@@ -49,7 +49,7 @@ def history_namespace() -> str:
     return os.getenv("OPENBB_HISTORY_NAMESPACE", "").strip().strip("/")
 
 
-# Futures (CL=F) have no EODHD route; openbq-yfinance serves them on its own namespace,
+# Futures (CL=F) have no EODHD route; the dashboard compatibility route serves them,
 # whatever OPENBB_HISTORY_NAMESPACE says.
 _FUTURES_ROUTE = ("yfinance/futures/historical", "yfinance")
 
