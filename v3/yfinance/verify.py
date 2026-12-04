@@ -14,7 +14,7 @@ from openbb_platform_api.service.widgets_service import get_widgets_json
 assert metadata.version("openbb-core") == "2.0.1"
 assert metadata.version("openbb-platform-api") == "2.0.1"
 assert metadata.version("openbb-yfinance") == "2.1.0"
-assert metadata.version("openbq-yfinance-compat") == "1.0.1"
+assert metadata.version("openbq-yfinance-compat") == "1.0.2"
 assert metadata.version("yfinance") == "1.8.0"
 assert metadata.version("curl_cffi") == "0.17.0"
 try:
@@ -49,14 +49,14 @@ def history(self, **kwargs):
     seen.update(kwargs)
     return pd.DataFrame(
         {
-            "Open": [10.0],
-            "High": [12.0],
-            "Low": [9.0],
-            "Close": [11.0],
-            "Adj Close": [10.5],
-            "Volume": [100],
+            "Open": [10.0, float("nan")],
+            "High": [12.0, float("nan")],
+            "Low": [9.0, float("nan")],
+            "Close": [11.0, float("nan")],
+            "Adj Close": [10.5, float("nan")],
+            "Volume": [100, 0],
         },
-        index=pd.DatetimeIndex(["2025-01-02"], tz="America/New_York"),
+        index=pd.DatetimeIndex(["2025-01-02", "2025-01-03"], tz="America/New_York"),
     )
 
 
@@ -94,6 +94,7 @@ r = client.get(
     },
 )
 assert r.status_code == 200, r.text
+assert len(r.json()["results"]) == 1, "placeholder bar with no prices must be skipped"
 assert r.json()["results"][0]["adjusted_close"] == 10.5
 assert r.json()["results"][0]["date"] == "2025-01-02", r.json()["results"][0]["date"]
 assert str(seen["end"]) == "2025-01-04", seen  # inclusive end_date
