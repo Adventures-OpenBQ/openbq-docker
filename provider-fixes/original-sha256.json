@@ -83,6 +83,7 @@
   "openbb_government_us/usda/utils/ers_livestock_and_meat_international_trade_data.py": "713133b6d3cb10762029a5802ebb33ffd4af4e7f725ea8d10d1939935077940a",
   "openbb_government_us/usda/utils/ers_vegetables_and_pulses.py": "7aeb969de09628421b3c172c3473f880986e466d6bcad8585987dc4e7a32c93c",
   "openbb_imf/models/available_indicators.py": "0438960b8a88ecfe0c1fd6586b9c3c19b742657c710d9a1072082db49c274619",
+  "openbb_imf/views/port_watch_charts.py": "fdfc9b7a07b61016bf646b7b627040e81d8fe4b4e00ddb6209d1714f53e8497c",
   "openbb_imf/models/port_volume.py": "c53e9e5093f7a859a907c7307c4c7382edee1888dfd45b57935e2de9a91bdd76",
   "openbb_nasdaq/models/calendar_splits.py": "86709a13be112b779ce90564e7034b88570d884311d058a5a0e264701b43d272",
   "openbb_news/registry.py": "97c23b4174b2050bfb99f0da981a9f4e085d9aaed3289097807063dbef660c81",
