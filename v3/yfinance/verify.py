@@ -14,8 +14,9 @@ from openbb_platform_api.service.widgets_service import get_widgets_json
 assert metadata.version("openbb-core") == "2.0.1"
 assert metadata.version("openbb-platform-api") == "2.0.1"
 assert metadata.version("openbb-yfinance") == "2.1.0"
-assert metadata.version("openbq-yfinance-compat") == "1.0.0"
-assert metadata.version("yfinance") == "1.7.0"
+assert metadata.version("openbq-yfinance-compat") == "1.0.1"
+assert metadata.version("yfinance") == "1.8.0"
+assert metadata.version("curl_cffi") == "0.17.0"
 try:
     metadata.version("openbq-yfinance")
 except metadata.PackageNotFoundError:

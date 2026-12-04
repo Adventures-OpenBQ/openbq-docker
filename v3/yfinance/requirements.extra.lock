@@ -1,4 +1,6 @@
 # Additional dependencies for the Danglewood provider on the base ODP lock.
+# yfinance 1.8 requires curl_cffi >=0.17. Other stages keep their base lock.
+curl_cffi==0.17.0
 multitasking==0.0.13
 openbb-charting==4.0.0
 openbb-yfinance @ https://files.pythonhosted.org/packages/4b/d3/b90bf2ca16373abbfb8f5b0d9102a261a6e8166656e60366e7d546daf637/openbb_yfinance-2.1.0-py3-none-any.whl#sha256=3b23fed839d41bc6ff22cf0212b09b61fb11c0bb1ee06080c133595432e3ce6a
@@ -11,4 +13,4 @@ pywry==2.0.6
 redis==8.2.0
 setproctitle==1.3.8
 watchdog==7.1.1
-yfinance==1.7.0
+yfinance==1.8.0
