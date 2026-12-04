@@ -43,7 +43,7 @@ and bounded shutdown. See `live-grid/tests/test_native_chart_stream.py`.
 
 - Derived image startup on Linux amd64 and arm64 with the operator's licensed q.
 - Actual Vercel session broker to Funnel WebSocket from outside the tailnet,
-  including ticket expiry/reconnect, stalled client recovery and public q isolation.
+  including reconnect on a fresh ticket, stalled client recovery and public q isolation.
 - Full normal-load p95 accept-to-model latency and ingestion-regression comparison.
 
 Follow [deployment instructions](chart-stream-deployment.md). No push, image
