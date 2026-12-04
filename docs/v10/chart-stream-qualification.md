@@ -6,6 +6,11 @@ public deployment. Exact KDB source is pinned in `v10/kdb/source.json` at
 byte-for-byte with the committed export. CLIENT vendors the matching HOST policy
 through its established `gateway-vendor.mjs` process.
 
+2026-12-04: the pin moved to `18616671e56a5ce81cacb409ba08844a2982e1b4` (branch
+`claude/chart-prune-resets`, unpushed), one commit on top: the rolling-window prune no
+longer ends every chart subscription. Its two changed files were copied byte-for-byte;
+the evidence below was not re-run at the new pin beyond the KDB suite (216 passed).
+
 ## Evidence
 
 - KDB: 231 passed, 1 skipped (`tests q/tests`, with native q enabled). Runtime

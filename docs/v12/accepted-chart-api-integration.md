@@ -10,6 +10,11 @@ Sources: accepted API integration `93aa2c9` (the qualified v10 changes through
 `647d7df4001a999dc83e6e2de57494ea78bf21d2`; every one of its 58 tracked source
 files was compared byte-for-byte with that commit.
 
+2026-12-04: the pin moved to `18616671e56a5ce81cacb409ba08844a2982e1b4` (branch
+`claude/chart-prune-resets`, unpushed), one commit on top: the rolling-window prune no
+longer ends every chart subscription. Its two changed files were copied byte-for-byte;
+the evidence was not re-run at the new pin beyond the KDB suite (216 passed).
+
 The gateway has distinct bounds for Art's existing study socket and the accepted
 chart stream. `/grid/chart_stream_ws` uses origin-bound, single-use tickets and
 an 8 MiB upstream WebSocket parser. Client controls remain bounded to 64 KiB.
