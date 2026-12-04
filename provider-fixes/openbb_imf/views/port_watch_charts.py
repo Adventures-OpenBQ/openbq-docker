@@ -447,9 +447,10 @@ def build_disruption_sankey(
     fig = go.Figure(
         go.Sankey(
             arrangement="snap",
+            textfont=dict(size=14),
             node=dict(
                 label=labels,
-                pad=14,
+                pad=22,
                 thickness=14,
                 line=dict(color=th["font_color"], width=0.4),
                 color="#3B6064" if theme == "dark" else "#2E86AB",
@@ -478,7 +479,7 @@ def build_disruption_sankey(
         paper_bgcolor=th["paper_bgcolor"],
         plot_bgcolor=th["plot_bgcolor"],
         font=dict(color=th["font_color"]),
-        margin=dict(l=20, r=20, t=60, b=20),
+        margin=dict(l=16, r=16, t=100, b=50),
     )
     return fig
 
