@@ -2,33 +2,24 @@
 
 The optional `table` profile adds a private native service. Source authority is
 `Adventures-OpenBQ/bdobb`; `source.lock.json` pins its exact commit, Git tree
-and Dockerfile hash. Readers build the service from that public source; no author
-GitHub login or prebuilt application image is required. Public upstream base images
-and package registries are required.
+and Dockerfile hash. This local QA checkout pins cumulative V10 client commit
+`9ce29e31612fd47fc1a8cf7ae6cd27c723789fcf` and Git tree
+`f1038647af86bb16b7b0cc52d7cd8a96053c1694`. It includes completed cumulative currency,
+AG Grid and native PivotTable export fixes alongside the V10 product features.
+The pinned Dockerfile and qualified Rust/Node/ICU/xlsx versions are retained.
+Image and runtime qualification for this exact source remain pending.
 
-The table source is pinned to V10 client product commit `c1ad42306246ac3a9480f4fd13878ff1efb3a0e0`
-and Git tree `5cbaebf4f6b7e7b627aef73e0a729aba16c476c5`. This fixes the table build inputs before the client
-records this backend-source pairing in a later metadata commit. The client product
-version advances from 9.0.0 to 10.0.0; its backend pairing is metadata as well.
-The 137 tracked Rust crate inputs, table Dockerfile, ingestion source and dependency
-locks are byte-identical to the preceding V9 product pin. Their component versions
-and the qualified Rust/Node/ICU/xlsx versions are retained. The V10 image tag identifies
-the new product source pin; it does not imply new table algorithms or requalify an
-older cached image. Paired V10 image and runtime qualification remain pending.
-
-From this Docker checkout, first obtain the exact locked source anonymously:
-
-```sh
-git clone --no-checkout https://github.com/Adventures-OpenBQ/bdobb.git ../bdobb-table-source
-TABLE_LOCKED_REVISION=$(node -p 'JSON.parse(require("fs").readFileSync("table-service/source.lock.json", "utf8")).revision')
-git -C ../bdobb-table-source fetch --depth 1 origin "$TABLE_LOCKED_REVISION"
-git -C ../bdobb-table-source checkout --detach "$TABLE_LOCKED_REVISION"
-```
+This canonical commit is local and unpublished. Use the existing cumulative V10
+qualification checkout with the wrapper below; an anonymous public fetch of this
+commit is not expected to work before publication. Reader-recipe qualification
+and publication remain separate gates. Public base images and package registries
+are still required for a new build. Earlier cached images retain their original
+source identities.
 
 Then prepare a new context and build with the documented wrapper (use your actual
 absolute paths below). `prepare-source.mjs` reads the pin itself; the checkout's
 current branch or unstaged files cannot change the exported build. A development
-checkout may also contain a local commit, but release readers use the public pin.
+checkout may also contain a local commit, but release readers require a published, independently qualified pin.
 
 ```sh
 node table-service/prepare-source.mjs /absolute/bdobb-checkout /absolute/new-table-context

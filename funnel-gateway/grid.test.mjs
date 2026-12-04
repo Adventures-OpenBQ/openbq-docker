@@ -174,47 +174,22 @@ async function gridStub(t) {
 
 
 
-test("upstream preflight falls back to the standard quote route only on a 404, and fails on two", async t => {
-  // A stack whose API has no EODHD extension: /api/v1/eodhd/... is 404 with the pair.
-  let standard = true;
-  const seen = [];
-  const upstream = createServer((req, res) => {
-    seen.push({ path: req.url, auth: req.headers.authorization });
-    const known = standard && req.url === "/api/v1/equity/price/quote";
-    res.writeHead(!req.headers.authorization ? 401 : known ? 422 : 404); res.end();
-  });
-  upstream.listen(0, "127.0.0.1"); await once(upstream, "listening");
-  t.after(() => new Promise(resolve => upstream.close(resolve)));
-  const cfg = { ...config(), rssOrigin: null, rssAddress: null, feeds: {}, gridOrigin: null,
-    apiOrigin: `http://127.0.0.1:${upstream.address().port}` };
-  await checkUpstreams(cfg);
-  // The lock is proved on the path that answered, not on the 404.
-  assert.deepEqual(seen, [
-    { path: "/api/v1/eodhd/equity/price/quote", auth: cfg.apiAuthorization },
-    { path: "/api/v1/equity/price/quote", auth: cfg.apiAuthorization },
-    { path: "/api/v1/equity/price/quote", auth: undefined }]);
-  // Neither route served: the 404 that stopped the old preflight still stops this one, and
-  // the message names the last path asked.
-  standard = false;
-  await assert.rejects(checkUpstreams(cfg),
-    /API auth preflight failed \(HTTP 404 on \/api\/v1\/equity\/price\/quote\)/);
-});
-
-test("upstream preflight does not fall back past a refusal on the EODHD route", async t => {
-  // 401 on the first path is a wrong pair, not a missing route: it stops at once.
+test("upstream catalogue refusal stops before live-grid is dialled", async t => {
   const seen = [];
   const upstream = createServer((req, res) => { seen.push(req.url); res.writeHead(401); res.end(); });
   upstream.listen(0, "127.0.0.1"); await once(upstream, "listening");
   t.after(() => new Promise(resolve => upstream.close(resolve)));
-  const cfg = { ...config(), rssOrigin: null, rssAddress: null, feeds: {}, gridOrigin: null,
+  const grid = await gridStub(t);
+  const cfg = { ...config(), rssOrigin: null, rssAddress: null, feeds: {}, gridOrigin: grid.origin,
     apiOrigin: `http://127.0.0.1:${upstream.address().port}` };
-  await assert.rejects(checkUpstreams(cfg), /API auth preflight failed \(HTTP 401 on \/api\/v1\/eodhd\//);
-  assert.deepEqual(seen, ["/api/v1/eodhd/equity/price/quote"]);
+  await assert.rejects(checkUpstreams(cfg), /API auth preflight failed \(HTTP 401\)/);
+  assert.deepEqual(seen, ["/widgets.json"]);
+  assert.deepEqual(grid.seen, []);
 });
 
 test("the preflight proves live-grid answers /health behind the stack's own Basic pair", async t => {
-  // A locked API (422 with the pair, 401 without): openbq-docker's preflight also proves the lock.
-  const api = createServer((req, res) => { res.writeHead(req.headers.authorization ? 422 : 401); res.end(); });
+  // A locked catalogue (200 JSON with the pair, 401 without) admits the live-grid check.
+  const api = createServer((req, res) => { res.writeHead(req.headers.authorization ? 200 : 401, { "Content-Type": "application/json" }); res.end(JSON.stringify({ fixture: { name: "Fixture" } })); });
   api.listen(0, "127.0.0.1"); await once(api, "listening");
   t.after(() => new Promise(resolve => api.close(resolve)));
   const grid = await gridStub(t);
@@ -821,7 +796,7 @@ test("liveGrid off: gridOrigin is null, /grid answers 503 after the route rules,
 });
 
 test("liveGrid off: the preflight does not dial live-grid; on, it does", async t => {
-  const api = createServer((req, res) => { res.writeHead(req.headers.authorization ? 422 : 401); res.end(); });
+  const api = createServer((req, res) => { res.writeHead(req.headers.authorization ? 200 : 401, { "Content-Type": "application/json" }); res.end(JSON.stringify({ fixture: { name: "Fixture" } })); });
   api.listen(0, "127.0.0.1"); await once(api, "listening");
   t.after(() => new Promise(resolve => api.close(resolve)));
   const grid = await gridStub(t);

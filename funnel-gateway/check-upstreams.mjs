@@ -8,11 +8,10 @@ import { getJson, connectNews } from "./server.mjs";
 
 /**
  * The preflight before the door opens: openbq-api, reached on the bridge with the stack's
- * Basic pair, must answer 422 to a symbol-less quote (QUOTE_PROBES below) -- credentials
- * accepted, validation reached, no provider called. 401 means the pair is wrong. The same
- * request WITHOUT the pair must answer 401: anything else means the API's lock
- * (OPENBB_API_AUTH in credentials.env) is OFF, which is the one state in which this door
- * must not open (lock first, then door).
+ * Basic pair, must answer with a nonempty JSON widget catalogue. No provider is called.
+ * 401 means the pair is wrong. The same request WITHOUT the pair
+ * must answer 401: anything else means the API's lock (OPENBB_API_AUTH in credentials.env) is
+ * OFF, which is the one state in which this door must not open (lock first, then door).
  * When live-grid is on ("liveGrid": true, the `live` profile), it must answer /health WITH the
  * same pair, and 401 without it (its lock, like the API's): it appends BasicAuthMiddleware to its whole app (live-grid/app/auth.py, reading
  * the credentials.env compose loads into it), so /health is behind auth like every other path
@@ -22,26 +21,34 @@ import { getJson, connectNews } from "./server.mjs";
  * history for an APPROVED feed, and a socket handshake. The handshake is a handshake only --
  * no subscription frame is ever sent, so no feed is polled and no article body is fetched.
  */
-// openbq-api (OpenBB Platform 5.0) mounts EODHD only as a core extension, under
-// /api/v1/eodhd/, and has no standard /equity router; a stack that does carry the standard
-// route still answers on it. The first path that is not a 404 is the one probed.
-export const QUOTE_PROBES = ["/api/v1/eodhd/equity/price/quote", "/api/v1/equity/price/quote"];
-
 export async function checkUpstreams(config) {
-  const quote = (path, headers) => new Promise((resolve, reject) => {
-    const req = request(new URL(path, config.apiOrigin), {
+  const catalogue = headers => new Promise((resolve, reject) => {
+    const req = request(new URL("/widgets.json", config.apiOrigin), {
       headers, signal: AbortSignal.timeout(10000),
-    }, res => { res.destroy(); resolve(res.statusCode); });
+    }, res => {
+      const chunks = [];
+      let bytes = 0;
+      res.on("data", chunk => {
+        bytes += chunk.length;
+        if (bytes > 16 * 1024 * 1024) {
+          req.destroy(new Error("API catalogue preflight failed: response exceeds 16 MiB"));
+        } else chunks.push(chunk);
+      });
+      res.on("error", reject);
+      res.on("end", () => resolve({ code: res.statusCode, type: res.headers["content-type"], body: Buffer.concat(chunks).toString("utf8") }));
+    });
     req.on("error", reject); req.end();
   });
-  let path, code;
-  for (path of QUOTE_PROBES) {
-    code = await quote(path, { Authorization: config.apiAuthorization });
-    if (code !== 404) break;
+  const authenticated = await catalogue({ Authorization: config.apiAuthorization });
+  if (authenticated.code !== 200) throw new Error(`API auth preflight failed (HTTP ${authenticated.code})`);
+  let widgets;
+  try { widgets = JSON.parse(authenticated.body); } catch { /* rejected below without logging response contents */ }
+  if (authenticated.type?.split(";")[0].trim().toLowerCase() !== "application/json" ||
+      widgets === null || typeof widgets !== "object" || Array.isArray(widgets) || Object.keys(widgets).length === 0) {
+    throw new Error("API catalogue preflight failed: expected a nonempty JSON widget catalogue");
   }
-  if (code !== 422) throw new Error(`API auth preflight failed (HTTP ${code} on ${path})`);
-  const open = await quote(path, {});
-  if (open !== 401) throw new Error(`API lock preflight failed: no credential answered HTTP ${open}, wanted 401`);
+  const open = await catalogue({});
+  if (open.code !== 401) throw new Error(`API lock preflight failed: no credential answered HTTP ${open.code}, wanted 401`);
   // Not getJson: that routes through target() and would prove the /grid prefix logic rather
   // than live-grid's own reachability, and /health is not a route this door forwards at all.
   // A raw dial to gridOrigin with the pair is exactly what the socket and the REST branch do
@@ -62,6 +69,7 @@ export async function checkUpstreams(config) {
       throw new Error(`live-grid lock preflight failed: no credential answered HTTP ${gridOpen}, wanted 401`);
     }
   }
+
   // The first approved feed stands in for the whole map: what is being proved is that the
   // pinned dial, the certificate and the pool itself work, not that every feed has articles.
   const feed = Object.values(config.feeds)[0];
