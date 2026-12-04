@@ -23,6 +23,7 @@ def assemble(source, output, source_manifest=None):
     shutil.copy2(source / 'LICENSE', output / 'LICENSE.upstream')
     subprocess.run([sys.executable, str(ROOT / 'patch-cors.py'), str(output / 'core.py')], check=True)
     subprocess.run([sys.executable, str(ROOT / 'patch-pdf.py'), str(output / 'widgets_types.py')], check=True)
+    shutil.copy2(ROOT / 'overlays/widgets_input_form.py', output / 'widgets_input_form.py')
     shutil.copy2(ROOT / 'overlays/widgets_youtube.py', output / 'widgets_youtube.py')
     shutil.copy2(ROOT / 'overlays/widgets_vegalite.py', output / 'widgets_vegalite.py')
     shutil.copy2(ROOT / 'overlays/widgets_plotly_chart.py', output / 'widgets_plotly_chart.py')

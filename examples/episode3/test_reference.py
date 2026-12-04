@@ -18,6 +18,21 @@ class ReferenceTests(unittest.TestCase):
             'f4feda902a60df9ef8b89ba8304d9bedcdbcb713': (84, 90, 96),
         }[pin]
         cls.client = TestClient(app)
+    def test_reference_form_add_and_update(self):
+        key = {'client_first_name': 'Reference', 'client_last_name': 'Test'}
+        for action, values, expected, risk in [
+            ('add_record', ['ETF'], 'ETF', 'Moderate'),
+            ('update_record', ['ETF'], 'ETF', 'High'),
+            ('update_record', ['ETF', 'Stocks'], 'ETF,Stocks', 'Low'),
+        ]:
+            response = self.client.post('/form_submit', json={
+                **key, action: True, 'investment_types': values, 'risk_profile': risk,
+            })
+            self.assertEqual(response.status_code, 200)
+            rows = [r for r in self.client.get('/all_forms').json()
+                    if all(r[k] == v for k, v in key.items())]
+            self.assertEqual(rows, [{**key, 'investment_types': expected, 'risk_profile': risk}])
+
     def test_catalog_resolution(self):
         widgets = self.client.get('/widgets.json').json()
         apps = self.client.get('/apps.json').json()
