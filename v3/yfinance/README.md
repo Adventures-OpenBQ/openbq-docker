@@ -2,7 +2,7 @@
 
 # Yahoo Finance in the dashboard API
 
-The `v3` Docker stage installs [Danglewood’s provider](https://github.com/deeleeramone/openbb-danglewood/tree/openbb-yfinance-v2.1.0/providers/yfinance) from its published AGPL-3.0-only wheel. [source.json](source.json) records the release commit and wheel digest. The SDK stays at 1.7.0 to match the base image’s curl-cffi pin. The provider supplies the standard Yahoo routes. A compatibility package retains the earlier dashboard contracts. The separate V11 TemporalDB host uses its reviewed capture-capable provider.
+The `v3` Docker stage installs [Danglewood’s provider](https://github.com/deeleeramone/openbb-danglewood/tree/openbb-yfinance-v2.1.0/providers/yfinance) from its published AGPL-3.0-only wheel. [source.json](source.json) records the release commit and wheel digest. This stage pairs yfinance 1.8.0 with curl_cffi 0.17.0 for Yahoo’s GraphQL company-news endpoint. Its image build checks all three news tabs against the recorded request and article contracts. The provider supplies the standard Yahoo routes. A compatibility package retains the earlier dashboard contracts. The separate V11 TemporalDB host uses its reviewed capture-capable provider.
 
 The market app uses four confirmed auto-generated widgets:
 

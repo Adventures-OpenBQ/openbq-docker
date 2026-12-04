@@ -7,7 +7,7 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 
 provider = distribution("openbb-yfinance")
-if provider.version != "2.1.0" or version("openbq-yfinance-compat") != "1.0.0":
+if provider.version != "2.1.0" or version("openbq-yfinance-compat") != "1.0.1":
     raise RuntimeError(
         "Review dashboard route attachment for this provider/adapter version"
     )
