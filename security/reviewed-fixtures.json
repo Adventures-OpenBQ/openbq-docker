@@ -142,5 +142,11 @@
     "rule": "generic-api-key",
     "content_sha256": "336a643b1a6dc9205562c9152c77fc674296c384382ec97b68783eecde08f6f1",
     "reason": "Reviewed source-integrity manifest after the upstream OpenBB PR 7871, 7872 and 7869 carry: all 153 values are null (new overlay files) or 64-hex SHA256 digests of the published openbb 2.0.x originals under openbb_ paths. Prior entries keep their exact values; the added values are digests of files this carry overlays. No credential. Exact whole-file hash, path and rule only; no wildcard."
+  },
+  {
+    "path": "provider-fixes/original-sha256.json",
+    "rule": "generic-api-key",
+    "content_sha256": "509131e36fd832f8ab4c485361bc9d4ab33af6a4c4dae2551296bdc7f94c84d7",
+    "reason": "All 154 entries are package source hashes or null for new files. The only added entry is the independently verified SHA256 of the installed openbb-imf 3.0.0 PortWatch chart module. The reported existing OpenAPI entry retains its reviewed original digest."
   }
 ]
