@@ -21,6 +21,18 @@ class PortWatchChartFields(unittest.TestCase):
         self.assertEqual(len(figure.data), 0)
         self.assertEqual(figure.layout.annotations[0].text, "No georeferenced disruptions to display.")
 
+    def test_populated_sankey_preserves_label_space_after_workspace_formatting(self):
+        from openbb_imf.imf_views import ImfViews
+
+        _, content = ImfViews.imf_portwatch_disruption_sankey(
+            obbject_item=[dict(source=0, target=1, perc_disaster_capacity=1.25,
+                               source_port="Atapupu (Indonesia)", target_port="Ende (Indonesia)")]
+        )
+        trace = content["data"][0]
+        margins = content["layout"]["margin"]
+        self.assertEqual((margins["l"], margins["r"]), (16, 16))
+        self.assertEqual((trace["node"]["pad"], trace["textfont"]["size"]), (22, 14))
+
     def test_model_arcgis_and_missing_labels_preserve_real_edges(self):
         figure = build_disruption_sankey([
             dict(source=0, target=1, perc_disaster_capacity=1.25, source_port="Atapupu", target_port="Ende"),
