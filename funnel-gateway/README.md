@@ -79,8 +79,8 @@ Caller headers, cookies and credentials are never relayed.
 | any other WebSocket upgrade | — | 401 without the token, else 403 (foreign Origin) or 404 |
 | everything else | — | 404 |
 
-Caps (settings): `maxConcurrent` (8, ≤ 32) and `maxSockets` (4, ≤ 32, shared by `/news/ws/news`,
-`/ref/live_grid_ws` and the `/grid` sockets). There is no daily vendor cap and no per-minute request budget (removed
+Caps (settings): `maxConcurrent` (8, ≤ 32) and `maxSockets` (24, ≤ 32, shared by `/news/ws/news`,
+`/ref/live_grid_ws` and the `/grid` sockets). A settings file that already sets `maxSockets` keeps its value, so a stack sized for the old default of 4 must raise it for eight live Art's Charts cards (8 × 2 streams, plus the quote grid, Live Charts and headroom); where `LIVE_GRID_CHART_STREAM` is off, the framed widget polls instead, with no chart stream to relay. The cap is gateway-wide (one count for every open socket), so two users with eight live cards each exceed 24; that is not addressed here. There is no daily vendor cap and no per-minute request budget (removed
 2026-10-17; `quoteDailyLimit` and `requestsPerMinute` are refused at startup by name, so delete them
 from an older settings file). Counters are in memory and reset on restart; keep one instance.
 

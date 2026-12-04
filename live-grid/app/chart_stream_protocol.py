@@ -124,6 +124,17 @@ def view_key(view):
 
 def wire(value):
     """Normalize native q dictionaries without lossy numeric coercion."""
+    # Exact builtins cannot expose native conversion hooks. Keep subclass and
+    # unusual-object discovery below, and keep containers private at every pass.
+    kind = type(value)
+    if value is None or kind is str or kind is int or kind is float or kind is bool:
+        return value
+    if kind is bytes:
+        return value.decode("utf-8", errors="strict")
+    if kind is dict:
+        return {wire(k): wire(v) for k, v in value.items()}
+    if kind is list or kind is tuple:
+        return [wire(v) for v in value]
     if hasattr(value, "py"):
         return wire(value.py())
     if isinstance(value, bytes):
@@ -139,9 +150,13 @@ def wire(value):
     raise ValueError("unsupported native value")
 
 
-def cursor_cmp(left, right):
-    validate(left, _SCHEMA["$defs"]["cursor"])
-    validate(right, _SCHEMA["$defs"]["cursor"])
-    if left["epoch"] != right["epoch"]:
+def cursor_sequence(cursor, *, expected_epoch=None):
+    validate(cursor, _SCHEMA["$defs"]["cursor"])
+    if expected_epoch is not None and cursor["epoch"] != expected_epoch:
         raise ValueError("epoch mismatch")
-    return int(left["seq"]) - int(right["seq"])
+    return int(cursor["seq"])
+
+
+def cursor_cmp(left, right):
+    left_seq = cursor_sequence(left)
+    return left_seq - cursor_sequence(right, expected_epoch=left["epoch"])
