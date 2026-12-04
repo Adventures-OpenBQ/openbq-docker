@@ -114,7 +114,7 @@ Real `credentials.env` files may be used on the NAS, but stay out of Git and Doc
 ## Episode 3 candidate: BDOBB and the reference backend
 
 The optional [v3 Compose overlay](docker-compose.v3.yml) builds two independent
-services: ODP with [our original yfinance extension](v3/yfinance/README.md), and
+services: ODP with [the Danglewood Yahoo Finance provider](v3/yfinance/README.md), and
 the [OpenBQ reference backend](examples/episode3/README.md). The shared private Tailscale sidecar serves ODP on 443 and the reference
 backend on 8443. No NAS host ports or public Funnel are enabled.
 

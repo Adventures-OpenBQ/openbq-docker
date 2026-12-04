@@ -1,15 +1,8 @@
 <!-- Copyright 2026 SecretoftheUniverse.com LLC. Licensed under the Apache License, Version 2.0. SPDX-License-Identifier: Apache-2.0 -->
 
-# Original OpenBQ yfinance extension in ODP v3
+# Yahoo Finance in the dashboard API
 
-The `Dockerfile` stage `v3` installs the source pinned in `source.json` as an Apache-2.0
-wheel on the existing locked ODP recipe. No legacy `openbb-yfinance` adapter
-is installed. The source's original LICENSE and NOTICE travel with the wheel.
-
-Only five missing SDK packages are added, at recorded versions. Existing ODP
-package versions stay unchanged; `pip check` and the V5 discovery/query gate
-must pass during the image build. The SDK is yfinance 1.8.0 and the extension is
-openbq-yfinance 3.0.0. The recipe rebuilds the generated Python namespace.
+The `v3` Docker stage installs [Danglewood’s provider](https://github.com/deeleeramone/openbb-danglewood/tree/openbb-yfinance-v2.1.0/providers/yfinance) from its published AGPL-3.0-only wheel. [source.json](source.json) records the release commit and wheel digest. This stage pairs yfinance 1.8.0 with curl_cffi 0.17.0 for Yahoo’s GraphQL company-news endpoint. Its image build checks all three news tabs against the recorded request and article contracts. The provider supplies the standard Yahoo routes. A compatibility package retains the earlier dashboard contracts. The separate V11 TemporalDB host uses its reviewed capture-capable provider.
 
 The market app uses four confirmed auto-generated widgets:
 
@@ -18,7 +11,7 @@ The market app uses four confirmed auto-generated widgets:
 - `yfinance_fundamental_balance_yfinance_obb`
 - `yfinance_fundamental_cash_yfinance_obb`
 
-It also uses ODP's `sec_insider_trading_sec_obb`. These differ from the older
+It also uses ODP's SEC insider trading widget, `equity_ownership_insider_trading_sec_obb` (`sec_insider_trading_sec_obb` before the stack installed the OpenBB domain extensions). These differ from the older
 shared asset-class router IDs. Financial statements return long-form rows;
 the generic pivot recipe groups `line_item` and splits reporting `date`.
 
@@ -26,9 +19,30 @@ The build gate executes actual V5 Python/REST queries with a stubbed public SDK
 boundary. This establishes integration and null handling, not live Yahoo access.
 No provider API key is required by our yfinance extension.
 
-The SDK is pinned to1.8.0 because Yahoo retired the `/xhr/ncp` company-news
-feed. The upstream GraphQL replacement (yfinance commit
-`9a4cf3fbb435032a65e13480defc0b75f0e6229e`) ships in1.8.0. The root lock also
-pins its required `curl_cffi==0.17.0` and `certifi==2026.10.19`. The image build
-runs an offline request-contract regression for news, all, and press-release
-tabs; live news qualification is separate.
+
+## Migrating other saved Yahoo URLs
+
+The compatibility package preserves the four Episode 3 widget IDs above, the live-grid futures history route, and the maintenance service’s quote probe. The image attaches these routes to the pinned Danglewood provider during the build and verifies the original files by hash before attachment. The six compatibility routes retain their OpenBQ response shapes. Other paths that Danglewood supplies use its parameter and response models.
+
+The following paths from the previous provider lose their namespaced URL in the dashboard image with the OpenBB domain extensions installed. Each URL starts with `/api/v1/yfinance/`, followed by the group and command below. Use the new image’s `/openapi.json` and `/widgets.json` to select a replacement for a separately saved recipe and check its fields. For example, standard Yahoo option chains use `/api/v1/derivatives/options/chains?provider=yfinance`.
+
+| Group | Commands removed from this URL |
+| --- | --- |
+| `calendar` | `company`, `earnings_dates` |
+| `corporate_actions` | `all`, `dividends`, `splits`, `capital_gains` |
+| `crypto` | `historical` |
+| `currency` | `historical` |
+| `equity` | `profile`, `fast_info`, `history_metadata`, `isin`, `filings`, `sustainability`, `shares` |
+| `estimates` | `price_targets`, `history`, `recommendations_summary`, `upgrades_downgrades` |
+| `etf` | `historical` |
+| `fundamental` | `valuation` |
+| `funds` | `description`, `fund_overview`, `fund_operations`, `asset_classes`, `top_holdings`, `equity_holdings`, `bond_holdings`, `bond_ratings`, `sector_weightings` |
+| `index` | `historical` |
+| `industry` | `top_companies`, `top_growth_companies`, `top_performing_companies`, `research_reports` |
+| `market` | `summary`, `status` |
+| `news` | `company` |
+| `options` | `chains`, `expirations`, `chains_long` |
+| `ownership` | `mutual_funds`, `insider_transactions` |
+| `screening` | `predefined` |
+| `search` | `symbols`, `news` |
+| `sector` | `overview`, `industries`, `top_companies`, `top_etfs`, `top_mutual_funds`, `research_reports` |
