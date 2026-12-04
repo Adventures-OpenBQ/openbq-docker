@@ -1624,5 +1624,11 @@
     "rule": "generic-api-key",
     "content_sha256": "c710bc84d80e85098a7efa79916472b96c556a41527423b2c57c22352a81f6d0",
     "reason": "Exact Docker configuration or legacy layer metadata. The public signing fingerprint matches the independently verified pinned Python base for this architecture. Changing only that public field's spelling leaves zero findings under the same rules."
+  },
+  {
+    "path": "provider-fixes/original-sha256.json",
+    "rule": "generic-api-key",
+    "content_sha256": "da0d7b9499d6037d8df597ebdeb354d92b986ad8cd0a045275b3b12e93fbdc7d",
+    "reason": "All 170 entries are package source hashes or null for new files. The only added entry is the verified SHA256 of the installed openbb-imf 3.0.0 PortWatch chart module. Existing OpenAPI and other source digests are unchanged."
   }
 ]

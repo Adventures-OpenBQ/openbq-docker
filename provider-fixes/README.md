@@ -305,3 +305,12 @@ The image installs openbb-commodity, -crypto, -currency, -derivatives, -economy,
 - `openbb_ecb/ecb_router.py` no longer renames the ECB app's key-rates card to `fixedincome_rate_ecb_ecb_obb`: the ECB provider registers `EcbKeyInterestRates`, never the standard `EuropeanCentralBankInterestRates`, so that widget does not exist and the card was blank. It keeps `ecb_key_interest_rates_ecb_obb`.
 
 `tests/test_domain_extensions.py` checks that every provider app names only served widgets.
+
+## IMF PortWatch charts
+
+The openbb-imf 3.0.0 PortWatch view receives serialized provider fields.
+The map reads latitude and longitude, and the spillover diagram reads source
+and target port names and IDs. Both builders also accept the underlying ArcGIS
+field names. The installed source comes from the pinned Apache-2.0 OpenBB IMF
+provider. The overlay inventory verifies the original chart module before
+replacement. The offline regression is in `tests/test_imf_portwatch_views.py`.
