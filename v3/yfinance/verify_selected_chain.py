@@ -66,7 +66,8 @@ response = TestClient(app).get(prefix + "/derivatives/options/chains",
 assert response.status_code == 200, response.text
 actual = response.json()["results"]
 assert isinstance(actual, list) and len(actual) == 4, actual
-assert {row["expiration"] for row in actual} == set(expirations), actual
+assert {datetime.fromisoformat(row["expiration"]).date().isoformat()
+        for row in actual} == set(expirations), actual
 assert sorted(row["option_type"] for row in actual) == ["call", "call", "put", "put"], actual
 assert {row["dte"] for row in actual} == {15, 50}, actual
 assert {row["underlying_price"] for row in actual} == {101.}, actual
