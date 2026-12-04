@@ -6,10 +6,11 @@ and Dockerfile hash. Readers build the service from that public source; no autho
 GitHub login or prebuilt application image is required. Public upstream base images
 and package registries are required.
 
-The table component is independently pinned to `e7b9e6426c87f4fb4dd147e86523dfc7a44cbf0c`.
-Its native engine, ingestion sources, dependency locks and table-client contracts
-match this V7 application. Existing cached images retain that original source
-identity; readers build the same pinned source with the commands below.
+The table component is independently pinned to `b06c4af3e9f96fb5816d6425744971d56d1dac6d`.
+This pin includes the completed V7 client carry. Existing cached images retain
+their original source identity; reusing them requires an explicit comparison of
+their runtime inputs. This local walk pin must be published before the anonymous
+reader commands below can qualify for a release.
 
 From this Docker checkout, first obtain the exact locked source anonymously:
 
