@@ -1,0 +1,8 @@
+{
+  "repository": "https://github.com/openbq-org/backends-for-openbb",
+  "commit": "7616d080a5eb02ea3d81080f9c374d31663cd1c4",
+  "path": "getting-started/reference-backend/widgets_input_form.py",
+  "sha256": "78c59d409a223f2d9c30c718b9afcb379010744e74cfdf08d8c3e7fd0f48916f",
+  "license": "MIT",
+  "scope": "Local donor against f4feda90. Normalize investment types consistently on Add Client and Update Client."
+}
