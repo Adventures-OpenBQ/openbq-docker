@@ -6,25 +6,18 @@ and Dockerfile hash. Readers build the service from that public source; no autho
 GitHub login or prebuilt application image is required. Public upstream base images
 and package registries are required.
 
-The table source is pinned to V9 client product commit `ce564d02415161c0fe31ba5bb4b9ed3e63e04240`
-and Git tree `4b603d2817a401ed51a59bb0394ed529e5957f79`. This fixes the Rust/table build inputs
-before the client records its backend-source pairing in a later metadata commit.
-Paired V9 image and runtime qualification remain pending. Earlier cached images
-retain their original source identity; this pin does not relabel or qualify them.
-
-From this Docker checkout, first obtain the exact locked source anonymously:
-
-```sh
-git clone --no-checkout https://github.com/Adventures-OpenBQ/bdobb.git ../bdobb-table-source
-TABLE_LOCKED_REVISION=$(node -p 'JSON.parse(require("fs").readFileSync("table-service/source.lock.json", "utf8")).revision')
-git -C ../bdobb-table-source fetch --depth 1 origin "$TABLE_LOCKED_REVISION"
-git -C ../bdobb-table-source checkout --detach "$TABLE_LOCKED_REVISION"
-```
+This local QA checkout pins the cumulative V9 client commit `6b4a28bf29faf911d231624faa755b7bc813e887`
+and Git tree `149074e9fac4361d781092f52c9c65740dab39a1`. This canonical commit is local and unpublished;
+it is available in the walk's `candidates/v9-client` checkout. Do not expect an
+anonymous public fetch of this commit to succeed before publication. Use that
+existing checkout with the wrapper below. Publication and reader-recipe
+qualification remain pending, as do this pin's image and runtime qualification.
+Earlier cached images retain their original source identity.
 
 Then prepare a new context and build with the documented wrapper (use your actual
 absolute paths below). `prepare-source.mjs` reads the pin itself; the checkout's
 current branch or unstaged files cannot change the exported build. A development
-checkout may also contain a local commit, but release readers use the public pin.
+checkout may also contain a local commit, but release readers require a published, independently qualified pin.
 
 ```sh
 node table-service/prepare-source.mjs /absolute/bdobb-checkout /absolute/new-table-context
