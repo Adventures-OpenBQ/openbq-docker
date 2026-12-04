@@ -170,3 +170,12 @@ V5 retains its own pinned Video Library, EconDB and Yahoo Finance extension sour
 - **Cboe, upstream PR 7871.** Settlement files come from `www-api.cboe.com`; Cboe Europe indices have daily history again; EU snapshots take name and currency from the directory; a cache entry this Python cannot read is a miss; Cboe's HTML 403 block page raises a named error. Merged onto the existing overlay files, keeping the local request headers and the local failed-status check.
 - **CFTC, upstream PRs 7833 (as merged) and 7872.** The overlay held an earlier revision of PR 7833. An FX print is now left out of its own market by its record, in the curve, the near prints and the fallback pool, and only when it is on the pair's tape. A pair's only print is unpriceable instead of being valued against itself, and a second print that shares an identifier is kept.
 - **EIA, upstream PR 7869.** Nine International Energy Statistics commands read EIA's published CSV files. The retired International browser is removed, including the local entry that pointed it at the CSV portal, and so is the APIv2 international command. `removed-sha256.json` lists published files a carried fix retires; `apply.py` checks each hash before deleting it.
+
+## IMF PortWatch charts
+
+The openbb-imf 3.0.0 PortWatch view receives serialized provider fields.
+The map reads latitude and longitude, and the spillover diagram reads source
+and target port names and IDs. Both builders also accept the underlying ArcGIS
+field names. The installed source comes from the pinned Apache-2.0 OpenBB IMF
+provider. The overlay inventory verifies the original chart module before
+replacement. The offline regression is in `tests/test_imf_portwatch_views.py`.
