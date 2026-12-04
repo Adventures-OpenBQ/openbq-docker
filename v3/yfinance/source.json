@@ -7,5 +7,10 @@
   "version": "2.1.0",
   "wheel_sha256": "3b23fed839d41bc6ff22cf0212b09b61fb11c0bb1ee06080c133595432e3ce6a",
   "sdk": "yfinance==1.8.0",
-  "license": "AGPL-3.0-only"
+  "license": "AGPL-3.0-only",
+  "options_discovery_backport": {
+    "upstream": "https://github.com/deeleeramone/openbb-danglewood/pull/4",
+    "commit": "c5a83dd3a4293ef9de45537bf004f521396169f0",
+    "files": "options-discovery/files.json"
+  }
 }

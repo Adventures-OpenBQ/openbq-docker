@@ -1,6 +1,7 @@
 # Copyright 2026 SecretoftheUniverse.com LLC. SPDX-License-Identifier: Apache-2.0
 """Attach the dashboard routes to the two entry points owned by the upstream wheel."""
 
+import json
 from hashlib import sha256
 from importlib.metadata import distribution, version
 from pathlib import Path
@@ -26,19 +27,34 @@ hooks = (
         "router",
     ),
 )
+overlay = Path(__file__).with_name("options-discovery")
+files = json.loads((overlay / "files.json").read_text())
+attachments = {name: (digest, register, target) for name, digest, register, target in hooks}
 changes = []
-for filename, digest, register, target in hooks:
+for filename in sorted(files.keys() | attachments.keys()):
     path = provider.locate_file(f"openbb_yfinance/{filename}")
-    original = path.read_bytes()
-    hook = (
-        f"\n# OpenBQ dashboard compatibility attachment\n"
-        f"from openbq_yfinance_compat import {register}\n{register}({target})\n"
-    ).encode()
-    if original.endswith(hook) and sha256(original[: -len(hook)]).hexdigest() == digest:
-        continue
-    if sha256(original).hexdigest() != digest:
+    installed = path.read_bytes()
+    content = installed
+    hook = b""
+    if filename in attachments:
+        expected, register, target = attachments[filename]
+        hook = (
+            f"\n# OpenBQ dashboard compatibility attachment\n"
+            f"from openbq_yfinance_compat import {register}\n{register}({target})\n"
+        ).encode()
+        content = installed.removesuffix(hook)
+    digest = sha256(content).hexdigest()
+    if filename in files:
+        hashes = files[filename]
+        if digest not in (hashes["original"], hashes["patched"]):
+            raise RuntimeError(f"Unexpected upstream contents in {filename}")
+        content = (overlay / filename).read_bytes()
+        if sha256(content).hexdigest() != hashes["patched"]:
+            raise RuntimeError(f"Unexpected options discovery overlay in {filename}")
+    elif digest != expected:
         raise RuntimeError(f"Unexpected upstream contents in {filename}")
-    changes.append((path, original + hook))
+    if content + hook != installed:
+        changes.append((path, content + hook))
 
 for path, content in changes:
     # A local resolver may hard-link a wheel from its cache into the environment.
