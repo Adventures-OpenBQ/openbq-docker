@@ -94,7 +94,8 @@ openbb-platform-api==2.0.1
 openbb-quantitative==2.0.0
 openbb-sec==2.0.0
 openbb-technical==2.0.1
-openbb-tmx==2.0.0
+# Verified upstream OpenBQ wheel; existing release overlays are retained.
+openbb-tmx @ https://files.pythonhosted.org/packages/85/00/326d4fb9bd2f9706396b447188874dc8ef835542c5fd60b817f7682015be/openbb_tmx-2.0.0-py3-none-any.whl#sha256=89191ebcab26502e72fadbc29f8e5af26d80a7921bd9e2d59c08dee85358fc59
 openbb-us-eia==2.0.0
 openpyxl==3.1.5
 opentelemetry-api==1.45.2

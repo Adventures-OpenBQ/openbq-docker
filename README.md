@@ -173,7 +173,7 @@ Real `credentials.env` files may be used on the NAS, but stay out of Git and Doc
 
 ## Episode 3 candidate: BDOBB and the reference backend
 
-The stack's API image includes [our original yfinance extension](v3/yfinance/README.md),
+The stack's API image includes [the pinned Danglewood Yahoo provider and its compatibility routes](v3/yfinance/README.md),
 BDOBB's settings API and the v4 calendar and fiscal-year routes; `docker-compose.yml`
 alone builds it.
 The optional [v3 Compose overlay](docker-compose.v3.yml) adds the

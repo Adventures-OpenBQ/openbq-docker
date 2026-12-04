@@ -62,7 +62,7 @@ class ApiImages(unittest.TestCase):
         self.assertIn("build: {context: ., target: v3}\n", base)
         self.assertIn(f"image: openbq-local:{release}\n", base)
         stage = dockerfile("Dockerfile").split("FROM api AS v3\n", 1)[1]
-        self.assertIn("openbq_yfinance-3.0.0-py3-none-any.whl", stage)
+        self.assertIn("openbq_yfinance_compat-1.0.2-py3-none-any.whl", stage)
         self.assertIn("openbq_routes-4.0.0-py3-none-any.whl", stage)
         overlay = dockerfile("docker-compose.v3.yml")
         self.assertNotRegex(overlay, r"(?m)^  openbq-api:")  # no second, divergent API build
