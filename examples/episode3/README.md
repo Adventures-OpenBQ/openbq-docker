@@ -16,10 +16,11 @@ catalog has 86 cards covering 84 IDs. That larger qualification catalog is separ
 from the published 72-widget source pin.
 
 The keyless market dashboard is a separate download at `/market-examples.apps.json`.
-It uses the original OpenBQ yfinance V5 extension and the SEC widget ID from ODP.
+It uses the pinned Danglewood `openbb-yfinance` 2.1.0 provider, the OpenBQ
+compatibility routes for the saved Yahoo cards, and the SEC widget ID from ODP.
 `/bundle.apps.json` combines the reference and market dashboards: **80 cards**
 (74 + 6) on the published reference pin. Market examples remain plain tables in
-v3; analytical pivot examples arrive in v4.
+v3; this recipe does not enable pivot grouping.
 
 The reviewed MIT YouTube overlay from source commit `330c1cc` replaces the retired
 Open Data Platform video with “OpenBB - Full Demo”. Older saved selections still
@@ -42,7 +43,7 @@ docker compose -f docker-compose.yml -f docker-compose.v3.yml build
 docker compose -f docker-compose.yml -f docker-compose.v3.yml up -d
 ```
 
-The overlay builds ODP with our yfinance extension and the reference backend in
+The overlay builds ODP with the pinned Yahoo provider and compatibility layer, and the reference backend in
 separate containers. The existing Tailscale sidecar forwards private HTTPS 443
 to ODP and private HTTPS 8443 to `openbq-reference`. No host ports are published,
 Funnel is disabled, and another Tailscale key is not required. The reference
@@ -62,11 +63,11 @@ python3 scripts/verify-reference.py https://openbq.YOUR-TAILNET.ts.net:8443
 Keep actual origins in ignored `v3.env`. Cross-origin permission is separate
 from network reachability or backend authentication.
 
-## Pivot examples (v4)
+## Later pivot examples
 
 The fictional price and null rows, and the pivot configuration of the market examples'
-statement cards, belong to BDOBB's v4 `pivot-v1` extension. In v3 the market examples
-open as plain tables, and the Pivot examples app is not served.
+statement cards, are qualified with the later releases' pivot support. In v3 the market
+examples open as plain tables, and the Pivot examples app is not served.
 
 ## Branding
 
