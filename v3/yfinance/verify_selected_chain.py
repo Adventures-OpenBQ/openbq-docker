@@ -47,7 +47,11 @@ except metadata.PackageNotFoundError:
     prefix = "/api/v1/yfinance"
 # Independently retain the standard columnar fetcher's whole-chain contract.
 result = asyncio.run(YFinanceOptionsChainsFetcher.fetch_data({"symbol": "AAPL"}, {}))
-chains = result.result.model_dump(mode="json")
+chains = {field: getattr(result.result, field) for field in (
+    "strike", "expiration", "option_type", "dte", "underlying_price", "implied_volatility"
+)}
+# OptionsChainsData may serialize as rows: assert model fields directly.
+chains["expiration"] = [str(value) for value in chains["expiration"]]
 assert len(chains["strike"]) == 4, chains
 assert set(chains["expiration"]) == set(expirations), chains
 assert sorted(chains["option_type"]) == ["call", "call", "put", "put"], chains
@@ -56,20 +60,16 @@ assert set(chains["underlying_price"]) == {101.}, chains
 assert set(chains["implied_volatility"]) == {.25}, chains
 
 # The standalone analytics route intentionally returns rows; the installed
-# derivatives extension instead serves the standard columnar result.
+# derivatives extension uses the standard model with its row serializer.
 response = TestClient(app).get(prefix + "/derivatives/options/chains",
                                    params={"symbol": "AAPL", "provider": "yfinance"})
 assert response.status_code == 200, response.text
 actual = response.json()["results"]
-if prefix == "/api/v1":
-    assert isinstance(actual, dict), actual
-    assert actual["strike"] == chains["strike"], actual
-else:
-    assert isinstance(actual, list) and len(actual) == 4, actual
-    assert {row["expiration"] for row in actual} == set(expirations), actual
-    assert sorted(row["option_type"] for row in actual) == ["call", "call", "put", "put"], actual
-    assert {row["dte"] for row in actual} == {15, 50}, actual
-    assert {row["underlying_price"] for row in actual} == {101.}, actual
-    assert {row["implied_volatility"] for row in actual} == {.25}, actual
+assert isinstance(actual, list) and len(actual) == 4, actual
+assert {row["expiration"] for row in actual} == set(expirations), actual
+assert sorted(row["option_type"] for row in actual) == ["call", "call", "put", "put"], actual
+assert {row["dte"] for row in actual} == {15, 50}, actual
+assert {row["underlying_price"] for row in actual} == {101.}, actual
+assert {row["implied_volatility"] for row in actual} == {.25}, actual
 assert set(seen) == set(expirations), seen
 print("PASS: selected chains route covers both expirations/calls/puts, underlying and decimal IV; current-date DTE")
