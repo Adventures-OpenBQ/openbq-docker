@@ -1016,7 +1016,7 @@ export function createGateway(config, { requestJson = getJson, openNews = connec
       socket.setTimeout(0);
       let upstream, subscribed = false, pending = null, frames = 0;
       let chartWindow = 0, chartFrames = 0;
-      const lease = chart && nonce ? setTimeout(() => client.close(4001, "reauthenticate"), Math.max(1, Number(tickets[0].split(".")[0]) - now())) : null;
+      // A ticket admits a socket; it does not time it. A socket stays open while it answers pings.
       const close = () => { client.terminate(); upstream?.terminate(); };
       // No lifetime: a socket stays open while its client answers. A ping every pingMs that
       // goes unanswered by the next one closes it, so a peer that vanished without closing (a
@@ -1027,7 +1027,7 @@ export function createGateway(config, { requestJson = getJson, openNews = connec
       const heartbeat = setInterval(() => { if (!alive) return close(); alive = false; client.ping(); }, pingMs);
       const initial = setTimeout(close, firstFrameMs);
       client.once("close", () => {
-        sockets--; clearTimeout(lease); clearInterval(heartbeat); clearTimeout(initial); upstream?.terminate();
+        sockets--; clearInterval(heartbeat); clearTimeout(initial); upstream?.terminate();
       });
       client.on("error", close);
       /**

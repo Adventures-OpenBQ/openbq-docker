@@ -202,5 +202,11 @@
     "rule": "generic-api-key",
     "content_sha256": "354df5fcef4afd8d40c00dd00b256e7d22506bf322e8a5e53167dc9c2ec6cb38",
     "reason": "Whole-file review: the flagged Sec-WebSocket-Key is the RFC6455 public sample nonce (decoded text: the sample nonce), not a credential; used only by the offline upgrade-rejection fixture. This revision changes only the default maxSockets expectation (4 to 24). Exact whole-file hash, path and rule only; no wildcard."
+  },
+  {
+    "path": "funnel-gateway/gateway.test.mjs",
+    "rule": "generic-api-key",
+    "content_sha256": "ac33793adf18b771396c907f82ec8f710896d01018df9ae7081a31f6a57ede63",
+    "reason": "Whole-file review: the flagged Sec-WebSocket-Key is the RFC6455 public sample nonce, not a credential; used only by the offline upgrade-rejection fixture, line unchanged. This revision only replaces the ticket-lease test with one asserting a ticketed socket outlives its ticket. Exact whole-file hash, path and rule only; no wildcard."
   }
 ]

@@ -2280,12 +2280,12 @@ test("chart stream: validated controls relay to named live-grid endpoint", async
   assert.equal(path,"/chart_stream_ws"); assert.deepEqual(messages,[CHART_CONTROL]);
   const closed=once(ws,"close"); ws.send(JSON.stringify({...CHART_CONTROL,type:"execute",source:"delete from ticks"})); await closed;
 });
-test("chart stream: ticket lease forces fresh authenticated admission",async t=>{
- const previewOrigin='https://charts-test.vercel.app';
- const {port}=await fixture(t,{previewOrigin});
- const signed=socketTicket(TOKEN,previewOrigin+CHART,Date.now()-29800);
- const {ws,status}=await wsConnect(port,{Host:HEADERS.Host,Origin:previewOrigin},CHART+'?ticket='+signed);
- assert.equal(status,101);
- const [code]=await once(ws,'close');
- assert.equal(code,4001);
+test("chart stream: a ticketed socket outlives its ticket", async t => {
+  const previewOrigin = "https://charts-test.vercel.app";
+  const {port} = await fixture(t, {previewOrigin});
+  const signed = socketTicket(TOKEN, previewOrigin+CHART, Date.now()-29800);
+  const {ws,status} = await wsConnect(port,{Host:HEADERS.Host,Origin:previewOrigin},CHART+"?ticket="+signed);
+  assert.equal(status,101); t.after(()=>ws.terminate());
+  await new Promise(resolve=>setTimeout(resolve,600));
+  assert.equal(ws.readyState,WebSocket.OPEN);
 });
