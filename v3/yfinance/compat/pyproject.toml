@@ -5,11 +5,11 @@ build-backend = "hatchling.build"
 
 [project]
 name = "openbq-yfinance-compat"
-version = "1.0.0"
+version = "1.0.1"
 description = "Compatibility routes for published OpenBQ Yahoo dashboards and service clients"
 requires-python = ">=3.12"
 license = "Apache-2.0"
-dependencies = ["openbb-yfinance==2.1.0", "yfinance==1.7.0", "openbb-core[pandas]==2.0.1"]
+dependencies = ["openbb-yfinance==2.1.0", "yfinance==1.8.0", "openbb-core[pandas]==2.0.1"]
 
 [tool.hatch.build.targets.wheel]
 packages = ["openbq_yfinance_compat"]
