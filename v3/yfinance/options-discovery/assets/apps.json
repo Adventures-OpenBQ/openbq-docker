@@ -1,0 +1,279 @@
+[
+  {
+    "name": "Yahoo Finance",
+    "img": "https://images-cdn3.welcomesoftware.com/assets/yahoo+finance.jpg/Zz0yNWFjNTk0NjlkMmQxMWVmYjhlNjFlYTY2MTI5N2IyNg==?width=800&height=448",
+    "img_dark": "https://images-cdn3.welcomesoftware.com/assets/yahoo+finance.jpg/Zz0yNWFjNTk0NjlkMmQxMWVmYjhlNjFlYTY2MTI5N2IyNg==?width=800&height=448",
+    "img_light": "https://images-cdn3.welcomesoftware.com/assets/yahoo+finance.jpg/Zz0yNWFjNTk0NjlkMmQxMWVmYjhlNjFlYTY2MTI5N2IyNg==?width=800&height=448",
+    "description": "Explore markets, assets, benchmarks, and news from Yahoo Finance. Use TradingView charts with live market updates to analyze and compare across the universe.",
+    "allowCustomization": true,
+    "tabs": {
+      "asset-overview": {
+        "id": "asset-overview",
+        "name": "Asset Overview",
+        "layout": [
+          {
+            "i": "yfinance_search_obb",
+            "x": 0,
+            "y": 2,
+            "w": 24,
+            "h": 12,
+            "state": {
+              "params": {
+                "query": "artificial intelligence"
+              },
+              "chartView": {
+                "enabled": false,
+                "chartType": "line"
+              },
+              "columnState": {
+                "default": {
+                  "columnPinning": {
+                    "leftColIds": [
+                      "symbol"
+                    ],
+                    "rightColIds": []
+                  },
+                  "columnOrder": {
+                    "orderedColIds": [
+                      "symbol",
+                      "name",
+                      "description",
+                      "exchange",
+                      "asset_type"
+                    ]
+                  }
+                }
+              }
+            },
+            "groups": [
+              "Symbol"
+            ]
+          },
+          {
+            "i": "yfinance_tv_widget_obb",
+            "x": 0,
+            "y": 44,
+            "w": 40,
+            "h": 20,
+            "state": {
+              "params": {
+                "symbol": "GOOG"
+              }
+            },
+            "groups": [
+              "Symbol"
+            ]
+          },
+          {
+            "i": "yfinance_asset_info_obb",
+            "x": 0,
+            "y": 14,
+            "w": 40,
+            "h": 30,
+            "state": {
+              "params": {
+                "symbol": "GOOG"
+              }
+            },
+            "groups": [
+              "Symbol"
+            ]
+          },
+          {
+            "i": "yfinance_news_obb",
+            "x": 24,
+            "y": 2,
+            "w": 16,
+            "h": 12,
+            "state": {
+              "params": {
+                "symbol": "GOOG",
+                "limit": "100"
+              }
+            },
+            "groups": [
+              "Symbol"
+            ]
+          }
+        ]
+      },
+      "screener": {
+        "id": "screener",
+        "name": "Screener",
+        "layout": [
+          {
+            "i": "yfinance_screener_builder_obb",
+            "x": 0,
+            "y": 0,
+            "w": 40,
+            "h": 25,
+            "state": {},
+            "groups": [
+              "Screener"
+            ]
+          }
+        ]
+      },
+      "options": {
+        "id": "options",
+        "name": "Options",
+        "layout": [
+          {
+            "i": "yfinance_derivatives_options_term_structure_custom_obb",
+            "x": 0,
+            "y": 0,
+            "w": 40,
+            "h": 16,
+            "state": {
+              "params": {
+                "symbol": "AAPL"
+              }
+            },
+            "groups": [
+              "Symbol"
+            ]
+          },
+          {
+            "i": "yfinance_derivatives_options_stats_custom_obb",
+            "x": 0,
+            "y": 16,
+            "w": 40,
+            "h": 16,
+            "state": {
+              "params": {
+                "symbol": "AAPL"
+              }
+            },
+            "groups": [
+              "Symbol"
+            ]
+          },
+          {
+            "i": "yfinance_derivatives_options_smile_custom_obb",
+            "x": 0,
+            "y": 32,
+            "w": 40,
+            "h": 16,
+            "state": {
+              "params": {
+                "symbol": "AAPL"
+              }
+            },
+            "groups": [
+              "Symbol"
+            ]
+          },
+          {
+            "i": "yfinance_derivatives_options_surface_custom_obb",
+            "x": 0,
+            "y": 48,
+            "w": 40,
+            "h": 20,
+            "state": {
+              "params": {
+                "symbol": "AAPL"
+              }
+            },
+            "groups": [
+              "Symbol"
+            ]
+          },
+          {
+            "i": "derivatives_options_chains_yfinance_obb",
+            "x": 0,
+            "y": 68,
+            "w": 40,
+            "h": 16,
+            "state": {
+              "params": {
+                "symbol": "AAPL"
+              }
+            },
+            "groups": [
+              "Symbol"
+            ]
+          },
+          {
+            "i": "yfinance_derivatives_options_straddle_custom_obb",
+            "x": 0,
+            "y": 84,
+            "w": 40,
+            "h": 12,
+            "state": {
+              "params": {
+                "symbol": "AAPL"
+              }
+            },
+            "groups": [
+              "Symbol"
+            ]
+          },
+          {
+            "i": "yfinance_derivatives_options_strangle_custom_obb",
+            "x": 0,
+            "y": 96,
+            "w": 40,
+            "h": 12,
+            "state": {
+              "params": {
+                "symbol": "AAPL"
+              }
+            },
+            "groups": [
+              "Symbol"
+            ]
+          },
+          {
+            "i": "yfinance_derivatives_options_spreads_custom_obb",
+            "x": 0,
+            "y": 108,
+            "w": 40,
+            "h": 12,
+            "state": {
+              "params": {
+                "symbol": "AAPL"
+              }
+            },
+            "groups": [
+              "Symbol"
+            ]
+          }
+        ]
+      },
+      "relative-rotation": {
+        "id": "relative-rotation",
+        "name": "Relative Rotation",
+        "layout": [
+          {
+            "i": "yfinance_rrg_obb",
+            "x": 0,
+            "y": 0,
+            "w": 40,
+            "h": 25
+          }
+        ]
+      }
+    },
+    "groups": [
+      {
+        "name": "Symbol",
+        "type": "param",
+        "paramName": "symbol",
+        "defaultValue": "AAPL"
+      },
+      {
+        "name": "Screener",
+        "type": "param",
+        "paramName": "config",
+        "defaultValue": null
+      }
+    ],
+    "mcp_servers": [
+      {
+        "name": "OpenBB Yahoo Finance",
+        "description": "Yahoo Finance market data (symbol search, price history, quotes, company profiles, screener) and TradingView chart control tools for this app.",
+        "url": "http://127.0.0.1:6900/api/v1/yfinance/mcp"
+      }
+    ]
+  }
+]

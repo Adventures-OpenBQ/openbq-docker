@@ -34,11 +34,13 @@ for params in [{'exchange': 'XXXX', 'year': 2026}, {'exchange': 'XNYS', 'year': 
 
 year_end = {'AAPL': datetime(2025, 9, 27, tzinfo=timezone.utc).timestamp(),
             'HD': datetime(2026, 2, 1, tzinfo=timezone.utc).timestamp()}
-fundamentals.ticker = lambda symbol: type('T', (), {'info': {'lastFiscalYearEnd': year_end[symbol]} if symbol in year_end else {}})()
+fundamentals.Ticker = lambda symbol: type('T', (), {'info': {'lastFiscalYearEnd': year_end[symbol]} if symbol in year_end else {}})()
+year_end.update({'EMPTY': None, 'BOOL': True, 'ZERO': 0, 'OUTSIDE': 1e30})
 for symbol, month in [('AAPL', 'September'), ('HD', 'January')]:
     r = client.get('/api/v1/fundamentals/fiscal_year_end', params={'symbol': symbol})
     assert r.status_code == 200 and r.json() == {'fiscalYearEnd': month}, r.text
-assert client.get('/api/v1/fundamentals/fiscal_year_end', params={'symbol': 'NOTATICKER'}).status_code == 404
+for symbol in ('NOTATICKER', 'EMPTY', 'BOOL', 'ZERO', 'OUTSIDE'):
+    assert client.get('/api/v1/fundamentals/fiscal_year_end', params={'symbol': symbol}).status_code == 404
 
 widgets = get_widgets_json(False, app.openapi(), [], app=app)
 for key in ('calendar_trading_v1_calendars_custom_obb', 'calendar_trading_v1_bundle_custom_obb'):

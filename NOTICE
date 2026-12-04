@@ -69,7 +69,10 @@ OpenBQ reference backend (https://github.com/openbq-org/backends-for-openbb, com
 Copyright (c) 2024 OpenBB. Licensed under the MIT License (examples/episode3/LICENSE.upstream).
 examples/episode3 assembles it at build time; the upstream code is not stored in this repository. The series additions in examples/episode3 are Copyright 2026 SecretoftheUniverse.com LLC, Apache-2.0.
 
-OpenBQ yfinance (v3/yfinance/source)
+Danglewood Yahoo Finance provider (dashboard API image)
+openbb-yfinance 2.1.0 by DeeLeeRamone and contributors, AGPL-3.0-only. Source: https://github.com/deeleeramone/openbb-danglewood/tree/9d36687db8d4fa19982a2579042e2845183ab366/providers/yfinance. The dashboard build attaches compatibility commands to the published provider; see v3/yfinance/attach_compat.py and v3/yfinance/compat/.
+
+Historical OpenBQ yfinance source (v3/yfinance/source)
 Copyright 2026 SecretoftheUniverse.com LLC, Apache-2.0; see v3/yfinance/source/NOTICE. It uses yfinance (Ran Aroussi and contributors, Apache-2.0) as a dependency.
 
 openbq-eodhd (v9/eodhd/source)
