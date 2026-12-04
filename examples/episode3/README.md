@@ -8,20 +8,27 @@ fixes from our tested reference recipe. Omni code execution (SQL, Python) is
 off unless `OPENBQ_OMNI_EXEC_ALLOWED` lists the language, e.g. `sql` or `sql,python`. The upstream MIT
 license is retained; the series additions are Apache-2.0.
 
-It advertises two apps and **74 cards** through `/apps.json`: the 70-card reference
-app and four configured pivot examples. Its actual registry contains **72 widgets**: 70 reference widgets plus two fictional example widgets;
-repeated reference cards reuse widget IDs. Every advertised card resolves locally.
-Two widgets supply deterministic fictional prices and null-handling rows.
+It advertises the reference app with **74 cards covering all 72 widget IDs**
+on the published upstream pin. The coverage tab adds the two fictional widgets,
+company-list example and raw Plotly example that were absent from the original
+catalog. Updated upstream catalogs retain their newer tabs; the Maps qualification
+catalog has 86 cards covering 84 IDs. That larger qualification catalog is separate
+from the published 72-widget source pin.
 
 The keyless market dashboard is a separate download at `/market-examples.apps.json`.
-It uses the original OpenBQ yfinance V5 extension and the current SEC widget ID
-from the ODP backend. `/bundle.apps.json` combines all three dashboards and **80
-cards** (70 + 4 + 6) for BDOBB's multi-backend file import. The reference catalog does not
-advertise unresolved ODP widgets as its own.
+It uses the original OpenBQ yfinance V5 extension and the SEC widget ID from ODP.
+`/bundle.apps.json` combines the reference and market dashboards: **80 cards**
+(74 + 6) on the published reference pin. Market examples remain plain tables in
+v3; analytical pivot examples arrive in v4.
 
-The "Onboarding App for Devs" entry in this directory's `apps.json` is upstream data and is never
-served: `assemble.py` keeps only the apps named "Episode 3*" from that file, and the reference app comes
-from the pinned upstream source (70 cards there; the copy here has 69).
+The reviewed MIT YouTube overlay from source commit `330c1cc` replaces the retired
+Open Data Platform video with “OpenBB - Full Demo”. Older saved selections still
+resolve through the module's alias. Assembly changes only the matching video
+default and coverage tab, preserving the pinned backend's other tabs and groups.
+`overlays/youtube-source.json` records the exact source and file hash. The upstream
+source pin stays unchanged and no unpublished Git commit is required by the build.
+The reviewed Vega module from commit `57092dd` parses date-only observations as
+local calendar days; `overlays/vega-source.json` records its source and hash.
 
 ## Build and run
 
@@ -35,17 +42,17 @@ docker compose -f docker-compose.yml -f docker-compose.v3.yml build
 docker compose -f docker-compose.yml -f docker-compose.v3.yml up -d
 ```
 
-The base stack builds ODP with our yfinance extension; the overlay adds the
-reference backend in its own container. The existing Tailscale sidecar forwards private HTTPS 443
+The overlay builds ODP with our yfinance extension and the reference backend in
+separate containers. The existing Tailscale sidecar forwards private HTTPS 443
 to ODP and private HTTPS 8443 to `openbq-reference`. No host ports are published,
 Funnel is disabled, and another Tailscale key is not required. The reference
 container runs as UID/GID 10001 with a read-only filesystem and a temporary
 scratch filesystem. It has no account database or provider credentials.
 
 Connect the reference endpoint `https://openbq.YOUR-TAILNET.ts.net:8443` and the
-ODP endpoint `https://openbq.YOUR-TAILNET.ts.net`. In this BDOBB v3 build, download
-`/bundle.apps.json` and use My Dashboards → Import apps.json. Frontends with an
-Apps catalog can discover the reference service's self-contained `/apps.json`.
+ODP endpoint `https://openbq.YOUR-TAILNET.ts.net`. BDOBB's **Apps** row lists the reference
+service's self-contained `/apps.json`; `/bundle.apps.json` is the same set plus the
+market examples, for My Dashboards → Import apps.json.
 Workspace accounts and the Episode 2 installation are not required.
 
 ```sh
@@ -55,30 +62,15 @@ python3 scripts/verify-reference.py https://openbq.YOUR-TAILNET.ts.net:8443
 Keep actual origins in ignored `v3.env`. Cross-origin permission is separate
 from network reachability or backend authentication.
 
-## Arithmetic checks
+## Pivot examples (v4)
 
-The monthly example groups Asset before Date to avoid combining issuers, then
-buckets Date by Month. AAA January OHLC is 10 / 15 / 9 / 14 and volume Sum is
-300. AAA volume Mean is 200 and Count 3. BBB volume Mean is 50 and Count 1.
-Its February volume is null. The null-only AAA value group has blank Mean and
-Count 0; BBB value Mean is 15, Sum 30 and Count 2. These are fictional rows,
-not captured market data.
+The fictional price and null rows, and the pivot configuration of the market examples'
+statement cards, belong to BDOBB's v4 `pivot-v1` extension. In v3 the market examples
+open as plain tables, and the Pivot examples app is not served.
 
-The original yfinance statement routes return long-form `line_item`/`value`
-rows. The moved financial cards group `line_item`, split by `date`, and use
-First for `value`. This is the generic pivot engine; it does not claim the
-legacy dedicated Statement view or automatic fiscal-quarter headings.
-Yahoo data availability and rate limits remain external to our container tests.
+## Branding
 
-## Interchange and branding
-
-The BDOBB `pivot-v1` extension preserves row/column groups, buckets, aggregations,
-ordered measures, fold state and pivot column order through export/import and
-local save/reload. Malformed or unsupported configurations refuse import. Other
-table presentation settings remain local. Unmodified Workspace is not certified
-to preserve this extension.
-
-The two Episode 3 entries embed the existing BDOBB square logo in `img`,
+The Episode 3 entry embeds the existing BDOBB square logo in `img`,
 `img_dark` and `img_light`. The SVG is also served at `/assets/bdobb-logo.svg`.
 Downloads retain their image without a hostname or external image host. The
 upstream reference app keeps its original branding.
@@ -87,7 +79,7 @@ upstream reference app keeps its original branding.
 
 `source.json` pins the upstream commit. `assemble.py` refuses a wrong revision,
 a dirty source checkout, or an existing output directory. It copies the reference
-source and assets, applies the recorded patches, and constructs the two catalogs.
+source and assets, applies the recorded patches, and constructs the catalogs.
 `requirements.lock` records the resolved Python 3.12 dependency versions; the
 Python base is pinned by digest. This is a version lock, not a claim of byte-identical
 builds across dependency artifacts or Debian package repositories.
@@ -98,3 +90,22 @@ refused unless allowed. It
 also imports the application as the actual non-root runtime UID. Native BDOBB
 quit/reopen, live Yahoo/SEC requests and private HTTPS acceptance are separate
 checks before a v3.0.0 release claim.
+
+
+### Updated reference variant
+
+The default recipe retains the published 72-widget source pin and its 74-card reference app.
+To also check the newer reference, build this directory with both
+`--build-arg REF_SOURCE_MANIFEST=source.updated.json` and
+`--build-arg REF_BACKEND_REF=f4feda902a60df9ef8b89ba8304d9bedcdbcb713`.
+That public revision is the unmerged reference PR 1 variant: 84 widgets, 86 reference cards,
+and 92 cards with the Episode 3 app. The assembler rejects a selected manifest whose pin
+matches neither the actual clean source checkout nor the requested build ref. It ships
+the selected provenance as `/app/source.json`; selecting a variant does not change the
+published default. Both variants include the same reviewed video, Vega date-parser,
+CORS/PDF and four missing-example fixes. Run `scripts/verify-reference.py URL --profile updated`
+for the updated variant; the default HTTP verification profile remains `published`.
+
+The reviewed Plotly overlay puts the Returns/Transactions legend above its dual-axis chart so right-axis ticks and title remain readable in narrow cards. It keeps the upstream figure data and uses the same locked Plotly dependency.
+
+V4 carry note: retain the existing four-card Pivot app alongside the cumulative reference cards. Published72 widgets resolve78 reference/Pivot cards and84 combined cards; updated84 widgets resolve90 reference/Pivot cards and96 combined cards. The market examples remain a separate six-card app. V3-only layout-extension restrictions do not apply to the preserved V4 Pivot app.

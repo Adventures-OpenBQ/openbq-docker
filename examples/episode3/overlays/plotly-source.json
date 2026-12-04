@@ -1,0 +1,10 @@
+{
+  "repository": "https://github.com/openbq-org/backends-for-openbb.git",
+  "base_commit": "f4feda902a60df9ef8b89ba8304d9bedcdbcb713",
+  "overlay_commit": "ceabb8c16ed3b2b480ce2b5e1f9bc9274f0c4094",
+  "path": "getting-started/reference-backend/widgets_plotly_chart.py",
+  "license": "MIT",
+  "sha256": "6888be54955c82d2db215512590967b8f95dc27b27cb8642b5a59705865e35da",
+  "scope": "Only get_plotly_chart legend moves above plot; no host renderer or dependency changes",
+  "review_evidence": "follow-up-validation/plotly-dual-axis/measures.json"
+}

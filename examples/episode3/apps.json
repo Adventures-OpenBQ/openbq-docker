@@ -1042,6 +1042,44 @@
             "groups": []
           }
         ]
+      },
+      "reference-coverage": {
+        "id": "reference-coverage",
+        "name": "Reference coverage",
+        "layout": [
+          {
+            "i": "company_list",
+            "x": 0,
+            "y": 0,
+            "w": 40,
+            "h": 20,
+            "groups": []
+          },
+          {
+            "i": "openbq_demo_nulls",
+            "x": 0,
+            "y": 20,
+            "w": 40,
+            "h": 20,
+            "groups": []
+          },
+          {
+            "i": "openbq_demo_prices",
+            "x": 0,
+            "y": 40,
+            "w": 40,
+            "h": 20,
+            "groups": []
+          },
+          {
+            "i": "plotly_chart_with_raw_data",
+            "x": 0,
+            "y": 60,
+            "w": 40,
+            "h": 20,
+            "groups": []
+          }
+        ]
       }
     },
     "groups": [

@@ -1,0 +1,8 @@
+{
+  "repository": "https://github.com/openbq-org/backends-for-openbb",
+  "commit": "57092dd8c5ceac78d317ec1c1c11b48555a16255",
+  "path": "getting-started/reference-backend/widgets_vegalite.py",
+  "sha256": "9e9a8c4cd1e10e150446bb375c3c489f71ef648991901ac0a83ed140e91dd4d3",
+  "license": "MIT",
+  "scope": "Interpret date-only observations as local calendar days; original/date module comparison has one changed data.format.parse.date line"
+}
