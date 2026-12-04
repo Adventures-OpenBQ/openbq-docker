@@ -706,5 +706,11 @@
     "rule": "generic-api-key",
     "content_sha256": "7fc79f46f44afdb8392851b5409e2f03fc1e14a6e2c7c8d37bc4badcc37019eb",
     "reason": "Exact CPython 3.12 bytecode from independently matched public wheel source. Regeneration without executing vendor code reproduces the complete recursive code object at the installed path. The same public parser/example rule was reviewed previously; this exception binds only this exact normalized file and rule."
+  },
+  {
+    "path": "provider-fixes/original-sha256.json",
+    "rule": "generic-api-key",
+    "content_sha256": "509131e36fd832f8ab4c485361bc9d4ab33af6a4c4dae2551296bdc7f94c84d7",
+    "reason": "All 154 entries are package source hashes or null for new files. The only added entry is the verified SHA256 of the installed openbb-imf 3.0.0 PortWatch chart module. Existing OpenAPI and other source digests are unchanged."
   }
 ]
