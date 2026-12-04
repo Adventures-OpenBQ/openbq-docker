@@ -167,3 +167,34 @@ def test_invalid_outgoing_frame_does_not_consume_queue_budget():
         connection.enqueue(frame)
     assert connection.bytes == connection.service.pending_bytes == 0
     assert not connection.pending and connection.queue.empty()
+
+
+def test_valid_tick_does_not_raise_a_schema_mismatch_per_item():
+    import sys
+    from app import chart_stream_validation as validators
+
+    frame = copy.deepcopy(next(f for f in FRAMES if f["type"] == "snapshot_chunk"))
+    tick = frame["items"][0]
+    assert "tick_id" in tick
+    filename = validators.__file__
+
+    def failures(count):
+        exceptions = []
+
+        def observe(call_frame, event, arg):
+            if call_frame.f_code.co_filename != filename:
+                return None
+            if event == "exception" and arg[0] is ValueError:
+                exceptions.append(arg[1])
+            return observe
+
+        frame["items"] = [tick] * count
+        previous = sys.gettrace()
+        sys.settrace(observe)
+        try:
+            validators.validate_outgoing_frame(frame)
+        finally:
+            sys.settrace(previous)
+        return len(exceptions)
+
+    assert failures(32) == failures(1)
