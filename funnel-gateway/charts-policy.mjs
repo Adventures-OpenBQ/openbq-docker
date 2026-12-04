@@ -49,6 +49,9 @@ const ROUTES = [
   ["GET", exact(`/charts/${ID}/snapshot\\.png`), ["width", "height", "theme"], "png"],
   ["GET", exact(`/charts/${ID}/snapshots/${ID}\\.png`), [], "png"],
   ["GET", /^\/series$/, SERIES, "json"],
+  // The arts_chart card's endpoint (FINOS core:data:query): its query is the card's params, its
+  // body {op, args} is not read here -- arts-charts refuses an operation outside its closed set.
+  ["POST", /^\/series$/, [...SERIES, "indicators", "macro", "chart_id"], "json"],
   ["GET", /^\/ta_registry$/, [], "json"],
   ["GET", /^\/ta_macros$/, [], "json"],
   ["GET", /^\/ta_snapshot$/, [...STUDY, "fresh"], "json"],
@@ -86,17 +89,22 @@ export function chartsTokenRoute(url, method) {
   return route && (method === "POST" || url.searchParams.has("t")) ? route : null;
 }
 
+// The sockets a ticket or the machine path may open: the study socket, whose query is
+// /ta_snapshot's grammar minus `fresh` (exactly the keys it reads), and the arts_chart card's
+// combined stream (FINOS core:data:stream), whose query is the card's params -- the same keys
+// plus `chart_id`.
+const SOCKETS = [["GET", /^\/ta_series_ws$/, STUDY, "socket"],
+                 ["GET", /^\/arts_chart_ws$/, [...STUDY, "chart_id"], "socket"]];
+
 /**
- * The study socket a ticket (web preview or /charts/ws_ticket) or the machine path may open:
- * /ta_series_ws, push-only, its query the whole subscription. Same contract as policy.mjs'
- * socketTarget: the canonical target, or null. The query takes /ta_snapshot's grammar minus
- * `fresh`, because the socket reads exactly those keys.
+ * A chart socket, push-only, its query the whole subscription. Same contract as policy.mjs'
+ * socketTarget: the canonical target, or null.
  */
 export function chartsSocketTarget(raw, origin) {
   if (typeof raw !== "string" || !raw.startsWith("/") || raw.startsWith("//")) return null;
   let url; try { url = new URL(raw, origin); } catch { return null; }
-  if (url.origin !== origin || url.hash || url.pathname !== "/ta_series_ws") return null;
-  return match([["GET", /^\/ta_series_ws$/, STUDY, "socket"]], url, "GET")?.path ?? null;
+  if (url.origin !== origin || url.hash) return null;
+  return match(SOCKETS, url, "GET")?.path ?? null;
 }
 
 /** Only known semantic statuses survive the relay. */

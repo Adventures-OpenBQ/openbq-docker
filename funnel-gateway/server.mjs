@@ -1275,7 +1275,7 @@ export function createGateway(config, { requestJson = getJson, openNews = connec
     const ta = route === "/grid/ta_chart_ws";
     const grid = chart || ta || route === "/grid/live_grid_ws";
     const ref = route === "/ref/live_grid_ws";
-    const charts = route === "/ta_series_ws";
+    const charts = route === "/ta_series_ws" || route === "/arts_chart_ws";
     // Nothing to subscribe to: the operator has approved no feeds, so there is no wire socket
     // to open. 503, not 404 -- the route exists, the upstream is simply not configured, which
     // is what verify.mjs's own probe distinguishes. The grid has the same state here: on

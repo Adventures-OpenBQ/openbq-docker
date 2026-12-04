@@ -47,6 +47,17 @@ test("every listed /charts route is admitted exactly, with its query keys", () =
   assert.equal(chartsRoute(u(`/inbox/${id}/read`), "POST").body, false);
 });
 
+test("POST /series, the card's core:data:query endpoint, is admitted with the card's params and a body", () => {
+  for (const path of ["/series?symbol=AAPL&interval=1d&start=2026-10-01&end=2026-10-02&provider=yfinance&session=regular",
+    `/series?symbol=AAPL&interval=1d&indicators=sma:period=20,rsi:period=14&macro=none&chart_id=${id}`]) {
+    const route = chartsRoute(u(path), "POST");
+    assert.deepEqual(route, { method: "POST", kind: "json", body: true, path: u(path).pathname + "?" + u(path).searchParams.toString() });
+  }
+  // The body is not the door's to read: the chart server refuses an unknown operation.
+  for (const path of ["/series?symbol=AAPL&symbol=MSFT", "/series?fresh=true", "/series?macro=a%20b", "/series/"])
+    assert.equal(chartsRoute(u(path), "POST"), null, path);
+});
+
 test("unlisted routes, methods, keys, values and path tricks are refused", () => {
   for (const [method, path] of [
     ["GET", "/charts/"], ["GET", `/charts/${id}/`], ["GET", `/charts/${"abcdefab-abcd-4bcd-8bcd-abcdefabcdef".toUpperCase()}`], ["GET", "/charts/not-a-uuid"],
@@ -90,6 +101,43 @@ test("the study socket's target is /ta_snapshot's grammar without fresh", () => 
                      "/ta_%73eries_ws", "/grid/ta_chart_ws", "/ta_series_ws#x", "https://evil.test/ta_series_ws", 7]) {
     assert.equal(chartsSocketTarget(raw, ORIGIN), null, String(raw));
   }
+});
+
+test("the card's combined socket takes the card's params, the study grammar plus chart_id", () => {
+  const query = `symbol=AAPL&interval=1d&indicators=sma:period=20,rsi:period=14&macro=none&chart_id=${id}`;
+  assert.equal(chartsSocketTarget(`/arts_chart_ws?${query}`, ORIGIN),
+               "/arts_chart_ws?" + new URLSearchParams(query).toString());
+  assert.equal(chartsSocketTarget("/arts_chart_ws?symbol=AAPL&start=2026-01-01&provider=yfinance&session=regular", ORIGIN),
+               "/arts_chart_ws?symbol=AAPL&start=2026-01-01&provider=yfinance&session=regular");
+  // The study socket stays, and is not widened to the card's chart_id.
+  assert.equal(chartsSocketTarget("/ta_series_ws?symbol=AAPL", ORIGIN), "/ta_series_ws?symbol=AAPL");
+  assert.equal(chartsSocketTarget(`/ta_series_ws?chart_id=${id}`, ORIGIN), null);
+  for (const raw of ["/arts_chart_ws?fresh=true", "/arts_chart_ws?chart_id=x", "/arts_chart_ws?symbol=A&symbol=B",
+                     "/arts_chart_ws/", "//arts_chart_ws", "/arts_chart_wsx", "/grid/arts_chart_ws", "/arts_chart_ws#x"]) {
+    assert.equal(chartsSocketTarget(raw, ORIGIN), null, raw);
+  }
+});
+
+test("the combined socket: pair injected, push-only, and a desktop ticket opens it", async t => {
+  const heard = [];
+  const wss = new WebSocketServer({ port: 0, host: "127.0.0.1" }); await once(wss, "listening");
+  wss.on("connection", (socket, req) => { heard.push(req); socket.send('{"kind":"candles","type":"snapshot","candles":[]}'); });
+  t.after(() => new Promise(r => wss.close(r)));
+  const gateway = createGateway({ ...validateConfig({ ...settings, charts: true }, secrets), chartsOrigin: "http://127.0.0.1:" + wss.address().port });
+  await listen(gateway); t.after(() => gateway.closeGateway()); const port = gateway.address().port;
+  const target = "/arts_chart_ws?symbol=AAPL&interval=1d";
+  const client = new WebSocket(`ws://127.0.0.1:${port}${target}`,
+    { headers: { host: new URL(ORIGIN).host, authorization: "Bearer " + token, origin: ORIGIN } });
+  const [data] = await once(client, "message");
+  assert.equal(JSON.parse(data).kind, "candles");
+  assert.equal(heard[0].headers.authorization, PAIR); assert.equal(heard[0].url, target);
+  client.send("{}"); await once(client, "close");  // receive-only: a client frame closes the relay
+  const { ticket } = JSON.parse((await call(port, "/charts/ws_ticket?target=" + encodeURIComponent(target),
+    { headers: { origin: "tauri://localhost" } })).body);
+  const ticketed = new WebSocket(`ws://127.0.0.1:${port}${target}&ticket=${ticket}`,
+    { headers: { host: new URL(ORIGIN).host, origin: "tauri://localhost" } });
+  await once(ticketed, "message"); ticketed.close();
+  assert.equal(heard[1].headers.authorization, PAIR); assert.equal(heard[1].url, target);  // no lease, no ticket upstream
 });
 
 test("charts is an explicit boolean with a fixed origin", () => {
