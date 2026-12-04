@@ -1,0 +1,6 @@
+{
+  "repository": "https://github.com/openbq-org/backends-for-openbb.git",
+  "commit": "f4feda902a60df9ef8b89ba8304d9bedcdbcb713",
+  "directory": "getting-started/reference-backend",
+  "license": "MIT"
+}

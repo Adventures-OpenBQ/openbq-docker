@@ -1,11 +1,11 @@
 {
   "repository": "https://github.com/Adventures-OpenBQ/bdobb",
-  "revision": "273b0ccd8656864467ff48f58861db3fbaff81d0",
-  "tree": "186532a15b4a51237900345a815da23b4110297c",
+  "revision": "f6e606da06a216140166a1119050cd6156d0f463",
+  "tree": "d53ff384c14695aeaa56483581150111438b20e8",
   "dockerfileSha256": "e3a9e2cd0cd5d96d8be057f2084f14566180b5f89f09ff913b6ffaa3784a2fe4",
   "rust": "1.98.1",
   "node": "26.10.0",
   "icu": "78.3",
   "xlsx": "0.20.3",
-  "qualification_state": "SOURCE_PIN_VERIFIED_PAIRED_V8_IMAGE_AND_RUNTIME_QUALIFICATION_PENDING"
+  "qualification_state": "LOCAL_COMPLETED_V8_CLIENT_PIN_IMAGE_INPUT_COMPARISON_AND_RUNTIME_QUALIFICATION_PENDING_PUBLICATION_REQUIRED"
 }

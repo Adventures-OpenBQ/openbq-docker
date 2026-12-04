@@ -6,9 +6,10 @@ and Dockerfile hash. Readers build the service from that public source; no autho
 GitHub login or prebuilt application image is required. Public upstream base images
 and package registries are required.
 
-The table source is pinned to V8 client `273b0ccd8656864467ff48f58861db3fbaff81d0`
-and Git tree `186532a15b4a51237900345a815da23b4110297c`. Paired V8 image and
-runtime qualification remain pending. Earlier cached images retain their original
+The table source is pinned to V8 client `f6e606da06a216140166a1119050cd6156d0f463`
+and Git tree `d53ff384c14695aeaa56483581150111438b20e8`. Paired V8 image and
+runtime qualification remain pending. This local completed-client pin must be published
+before anonymous reader commands qualify for a release. Earlier cached images retain their original
 source identity; the new pin does not relabel or qualify those images.
 
 From this Docker checkout, first obtain the exact locked source anonymously:
