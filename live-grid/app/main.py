@@ -550,7 +550,10 @@ def create_app(*, api_key: str | None = None, seed_client=None, client_factory=N
             return bars, meta
         return await fetch_history(symbol, interval, start, end, provider)
 
-    day_service = DayCharts(day_history, day_metadata)
+    from app.gapfill import recent_minutes
+
+    day_service = DayCharts(day_history, day_metadata,
+                            recent_us_minutes=(lambda symbol: recent_minutes(symbol, key)) if key else None)
     app.state.day_charts = day_service
 
     @app.get("/day_charts")
