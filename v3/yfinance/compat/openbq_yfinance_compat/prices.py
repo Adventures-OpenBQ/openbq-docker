@@ -117,6 +117,8 @@ class HistoricalFetcher(Fetcher[HistoricalQuery, list[HistoricalData]]):
                         "adjusted_close": "Adj Close",
                     }.items()
                 }
+                if row["close"] is None:
+                    continue  # Yahoo can append an unsettled placeholder bar.
                 # Daily-and-up bars are exchange-local midnight; send the calendar date so no client shifts the day.
                 row.update(
                     symbol=symbol,

@@ -70,18 +70,18 @@ RUN python -m pip wheel --no-deps --no-build-isolation --wheel-dir /wheels /rout
 
 FROM api AS v3
 COPY v3/yfinance/requirements.extra.lock /tmp/yfinance-extra.lock
-COPY --from=yfinance-build /wheels/openbq_yfinance_compat-1.0.1-py3-none-any.whl /tmp/
+COPY --from=yfinance-build /wheels/openbq_yfinance_compat-1.0.2-py3-none-any.whl /tmp/
 COPY key-maint/LICENSE /usr/share/doc/openbb-yfinance/COPYING
 COPY v3/yfinance/source.json v3/yfinance/attach_compat.py /usr/share/doc/openbb-yfinance/
 COPY v3/yfinance/compat /usr/share/doc/openbb-yfinance/compat
 RUN python -m pip install --no-deps -r /tmp/yfinance-extra.lock \
-    && python -m pip install --no-deps /tmp/openbq_yfinance_compat-1.0.1-py3-none-any.whl \
+    && python -m pip install --no-deps /tmp/openbq_yfinance_compat-1.0.2-py3-none-any.whl \
     && python /usr/share/doc/openbb-yfinance/attach_compat.py \
     && python -m pip check && cd / && openbb-build
 COPY v3/yfinance/verify.py /tmp/verify-yfinance.py
 COPY v3/yfinance/test_news_transport.py /tmp/test-news-transport.py
 RUN python /tmp/verify-yfinance.py && python /tmp/test-news-transport.py \
-    && rm /tmp/verify-yfinance.py /tmp/test-news-transport.py /tmp/openbq_yfinance_compat-1.0.1-py3-none-any.whl
+    && rm /tmp/verify-yfinance.py /tmp/test-news-transport.py /tmp/openbq_yfinance_compat-1.0.2-py3-none-any.whl
 COPY v3/openbq_settings.py /usr/local/lib/python3.12/site-packages/openbq_settings.py
 # v4: BDOBB trading-calendar and fiscal-year-end routes (exchange_calendars is pinned in requirements.lock).
 COPY --from=yfinance-build /wheels/openbq_routes-4.0.0-py3-none-any.whl /tmp/openbq_routes-4.0.0-py3-none-any.whl

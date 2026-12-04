@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "openbq-yfinance-compat"
-version = "1.0.1"
+version = "1.0.2"
 description = "Compatibility routes for published OpenBQ Yahoo dashboards and service clients"
 requires-python = ">=3.12"
 license = "Apache-2.0"
