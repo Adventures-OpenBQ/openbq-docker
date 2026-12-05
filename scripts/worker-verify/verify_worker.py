@@ -1,6 +1,6 @@
 # Copyright 2026 SecretoftheUniverse.com LLC. Licensed under the Apache License, Version 2.0.
 # SPDX-License-Identifier: Apache-2.0
-"""Run inside openbq-worker:6.0.0 on the verify project's bridge (verify-worker.sh): the widget
+"""Run inside openbq-worker:8.0.0 on the verify project's bridge (verify-worker.sh): the widget
 firing path end to end against the fakes. The probe rows are set BEFORE the watch exists, so the
 first look (the worker's next pass, <= 15 s) fires it; a second look is WIDGET_LOOK = 5 min away."""
 import json

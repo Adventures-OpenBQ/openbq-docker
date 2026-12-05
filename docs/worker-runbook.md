@@ -10,8 +10,8 @@ DC="docker compose -f docker-compose.yml -f docker-compose.worker.yml --profile 
 
 ## 1. Build
 
-The image `openbq-worker:6.0.0` is built locally from the openbq-worker source
-(`docker build -t openbq-worker:6.0.0 <path to the openbq-worker checkout>`) and is never pulled (`pull_policy: never`). Build it before step 4. Build from branch `claude/widget-provider` or later: an image built before the widget provider exits with "nothing to watch".
+The image `openbq-worker:8.0.0` is built locally from the openbq-worker source
+(`docker build -t openbq-worker:8.0.0 <path to the openbq-worker checkout>`) and is never pulled (`pull_policy: never`). Build it before step 4. Build from branch `claude/widget-provider` or later: an image built before the widget provider exits with "nothing to watch".
 
 ## 2. Settings
 
@@ -75,7 +75,7 @@ $DC up -d openbq-worker-api openbq-worker ntfy
 
 `depends_on` brings up the stack's openbq-api if it is not running. That is the base file's
 service, so the base stack must already be set up in this checkout (`ts.env` present, the
-`openbq-local:6.0.0` image built or pulled); without `ts.env` compose refuses the base file.
+`openbq-local:8.0.0` image built or pulled); without `ts.env` compose refuses the base file.
 
 ### Trying the worker without the base stack
 
