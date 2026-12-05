@@ -1,5 +1,6 @@
 // Copyright 2026 SecretoftheUniverse.com LLC. Licensed under the Business Source License 1.1.
 // SPDX-License-Identifier: BUSL-1.1
+import { sharedPrefix } from "./derived";
 import { measureSeriesUpdate, type SeriesUpdateResult } from "./renderMetrics";
 
 type Point = Record<string, unknown>;
@@ -22,6 +23,8 @@ const time = (point: unknown): number | undefined =>
  * Keep private point snapshots so even a caller mutating its previous array is detected.
  * Tail updates copy only changed/new points. The retained prefix is compared point by point, except
  * that a FROZEN point handed back by the same reference is skipped: it cannot have changed (derived.ts).
+ * Likewise the very frozen array it was handed last time is skipped without reading a point, and an
+ * array recorded as sharing a prefix with that frozen array (derived.ts sharedPrefix) is read from there.
  */
 export function createSeriesUpdater(
   setData: (data: readonly unknown[]) => void, update: (point: unknown) => void,
@@ -29,18 +32,25 @@ export function createSeriesUpdater(
   let previous: unknown[] | undefined;
   // The caller's own point objects, beside the snapshots, for the frozen-reference skip.
   let held: unknown[] = [];
+  let heldArray: readonly unknown[] | undefined;
   return data => measureSeriesUpdate(() => {
-    let compared = 0;
+    let compared = 0, visited = 0;
+    if (data === heldArray && Object.isFrozen(data)) return { mode: "skip", pointsSubmitted: 0, pointsCompared: 0, pointsVisited: 0 };
+    const link = sharedPrefix.get(data);
+    const shared = link !== undefined && link.base === heldArray && Object.isFrozen(heldArray) ? link.from : 0;
+    heldArray = data;
     const replace = (): SeriesUpdateResult => {
       setData(data);
       previous = data.map(snapshot);
       held = [...data];
-      return { mode: "replace", pointsSubmitted: data.length, pointsCompared: compared };
+      return { mode: "replace", pointsSubmitted: data.length, pointsCompared: compared, pointsVisited: visited };
     };
     try {
       if (previous === undefined || data.length < previous.length) return replace();
-      let first = 0;
+      // Before `shared`, the points are the held frozen array's own: not read at all.
+      let first = Math.min(shared, previous.length);
       while (first < previous.length) {
+        visited++;
         const point = data[first];
         if (!(point === held[first] && Object.isFrozen(point))) {
           compared++;
@@ -49,7 +59,7 @@ export function createSeriesUpdater(
         first++;
       }
       if (first === previous.length && first === data.length) {
-        return { mode: "skip", pointsSubmitted: 0, pointsCompared: compared };
+        return { mode: "skip", pointsSubmitted: 0, pointsCompared: compared, pointsVisited: visited };
       }
       // A changed point before the old last, or a changed time/shape at that last point,
       // can be a repaint, a window reset or a removed style. update() cannot safely express it.
@@ -75,10 +85,11 @@ export function createSeriesUpdater(
         previous[i] = retained;
         held[i] = data[i];
       }
-      return { mode: "tail", pointsSubmitted: data.length - first, pointsCompared: compared };
+      return { mode: "tail", pointsSubmitted: data.length - first, pointsCompared: compared, pointsVisited: visited };
     } catch (error) {
       // An interrupted series write must seed fully on retry, not replay older tail points.
       previous = undefined;
+      heldArray = undefined;
       throw error;
     }
   });

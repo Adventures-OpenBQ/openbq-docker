@@ -52,7 +52,7 @@ import { formatDelta, formatPrice, priceDecimals } from "../../lib/chart/formats
 import { chartSummary } from "../../lib/chart/summary";
 import { buildChartSpec, parseChartSpec, specJson } from "../../lib/chart/chartSpec";
 import { DEFAULT_PANELS_TEXT, encodePanels, parsePanels, scaleOrder } from "../../lib/chart/panels";
-import { closeData, keptPoints, ohlcData, performanceData, volumeData } from "../../lib/chart/derived";
+import { closeData, keptPoints, mapTail, ohlcData, performanceData, sharedPrefix, tailSince, volumeData, type MappedSlot } from "../../lib/chart/derived";
 import { createSeriesUpdater } from "../../lib/chart/seriesUpdates";
 import {
   GROUP_PREFIX, MAX_LIST, SERIES_TYPE_LABELS, bareStudyExpr, indicatorsFromSeries, migrateChart, parseSymbolList,
@@ -413,8 +413,6 @@ function ChartCard({
    */
   const priceSide = useRef<"left" | "right">("right");
   const seeded = useRef(false);
-  /** The spine's whitespace points by time, kept across passes so the series updater need not compare them. */
-  const spinePoints = useRef(new Map<number, Readonly<{ time: number }>>());
   // The legend's setter, registered by <Legend> on mount. Called from the
   // crosshair handler and the candle effect; never React state here, for the
   // reason the old DOM write existed: a crosshair move fires per pixel and
@@ -703,10 +701,24 @@ function ChartCard({
   // Identity is kept when the filter is off -- `candles` keys the effects.
   const polled = httpBars ? cardBars.candles : (liveBars ?? tick.candles);
   // A young tick store's snapshot is minutes long: the history older than its first bar stays in front of it.
+  // The history part is kept while the poll and the stream's first bar stand, and the merge records
+  // how much of the last merge it shares (sharedPrefix), so a delta's work downstream is its tail.
+  const lastMerge = useRef<{ polled: Candle[]; first: number; history: Candle[]; stream: Candle[]; out: Candle[] } | null>(null);
   const allCandles = useMemo(() => {
     if (!streamed) return polled;
-    const first = streamView.candles![0].time;
-    return [...polled.filter((c) => c.time < first), ...streamView.candles!];
+    const stream = streamView.candles!;
+    const first = stream[0].time;
+    const last = lastMerge.current;
+    const kept = last !== null && last.polled === polled && last.first === first;
+    const history = kept ? last.history : polled.filter((c) => c.time < first);
+    const out = [...history, ...stream];
+    if (kept) {
+      let same = 0;
+      while (same < Math.min(last.stream.length, stream.length) && last.stream[same] === stream[same]) same++;
+      sharedPrefix.set(out, { base: last.out, from: history.length + same });
+    }
+    lastMerge.current = { polled, first, history, stream, out };
+    return out;
   }, [streamed, streamView.candles, polled]);
   // True once history and stream are drawn together; its first such render owes the view one fit (below).
   const mergedHistory = streamed && (polled[0]?.time ?? Infinity) < streamView.candles![0].time;
@@ -1337,7 +1349,32 @@ function ChartCard({
    * every panel ends up with exactly this set, because a panel's own series
    * times are always a subset of it.
    */
+  // The last spine, handed back while its times are unchanged: a study delta that brings no new
+  // instant then leaves the price pass (keyed on it) alone.
+  const lastSpine = useRef<number[]>([]);
+  // What that spine was built from. A delta whose every changed input is linked to the last one
+  // (sharedPrefix) and brings no time the spine lacks leaves it as it is, without rebuilding the union.
+  const lastSpineIn = useRef<{ candles: Candle[]; panes: typeof panes; extraBars: typeof extraBars; times: Set<number> } | null>(null);
   const spineTimes = useMemo(() => {
+    const prev = lastSpineIn.current;
+    if (prev !== null && prev.extraBars === extraBars && prev.candles[0]?.time === candles[0]?.time
+        && prev.candles.at(-1)?.time === candles.at(-1)?.time) {
+      const lo = candles[0]?.time, hi = candles.at(-1)?.time;
+      const tails: (readonly { time: number }[] | null)[] = [tailSince(prev.candles, candles)];
+      if (panes !== prev.panes) {
+        if (panes.length !== prev.panes.length) tails.push(null);
+        else panes.forEach((pane, p) => {
+          const was = prev.panes[p].series;
+          if (pane.series.length !== was.length) tails.push(null);
+          else pane.series.forEach((line, i) => tails.push(tailSince(was[i].data, line.data)));
+        });
+      }
+      const known = (time: number) => prev.times.has(time) || (lo !== undefined && hi !== undefined && (time < lo || time > hi));
+      if (tails.every((tail) => tail !== null && tail.every((point) => known(point.time)))) {
+        lastSpineIn.current = { ...prev, candles, panes };
+        return lastSpine.current;
+      }
+    }
     const times = new Set<number>(candles.map((c) => c.time));
     /**
      * CLAMPED to the card's own bars (owner, 2026-09-27: "why does the x axis
@@ -1373,8 +1410,36 @@ function ChartCard({
     // list:2 has and list:1 lacks is on every panel too, clamped like the rest.
     for (const pane of panes) for (const line of pane.series) for (const point of line.data) add(point.time);
     for (const bars of extraBars.values()) for (const bar of bars) add(bar.time);
-    return [...times].sort((a, b) => a - b);
+    lastSpineIn.current = { candles, panes, extraBars, times };
+    const next = [...times].sort((a, b) => a - b);
+    const held = lastSpine.current;
+    if (next.length === held.length && next.every((time, i) => time === held[i])) return held;
+    return (lastSpine.current = next);
   }, [candles, panes, extraBars]);
+  // The spine's whitespace points, frozen, rebuilt only with the spine: the series updater then skips
+  // an unchanged spine outright. Points are kept by time across rebuilds (seriesUpdates.ts).
+  const spinePoints = useRef(new Map<number, Readonly<{ time: number }>>());
+  /** The price pass's per-series mappings, from one pass to the next. */
+  const mappedSlots = useRef(new Map<string, MappedSlot<never>>());
+  /** The study pass's per-line mappings, likewise. */
+  const studySlots = useRef(new Map<string, MappedSlot<Readonly<{ time: number; value: number }>, StudyPoint>>());
+  const lastSpinePoints = useRef<readonly Readonly<{ time: number }>[]>([]);
+  const spine = useMemo(() => {
+    const kept = new Map<number, Readonly<{ time: number }>>();
+    const points = Object.freeze(spineTimes.map((time) => {
+      const point = spinePoints.current.get(time) ?? Object.freeze({ time });
+      kept.set(time, point);
+      return point;
+    }));
+    spinePoints.current = kept;
+    // A bar opening adds a time at the end: the updater reads the spine from where the two differ.
+    const prev = lastSpinePoints.current;
+    let from = 0;
+    while (from < Math.min(prev.length, points.length) && prev[from] === points[from]) from++;
+    sharedPrefix.set(points, { base: prev, from });
+    lastSpinePoints.current = points;
+    return points;
+  }, [spineTimes]);
   // What the socket ACTUALLY served each instance from, keyed by the
   // instance's expression, for the strip's parity mark (studies addendum
   // §4): an eodhd instance the backend had to compute locally is marked
@@ -1450,7 +1515,7 @@ function ChartCard({
    */
   const labels = useRef(new Map<string, ReturnType<typeof createAxisLabel>>());
   /** The performance data last drawn, by series id, for the legend's reading. */
-  const perf = useRef(new Map<string, { time: number; value: number }[]>());
+  const perf = useRef(new Map<string, readonly { time: number; value: number }[]>());
   // The guide lines (studies addendum §6: RSI's 30/70, MACD's 0) drawn on
   // each own pane's first series, keyed by pane id. Held so the studies
   // effect can take the previous run's down before drawing the next.
@@ -1647,7 +1712,7 @@ function ChartCard({
 
   const place = useCallback((
     key: string, api: PanelApi, kind: string,
-    definition: SeriesDefinition<PlotSeriesType>, options: Record<string, unknown>, data: unknown[],
+    definition: SeriesDefinition<PlotSeriesType>, options: Record<string, unknown>, data: readonly unknown[],
   ): ISeriesApi<PlotSeriesType> => {
     const held = drawn.current.get(key);
     let line: ISeriesApi<PlotSeriesType>;
@@ -1728,12 +1793,20 @@ function ChartCard({
     const apis = panels.current;
     if (apis.length === 0) return;
     const wanted = new Set<string>();
+    // Each bar series' last mapping, kept by id and type so a delta maps only its tail (derived.ts mapTail).
+    const slots = new Map<string, MappedSlot<never>>();
+    const slot = <P,>(s: Series): MappedSlot<P> => {
+      const key = `${s.id}|${s.type}`;
+      const held = mappedSlots.current.get(key) ?? {};
+      slots.set(key, held);
+      return held as MappedSlot<P>;
+    };
     let price: ISeriesApi<PlotSeriesType> | null = null;
     let priceOn: "left" | "right" = "right";
     /** `place`, recording the key as one this pass still wants. */
     const draw = (
       key: string, api: PanelApi, kind: string,
-      definition: SeriesDefinition<PlotSeriesType>, options: Record<string, unknown>, data: unknown[],
+      definition: SeriesDefinition<PlotSeriesType>, options: Record<string, unknown>, data: readonly unknown[],
     ): ISeriesApi<PlotSeriesType> => {
       wanted.add(key);
       return place(key, api, kind, definition, options, data);
@@ -1790,13 +1863,6 @@ function ChartCard({
     // this whitespace after a series refilled from empty (bars that were still
     // loading) left lightweight-charts 5.0.8's time scale with no visible range,
     // and the panel painted nothing until a later pass (hand check 2026-11-14).
-    const keptSpine = new Map<number, Readonly<{ time: number }>>();
-    const spine = spineTimes.map((time) => {
-      const point = spinePoints.current.get(time) ?? Object.freeze({ time });
-      keptSpine.set(time, point);
-      return point;
-    });
-    spinePoints.current = keptSpine;
     for (const api of apis) {
       draw(`spine|${api.index}`, api, "spine", LineSeries, {
         visible: false, priceScaleId: "", lastValueVisible: false, priceLineVisible: false,
@@ -1826,18 +1892,18 @@ function ChartCard({
       const kind = `${s.type}|${s.side}`;
       let line: ISeriesApi<PlotSeriesType> | null = null;
       if (s.type === "candlestick") {
-        line = draw(s.id, api, kind, CandlestickSeries, { ...t.candles, ...onScale(s.side) }, ohlcData(bars));
+        line = draw(s.id, api, kind, CandlestickSeries, { ...t.candles, ...onScale(s.side) }, ohlcData(bars, slot(s)));
       } else if (s.type === "ohlc") {
         // Black-and-white bars (spec, Series): both directions the text
         // colour, thin, so the open and close ticks read as the reading and
         // the colour says nothing at all.
         line = draw(s.id, api, kind, BarSeries, {
           thinBars: true, upColor: t.bars, downColor: t.bars, ...onScale(s.side),
-        }, ohlcData(bars));
+        }, ohlcData(bars, slot(s)));
       } else if (s.type === "line") {
         line = draw(s.id, api, kind, LineSeries, {
           color: colour, lineWidth: widthOf(s), lineStyle: penOf(s), ...onScale(s.side), ...annotation(),
-        }, closeData(bars));
+        }, closeData(bars, slot(s)));
       } else if (s.type === "area") {
         line = draw(s.id, api, kind, AreaSeries, {
           lineColor: colour, lineStyle: penOf(s),
@@ -1846,14 +1912,14 @@ function ChartCard({
           // under the line rather than a block behind it.
           bottomColor: withAlpha(colour, 0),
           ...onScale(s.side), ...annotation(),
-        }, closeData(bars));
+        }, closeData(bars, slot(s)));
       } else if (s.type === "volume") {
         line = draw(s.id, api, kind, HistogramSeries, {
           priceFormat: { type: "volume" }, color: t.volume.up, ...onScale(s.side), ...annotation(),
           // Tinted per bar to its own direction at under half opacity
           // (spec §8.3), so the auction's shape reads without competing
           // with price.
-        }, volumeData(bars, t.volume.up, t.volume.down));
+        }, volumeData(bars, t.volume.up, t.volume.down, slot(s)));
       } else if (s.type === "performance") {
         // Left off entirely when its symbol or its anchor does not resolve
         // -- the chip carries the reason (see `performance` above), which is
@@ -1930,6 +1996,7 @@ function ChartCard({
       if (!wanted.has(id)) perf.current.delete(id);
     }
 
+    mappedSlots.current = slots;
     syncCrosshairSeries();
     settlePanels();
 
@@ -1946,7 +2013,7 @@ function ChartCard({
     // [candles, panes], so it changes when candles change (this effect already
     // re-ran then) plus when a study's times change, which is a socket push and
     // not a per-trade event.
-  }, [chartEpoch, series, candles, spineTimes, t, performance, extraBars, resolveWindowed, symbol, place, label, syncCrosshairSeries, settlePanels]);
+  }, [chartEpoch, series, candles, spine, t, performance, extraBars, resolveWindowed, symbol, place, label, syncCrosshairSeries, settlePanels]);
 
   /**
    * The studies, their pane guides and the band fills (v12.4.0). A separate
@@ -1961,7 +2028,7 @@ function ChartCard({
     const wanted = new Set<string>();
     const draw = (
       key: string, api: PanelApi, kind: string,
-      definition: SeriesDefinition<PlotSeriesType>, options: Record<string, unknown>, data: unknown[],
+      definition: SeriesDefinition<PlotSeriesType>, options: Record<string, unknown>, data: readonly unknown[],
     ): ISeriesApi<PlotSeriesType> => {
       wanted.add(key);
       return place(key, api, kind, definition, options, data);
@@ -2013,6 +2080,17 @@ function ChartCard({
     const last = live.current.candles.at(-1)?.time;
     const inWindow = (time: number): boolean =>
       first === undefined || last === undefined || (time >= first && time <= last);
+    // Each line's last mapping, kept by key with the window it was clamped to, so a delta maps its tail.
+    const lineSlots = new Map<string, MappedSlot<Readonly<{ time: number; value: number }>, StudyPoint>>();
+    const studyLine = (key: string, data: StudyPoint[]) => {
+      const held = studySlots.current.get(key) ?? {};
+      const window = `${first}|${last}`;
+      if (held.key !== window) held.mapped = undefined;
+      held.key = window;
+      held.mapped = mapTail(held.mapped, data, studyPoint, (point) => point.value !== null && inWindow(point.time));
+      lineSlots.set(key, held);
+      return held.mapped.out;
+    };
 
     const annotation = () => ({
       // OFF: the study's axis label is the `axisLabel` primitive attached
@@ -2079,9 +2157,7 @@ function ChartCard({
           // A null is missing, not zero: dropping the point leaves a gap,
           // which is what a warmup period or a nulled 0/0 actually looks
           // like.
-        }, line.data
-          .filter((point) => point.value !== null && inWindow(point.time))
-          .map(studyPoint));
+        }, studyLine(lineKey, line.data));
         // One label per OUTPUT line, in that line's own colour -- which is
         // what "1 per series" meant. `lookOf` decides the colour, so the
         // label and the line it belongs to cannot disagree about it.
@@ -2203,6 +2279,7 @@ function ChartCard({
       if (!panes.some((pane) => pane.id === paneId)) guideLines.current.delete(paneId);
     }
 
+    studySlots.current = lineSlots;
     syncCrosshairSeries();
     settlePanels();
     // `chartEpoch` first, as every chart effect in this file: a rebuild

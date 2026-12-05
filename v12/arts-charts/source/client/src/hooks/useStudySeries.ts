@@ -3,6 +3,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import type { ArtsChartsHost } from "../host";
+import { sharedPrefix } from "../lib/chart/derived";
 import { logError } from "../lib/logger";
 import { useReconnectingSocket } from "./useReconnectingSocket";
 import type { TickStatus } from "./useTickCache";
@@ -93,7 +94,10 @@ export function applyDelta(current: StudyPane[], incoming: StudyPane[]): StudyPa
       const noted = tail.note === undefined ? rest : { ...rest, note: tail.note };
       if (tail.data.length === 0) return noted;
       const from = tail.data[0].time;
-      return { ...noted, data: [...series.data.filter((p) => p.time < from), ...tail.data] };
+      const kept = series.data.filter((p) => p.time < from);
+      const data = [...kept, ...tail.data];
+      sharedPrefix.set(data, { base: series.data, from: kept.length });
+      return { ...noted, data };
     }),
   }));
 }
