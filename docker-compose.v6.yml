@@ -91,5 +91,21 @@ services:
     volumes:
       - openbq-mcp-data:/root/.openbb_platform
     networks: [openbq-internal]
+  # openbq-worker: scheduled reports and watches, with Rita's report on each firing. Starts with
+  # this overlay; defined once in docker-compose.worker.yml (which alone runs it without Rita).
+  # Needs worker.env and the locally built openbq-worker image (docs/worker-runbook.md).
+  openbq-worker-api:
+    extends: {file: docker-compose.worker.yml, service: openbq-worker-api}
+    environment: &worker-rita
+      # Rita shares the tailscale service's network namespace, so this name reaches her.
+      OPENBQ_WORKER_RITA_URL: http://tailscale:7777
+  openbq-worker:
+    extends: {file: docker-compose.worker.yml, service: openbq-worker}
+    environment: *worker-rita
+    depends_on: [openbq-worker-api, openbq-api, ntfy, openbq-rita]
+  ntfy:
+    extends: {file: docker-compose.worker.yml, service: ntfy}
 volumes:
   openbq-mcp-data:
+  openbq-worker-data:
+  ntfy-data:
