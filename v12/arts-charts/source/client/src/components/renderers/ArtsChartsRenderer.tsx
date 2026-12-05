@@ -2234,8 +2234,27 @@ function ChartCard({
       : resolved.to < first ? [first, bars[bars.length - 1].time] : [Math.max(base, first), resolved.to];
     chart.timeScale().setVisibleRange({ from: from as never, to: to as never });
   };
-  // History joining the stream (either may land first) changes the span: fit it once, not per delta.
-  useEffect(() => { if (mergedHistory) seeded.current = false; }, [mergedHistory]);
+  // History joining the stream (either may land first) changes the span: fit it once per symbol and
+  // interval -- not per delta, and not again after a reconnect, which would throw away the user's view.
+  // A new symbol or interval owes a fit again; a merge still standing from the old one ("stale") must
+  // clear before the new one counts.
+  const mergeFit = useRef<"owed" | "stale" | "done">("owed");
+  const mergeKey = useRef(`${symbol}|${interval}`);
+  useEffect(() => {
+    const key = `${symbol}|${interval}`;
+    if (mergeKey.current !== key) {
+      mergeKey.current = key;
+      mergeFit.current = mergedHistory ? "stale" : "owed";
+      return;
+    }
+    if (!mergedHistory) {
+      if (mergeFit.current === "stale") mergeFit.current = "owed";
+      return;
+    }
+    if (mergeFit.current !== "owed") return;
+    mergeFit.current = "done";
+    seeded.current = false;
+  }, [mergedHistory, symbol, interval]);
   useEffect(() => {
     const apis = panels.current;
     // A chart that has been EMPTIED has no view worth preserving either (an EODHD window
