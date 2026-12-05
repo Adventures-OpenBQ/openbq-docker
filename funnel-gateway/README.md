@@ -58,8 +58,9 @@ POST/Omni forwarding: use the direct tailnet reference connection for those
 native exercises.
 
 The gateway base is pinned to a multi-architecture Node 22 Alpine digest in
-`Dockerfile`. The qualified runtime is Node 22.23.5 with ws 8.21.3 on both ARM64
-and AMD64; the source and installed image modules are checked for identical bytes.
+`Dockerfile`. The dependency lock pins ws 8.23.1, including the fix for
+[GHSA-37g9-w4hg-h9qr](https://github.com/advisories/GHSA-37g9-w4hg-h9qr).
+ARM64 and AMD64 qualification checks the installed runtime, source modules and lock.
 
 Caps (settings): `maxConcurrent` (8, ≤ 32) and `maxSockets` (4, ≤ 32, shared by `/news/ws/news` and `/ref/live_grid_ws`). There is no daily vendor
 cap and no per-minute request budget (removed 2026-10-17; `quoteDailyLimit` and `requestsPerMinute`
