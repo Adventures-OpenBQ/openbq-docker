@@ -7,7 +7,7 @@
 # used for a real stack.
 x-fake: &fake
   profiles: [worker]
-  image: openbq-worker:6.0.0
+  image: openbq-worker:9.0.0
   pull_policy: never
   env_file: [{path: "${OPENBQ_WORKER_STACK_ENV:?set by verify-worker.sh}", required: true}]
   volumes: [./scripts/worker-verify:/verify:ro]
