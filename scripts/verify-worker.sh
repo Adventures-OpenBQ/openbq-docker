@@ -23,7 +23,7 @@ PG=""
 rand() { python3 -c 'import secrets; print(secrets.token_urlsafe(32))'; }
 dc() {
   OPENBQ_WORKER_STACK_ENV="$TMP/credentials.env" OPENBQ_WORKER_ENV="$TMP/worker.env" \
-    docker compose -p "$P" --project-directory "$ROOT" -f docker-compose.worker.yml \
+    docker compose --env-file "$TMP/empty.env" -p "$P" --project-directory "$ROOT" -f docker-compose.worker.yml \
     -f scripts/worker-verify/compose.verify.yaml --profile worker "$@"
 }
 cleanup() {
@@ -45,6 +45,7 @@ SECRET=$(rand); USER_=verify-$$; PASS=$(rand); NTFY_PASS=$(rand); TOPIC=worker-v
 printf 'OPENBB_API_AUTH=true\nOPENBB_API_USERNAME=%s\nOPENBB_API_PASSWORD=%s\n' "$USER_" "$PASS" > "$TMP/credentials.env"
 printf 'OPENBQ_WORKER_SECRET=%s\nOPENBQ_WORKER_NTFY_TOPIC=%s\nOPENBQ_WORKER_PUBLIC_URL=https://openbq.verify.ts.%s:8443\nOPENBQ_WORKER_RITA_URL=http://fake-rita:7777\n' \
   "$SECRET" "$TOPIC" "$TLD" > "$TMP/worker.env"
+: > "$TMP/empty.env"
 chmod 600 "$TMP"/*.env
 
 dc up -d ntfy fake-openbq-api fake-rita            # also creates the project's bridge

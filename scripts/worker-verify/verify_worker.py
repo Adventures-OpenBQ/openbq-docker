@@ -87,6 +87,11 @@ def pushes():
 sent = wait('5 ntfy push', 60, pushes)
 check('5 one push', len(sent) == 1)
 check('5 with two buttons', [a['label'] for a in sent[0].get('actions', [])] == ['Snapshot now', 'Mute 1 day'])
+# worker._button: an http action whose url is the worker's public URL + /watches/action
+check('5 each button is an http action to the worker', all(
+    a.get('action') == 'http' and a.get('url', '').startswith(E['OPENBQ_WORKER_PUBLIC_URL']) for a in sent[0]['actions']))
+time.sleep(3)
+check('5 still one push after 3 s', len(pushes()) == 1)
 check('5 the topic is closed to the anonymous', httpx.get(f'{NTFY}/{TOPIC}/json?poll=1', timeout=20).status_code in (401, 403))
 check('4 still one inbox item', len(worker.get('/inbox').json()['items']) == 1)
 
