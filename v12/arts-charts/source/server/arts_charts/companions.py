@@ -122,7 +122,7 @@ def companions_router(store: Store) -> APIRouter:
             "gridData": {"w": 40, "h": 18},
             "params": [
                 {"paramName": "symbol", "label": "Symbol", "type": "text",
-                 "value": "AAPL", "groupType": "symbol"},
+                 "value": "AAPL", "groupType": "symbol", "multiSelect": True},
                 {"paramName": "interval", "label": "Interval", "type": "text", "value": "1d"},
                 {"paramName": "indicators", "label": "Studies", "type": "text",
                  "value": "sma:period=20,rsi:period=14"},

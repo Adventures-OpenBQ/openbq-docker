@@ -65,7 +65,8 @@ type Props = {
   symbols?: string[];
   /** The dashboard's symbol groups, by name: the picker offers each as $group:<Name>. */
   symbolGroups?: string[];
-  onAdd: (series: Series) => void;
+  /** One add; several series at once when a performance line is added per list entry (one write). */
+  onAdd: (...series: Series[]) => void;
   onApply: (series: Series) => void;
   /** The adapter's `drawings.study` -- a token value, passed in, never a literal here. */
   fallbackColor: string;
@@ -866,6 +867,21 @@ export function SeriesPalette({
     && (built.type === "study" || (s.panel === built.panel && s.side === built.side)));
 
   /**
+   * A performance line on the card's own symbol, on a card whose list holds several tickers, is the
+   * relative-performance chart (MS-5): one line per entry, `$ymbol`, `list:2` ... `list:N`, same
+   * anchor, each in the next of the new-series swatches. Anything else adds what was built.
+   */
+  const perEntry = (target: Draft, built: Series): Series[] => {
+    // shortcut: lines are added once, a list that grows later gets none; upgrade to a dynamic per-entry series if users want lines to follow the list
+    const own = target.symbol.trim() === "" || target.symbol.trim() === PERFORMANCE_SELF;
+    if (built.type !== "performance" || !own || symbols.length < 2) return [built];
+    const swatches = swatchesFor(undefined, built.color);
+    return [built, ...symbols.slice(1).flatMap((_ticker, i) =>
+      build({ ...target, symbol: `list:${i + 2}`, color: swatches[(i + 1) % swatches.length] }, null) ?? [])
+      .filter((line) => !duplicate(line, null))];
+  };
+
+  /**
    * Commit the staged series. Takes the draft rather than reading state, so a
    * double-click -- which stages and applies in one gesture -- commits the
    * row it landed on rather than whatever the last render had.
@@ -896,7 +912,7 @@ export function SeriesPalette({
     if (duplicate(built, editingNow)) { closeAdd(); onClose(); return; }
     if (addFav) onAddFavorite?.(built);
     setAddFav(false);
-    if (editingNow === null) onAdd(built); else onApply(built);
+    if (editingNow === null) onAdd(...perEntry(target, built)); else onApply(built);
     closeAdd();
     onClose();
   }
@@ -926,7 +942,7 @@ export function SeriesPalette({
       // not part of it.
       const built = build(price, null);
       if (built === null) { setInvalid(true); return; }
-      if (!duplicate(built, null)) onAdd(built);
+      if (!duplicate(built, null)) onAdd(...perEntry(price, built));
       setText("");
       setInvalid(false);
       return;

@@ -3499,7 +3499,7 @@ function ChartCard({
   };
   // The palette builds the whole series -- its panel and its side included
   // (spec, Placement) -- so adding one is an append and nothing else.
-  const addSeries = (next: Series) => { patchSeries([...series, next]); };
+  const addSeries = (...next: Series[]) => { patchSeries([...series, ...next]); };
   const removeSeries = (id: string) => patchSeries(series.filter((s) => s.id !== id));
   // The strip's order IS the card's order; an id the drag payload no longer
   // names (removed mid-drag) is simply dropped, as the strip itself does.

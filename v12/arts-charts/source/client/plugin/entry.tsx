@@ -16,7 +16,7 @@ import "../../dev/tokens.css";
 import "./frame.css";
 
 type Saved = { document?: { id: string; revision: number }; chart?: ChartCardState; files?: Record<string,string> };
-type Traits = { params: Record<string,string>; state: Saved | null; theme: { mode: "dark" | "light" }; capabilities: string[] };
+type Traits = { params: Record<string,string | string[]>; state: Saved | null; theme: { mode: "dark" | "light" }; capabilities: string[] };
 interface Model {
   get<K extends keyof Traits>(key: K): Traits[K];
   set<K extends keyof Traits>(key: K, value: Traits[K]): void;
@@ -28,6 +28,14 @@ type Invoke = (command: string, args: object, options?: { signal?: AbortSignal; 
 const backend = { id: "card", name: "Art's Charts", baseUrl: "" };
 const widget = { id: "arts_chart", params: manifest.contributes.widgets[0].params ?? [] };
 const defaults = Object.fromEntries(widget.params.map(p => [p.paramName, p.value]));
+// A multiSelect param (the symbol list) arrives as an array or a comma string and the renderer takes a comma
+// string. It is always written back as an array: FINOS refuses a changed multiSelect value that is not one,
+// and BDOBB joins one (MS-1b).
+const multi = widget.params.filter(p => "multiSelect" in p && p.multiSelect).map(p => p.paramName);
+const flat = (p?: Traits["params"]): Record<string,string> =>
+  Object.fromEntries(Object.entries(p ?? {}).map(([key, value]) => [key, Array.isArray(value) ? value.join(",") : value]));
+const toHost = (p: Record<string,string>): Traits["params"] => ({...p, ...Object.fromEntries(multi.filter(key => key in p)
+  .map(key => [key, p[key].split(",").map(item => item.trim()).filter(Boolean)]))});
 const defaultState: ChartCardState = {};
 const rangeEnd: ArtsChartsHost["dates"]["resolveExpression"] = (value, now, zone, ctx) => {
   const anchors: Record<string,Date | undefined> = { now, S: ctx?.start, E: ctx?.end, earliest: ctx?.bounds?.min, latest: ctx?.bounds?.max };
@@ -69,7 +77,7 @@ function ask(message: string) {
 export default {
   render({ model, el, experimental, signal }: { model: Model; el: HTMLElement; experimental: { invoke: Invoke }; signal: AbortSignal }) {
     const write = <K extends keyof Traits>(key: K, value: Traits[K]) => {
-      if (key === "params") follow(value as Traits["params"]);
+      if (key === "params") follow(flat(value as Traits["params"]));
       model.set(key, value);
       model.save_changes();
     };
@@ -97,7 +105,7 @@ export default {
     // The host opens the stream from the widget's declared params: once one changes, the old socket's view is not
     // this card's, and nothing streamed is drawn until the host's new socket says `connecting`.
     const streamed = (p?: Record<string,string>) => JSON.stringify(widget.params.map(({ paramName }) => ({...defaults, ...p})[paramName]));
-    let streamedNow = streamed(model.get("params"));
+    let streamedNow = streamed(flat(model.get("params")));
     function follow(p?: Record<string,string>) {
       const next = streamed(p);
       if (next !== streamedNow) { streamedNow = next; stream.invalidate(); }
@@ -129,7 +137,7 @@ export default {
     };
     // The host appends one "bound:<param>" per group-linked param to capabilities; a host that has no groups never does.
     const boundParams = () => (model.get("capabilities") ?? []).filter(c => c.startsWith("bound:")).map(c => c.slice(6));
-    const param = (partial: Record<string,string>) => write("params", {...model.get("params"), ...partial});
+    const param = (partial: Record<string,string>) => write("params", toHost({...flat(model.get("params")), ...partial}));
     // The chart's own interval and studies go into params, so the stream follows them; a group-bound param is the group's.
     const streamParams = (values: Record<string,string>) => {
       const bound = new Set(boundParams());
@@ -163,7 +171,7 @@ export default {
       }
       const controller = new AbortController();
       documentRead = controller;
-      const before = model.get("params") ?? {};
+      const before = flat(model.get("params"));
       pending = true;
       void Promise.all([read("charts/" + id, {}, controller.signal), catalog()]).then(([data, entries]) => {
         if (controller.signal.aborted) return;
@@ -172,7 +180,7 @@ export default {
         const saved = model.get("state") ?? {};
         if (saved.document?.id === id && saved.document.revision === doc.revision) return;
         const restored = cardFromBody(doc.body, name => entries.find(entry => entry.name.toLowerCase() === name.toLowerCase()));
-        const currentParams = model.get("params") ?? {};
+        const currentParams = flat(model.get("params"));
         const bound = new Set(boundParams());
         const editable = Object.entries({...restored.params, interval: doc.body.interval})
           .filter(([key]) => !bound.has(key) && currentParams[key] === before[key]);
@@ -180,7 +188,7 @@ export default {
         model.set("state", {...saved, document: {id, revision: doc.revision}, chart: restored.state});
         const restoredParams = {...currentParams, ...Object.fromEntries(editable)};
         follow(restoredParams);
-        model.set("params", restoredParams);
+        model.set("params", toHost(restoredParams));
         model.save_changes();
       }).catch(error => {
         if (!controller.signal.aborted) documentError = "Could not load the saved chart: " + (error instanceof Error ? error.message : String(error));
@@ -197,8 +205,8 @@ export default {
         root.render(<p role="alert">Art’s Charts requires a host with backend data access.</p>);
         return;
       }
-      follow(model.get("params"));
-      const params = {...defaults,...model.get("params")};
+      follow(flat(model.get("params")));
+      const params = {...defaults,...flat(model.get("params"))};
       if (params.chart_id !== loadedId) selectDocument(params.chart_id);
       const saved = model.get("state");
       if (pending || (documentError && saved?.document?.id !== params.chart_id)) {

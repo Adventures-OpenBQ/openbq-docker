@@ -43,7 +43,8 @@
             "label": "Symbol",
             "type": "text",
             "value": "AAPL",
-            "groupType": "symbol"
+            "groupType": "symbol",
+            "multiSelect": true
           },
           {
             "paramName": "interval",
