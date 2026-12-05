@@ -30,6 +30,10 @@ services:
     environment:
       OPENBQ_WORKER_WIDGET_API_URL: http://fake-openbq-api:6900
     depends_on: !override [openbq-worker-api, ntfy, fake-openbq-api, fake-rita]
+  ntfy:  # explicit empties: neither a shell variable nor .env can point it at an upstream
+    environment:
+      NTFY_BASE_URL: ""
+      NTFY_UPSTREAM_BASE_URL: ""
   fake-openbq-api:
     <<: *fake
     command: [python, /verify/fake_openbq_api.py]
@@ -39,3 +43,4 @@ services:
 networks:
   openbq-internal:
     driver: bridge
+    internal: true  # no egress: nothing in the smoke needs it
