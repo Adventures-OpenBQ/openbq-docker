@@ -12,6 +12,17 @@ RUN corepack enable && cd client && pnpm install --frozen-lockfile
 COPY source/client client
 COPY source/dev/tokens.css dev/tokens.css
 RUN cd client && pnpm exec vite build -c vite.render.config.ts
+# The workspace plugin bundle (client/dist/plugin), packaged in the next stage.
+RUN cd client && pnpm exec vite build -c vite.plugin.config.ts
+
+# Package the plugin ZIP. package.py is python3/stdlib only (node-slim has no python3) and reads
+# its files relative to <client>/, so this stage recreates that layout.
+FROM python:3.12-slim@sha256:a6e34c598f2467ed0e9a8d349809fcd8b5c603269512df273a0bb1784edc11b1 AS plugin
+WORKDIR /c
+COPY source/client/plugin plugin
+COPY source/client/LICENSE source/client/THIRD_PARTY_NOTICES.md source/client/ARTS_CHARTS_TERMS.md ./
+COPY --from=render /src/client/dist/plugin dist/plugin
+RUN python3 plugin/package.py
 
 FROM python:3.12-slim@sha256:a6e34c598f2467ed0e9a8d349809fcd8b5c603269512df273a0bb1784edc11b1
 ENV PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 PLAYWRIGHT_BROWSERS_PATH=/ms-playwright HOME=/tmp
@@ -28,6 +39,8 @@ RUN pip install --no-deps /srv/server && pip check
 RUN playwright install --with-deps --only-shell chromium && chmod -R a+rX /ms-playwright
 COPY --from=render /src/client/render/dist /srv/render
 COPY source/LICENSE source/client/ARTS_CHARTS_TERMS.md source/client/THIRD_PARTY_NOTICES.md /srv/licenses/
+COPY --from=plugin /c/dist/arts-charts-2.0.0.zip /srv/plugin/arts-charts-2.0.0.zip
+ENV ARTS_CHARTS_PLUGIN_ZIP=/srv/plugin/arts-charts-2.0.0.zip
 ENV ARTS_CHARTS_RENDER_DIR=/srv/render ARTS_CHARTS_DB=sqlite:////data/arts-charts.db
 # Unprivileged; /data is the arts-charts-data volume (a new volume inherits this owner).
 RUN install -d -o 10001 -g 10001 /data

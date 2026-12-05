@@ -4,7 +4,7 @@
   "source_repository": "https://github.com/Adventures-OpenBQ/arts-charts-openbq",
   "tag": null,
   "source_commit": "d8fbc08eb7f4a7ad9e7c40534b2e2f4ebaf38ead",
-  "source_tree_sha256": "6a2511e3320fdcb0919c7e7fde0151b0ec557bcd5e2fb32ec6dfb1f3cb809730",
+  "source_tree_sha256": "c39171ac422061c63c3cf613c46ddef65aae263563b083dc6b4b4c68f9045b29",
   "license": "BUSL-1.1",
   "paths": [
     "LICENSE",
@@ -14,6 +14,8 @@
     "client/pnpm-lock.yaml",
     "client/tsconfig.json",
     "client/vite.render.config.ts",
+    "client/vite.plugin.config.ts",
+    "client/plugin",
     "client/render",
     "client/src",
     "client/LICENSE",
