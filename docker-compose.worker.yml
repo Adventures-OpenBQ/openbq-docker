@@ -7,7 +7,7 @@
 #   cp worker.env.example worker.env && chmod 600 worker.env
 x-worker: &worker
   profiles: [worker]
-  image: openbq-worker:6.0.0
+  image: openbq-worker:7.0.0
   # Built locally (docs/worker-runbook.md), never pulled.
   pull_policy: never
   restart: unless-stopped
