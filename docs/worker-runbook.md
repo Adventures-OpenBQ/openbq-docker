@@ -117,3 +117,8 @@ or networks. The smoke overlay needs Docker Compose >= 2.24 (`!override`).
 The worker-api has no host port and is not reachable from the phone or the gateway yet. Gateway
 routes and tailnet names for it, and for ntfy, are deferred; until then pushes work only where
 `OPENBQ_WORKER_PUBLIC_URL` and ntfy's base URL point at something the phone can reach.
+
+When ntfy does get a door: ntfy counts every caller through one proxy as a single visitor, the
+proxy's address. A flood of bad-credential requests at that door can use up the per-visitor
+budget and lock the phone out too. If the phone stops receiving, check ntfy's logs for rate
+limiting and restart ntfy; keep the door reachable only over the tailnet or a Funnel you trust.
