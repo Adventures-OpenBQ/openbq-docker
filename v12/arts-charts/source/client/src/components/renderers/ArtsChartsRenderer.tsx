@@ -1745,7 +1745,9 @@ function ChartCard({
     if (streamedKey.current === viewKey && !streamed && seeded.current) {
       const logical = scale.getVisibleLogicalRange();
       // The spine still holds the last pass's bars, and the newest of them is the base the view hangs off.
-      const range = logical !== null && logical.to < spinePoints.current.size - 1 ? scale.getVisibleRange() : null;
+      // Scrolled back by the library's own rule for following: its strict range rounds the edge up, so a
+      // view a fraction of a bar short of the newest bar (as a wheel zoom leaves it) is at the live edge.
+      const range = logical !== null && Math.ceil(logical.to) < spinePoints.current.size - 1 ? scale.getVisibleRange() : null;
       heldView.current = range === null ? null : { key: viewKey, from: range.from as number, to: range.to as number };
     }
     if (!streamed) streamedKey.current = null;

@@ -26,6 +26,8 @@ Settings, all from the environment:
                             the stack's pair: when OPENBB_API_AUTH is truthy every route demands
                             it (except an ntfy button, which carries its own signed token)
   ARTS_CHARTS_RENDER_DIR    the built snapshot page (default: client/render/dist in a checkout)
+  ARTS_CHARTS_PLUGIN_ZIP    path of the plugin package ZIP served at /plugin/arts-charts.zip; unset
+                            or missing, that route is a 404
   ARTS_CHARTS_SECRET        signs and checks wake, button and worker tokens; unset, every
                             wake, button and worker write is refused
 
@@ -56,6 +58,7 @@ from arts_charts.documents import Feed, documents_router
 from arts_charts.inbox import inbox_router
 from arts_charts.live_grid import ChartStream, LiveGridBars
 from arts_charts.odp_bars import OdpBars
+from arts_charts.plugin_zip import plugin_zip_router
 from arts_charts.query import query_router
 from arts_charts.router import BarSource, default_provider, router
 from arts_charts.schedules import schedules_router
@@ -152,6 +155,7 @@ def create_app(bars: BarSource | None = None, calendar: ExchangeCalendar | None 
         return (await snapshots.render(chart_id))[0]
     app.include_router(inbox_router(store, feed, render))
     app.include_router(documents_router(store, feed))
+    app.include_router(plugin_zip_router())
     # Appended, not add_middleware (which would put it outermost): the stack's pair is
     # demanded of every path, MCP, SSE and websockets included.
     app.user_middleware.append(Middleware(BasicAuthMiddleware))

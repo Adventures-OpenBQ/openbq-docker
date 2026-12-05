@@ -128,6 +128,15 @@ def fold(minutes: list[dict], interval: str, segments: list[tuple[datetime, date
             for _, bar in sorted(bars.items())]
 
 
+def _before(rows: list[dict], live_bars: list[dict]) -> list[dict]:
+    """History rows dated before live's first bar. openbq-yfinance answers past history_end
+    (into today); from live's first bar on, live-grid's bar is the fresher one."""
+    if not live_bars:
+        return rows
+    first = _naive_utc(live_bars[0]["date"])
+    return [r for r in rows if (_naive_utc(r["date"]) or datetime.min) < first]
+
+
 class ComposedBars:
     def __init__(self, history: dict[str, BarSource], live: LiveGridBars | None = None,
                  calendar: ExchangeCalendar | None = None,
@@ -232,9 +241,9 @@ class ComposedBars:
             if since <= history_end[:10]:  # the period's days to yesterday, never today (L9)
                 days = await self._history_of(symbol, "1d", since, history_end, provider, fresh)
             rows = ([r for r in rows if str(r["date"])[:10] < first]
-                    + resample(days[0] + live.bars, interval))
+                    + resample(_before(days[0], live.bars) + live.bars, interval))
         elif live is not None:
-            rows = rows + live.bars
+            rows = _before(rows, live.bars) + live.bars
         forming = self._forming(symbol, interval, rows, now)
         key = (symbol, interval, start, end, provider, session)
         tape, partial = (live.tape, live.partial) if live else (None, None)
