@@ -97,7 +97,6 @@ const TOOL_COUNT = 8;
 const EODHD_DISABLED: ChartTool[] = ["anchor"];
 /** A stable empty list: the avwap effect is keyed on the array's identity. */
 const NO_AVWAPS: AvwapSeries[] = [];
-const NO_CANDLES: Candle[] = [];
 /** A study line's drawn point, one per (immutable) study point: see keptPoints. */
 const studyPoint = keptPoints((point: StudyPoint) => ({ time: point.time, value: point.value as number }));
 /** Ditto, for the rail's `disabled` prop on a local chart. */
@@ -669,9 +668,8 @@ function ChartCard({
   const streamView = useSyncExternalStore(stream.subscribe, stream.read);
   // The host opens the stream with the card's own params and no window: it serves this chart's
   // candles only while the chart shows list:1 at the card's interval over the default window.
-  const streamServesView = !params.start && !params.end
+  const streamServesCandles = streamView.state === "live" && !params.start && !params.end
     && symbol.toUpperCase() === streamSymbol(params).toUpperCase() && interval === params.interval;
-  const streamServesCandles = streamView.state === "live" && streamServesView;
   // The stream's candles are drawn only while it is live and has delivered some; otherwise the card
   // polls and draws as on 1.1.0, with no stream note over the polled chart.
   const streamed = streamServesCandles && (streamView.candles?.length ?? 0) > 0;
@@ -704,30 +702,16 @@ function ChartCard({
   // time scale is built without the extended hours and the axis omits them.
   // Identity is kept when the filter is off -- `candles` keys the effects.
   const polled = httpBars ? cardBars.candles : (liveBars ?? tick.candles);
-  // The stream's bars stay drawn through a reconnect, and a reconnect's younger snapshot keeps the
-  // earlier runs' bars before its first one. lightweight-charts holds the view in bars from the last
-  // bar, so a shorter set drawn in between (the poll alone, or a gap) moves a scrolled-back view.
-  // Dropped for another view, when the stream's candles are unavailable, or when it closes.
-  const streamKey = `${symbol}|${interval}`;
-  const heldStream = useRef<{ key: string; candles: Candle[] }>({ key: streamKey, candles: NO_CANDLES });
-  if (heldStream.current.key !== streamKey || !streamServesView || streamView.candlesUnavailable
-      || streamView.state === null || streamView.state === "closed") heldStream.current = { key: streamKey, candles: NO_CANDLES };
-  const prior = heldStream.current.candles;
-  const fresh = streamed ? streamView.candles! : null;
-  const streamBars = useMemo(() => {
-    if (fresh === null) return prior;
-    const first = fresh[0].time;
-    return prior.length === 0 || prior[0].time >= first ? fresh : [...prior.filter((c) => c.time < first), ...fresh];
-  }, [fresh, prior]);
-  heldStream.current.candles = streamBars;
   // A young tick store's snapshot is minutes long: the history older than its first bar stays in front of it.
   const allCandles = useMemo(() => {
-    if (streamBars.length === 0) return polled;
-    const first = streamBars[0].time;
-    return [...polled.filter((c) => c.time < first), ...streamBars];
-  }, [streamBars, polled]);
+    if (!streamed) return polled;
+    const first = streamView.candles![0].time;
+    return [...polled.filter((c) => c.time < first), ...streamView.candles!];
+  }, [streamed, streamView.candles, polled]);
+  // What the view is OF: a change here is the fit's to handle, never the price pass's restore (below).
+  const viewKey = `${symbol}|${interval}|${params.start ?? ""}|${params.end ?? ""}|${JSON.stringify(state.range ?? null)}`;
   // True once history and stream are drawn together; its first such render owes the view one fit (below).
-  const mergedHistory = streamBars.length > 0 && (polled[0]?.time ?? Infinity) < streamBars[0].time;
+  const mergedHistory = streamed && (polled[0]?.time ?? Infinity) < streamView.candles![0].time;
   const candles = useMemo(
     () => (regular && calendar !== null ? sessionBars(allCandles, calendar) : allCandles),
     [allCandles, regular, calendar],
@@ -1663,6 +1647,12 @@ function ChartCard({
     labels.current.set(key, made);
   }, []);
 
+  /** Set by `place` when a write replaced a series' data in full (setData); read by the price pass. */
+  const replaced = useRef(false);
+  /** The view the last price pass drew for, and how many bars its time scale held. */
+  const lastView = useRef({ key: "", bars: 0 });
+  /** A scrolled-back range a reset could not put back yet (its last bar not held): a later pass does. */
+  const pendingView = useRef<{ from: number; to: number } | null>(null);
   const place = useCallback((
     key: string, api: PanelApi, kind: string,
     definition: SeriesDefinition<PlotSeriesType>, options: Record<string, unknown>, data: unknown[],
@@ -1685,7 +1675,7 @@ function ChartCard({
       // per key and skip an unchanged one.
       line.applyOptions(options as never);
     }
-    drawn.current.get(key)!.write(data);
+    if (drawn.current.get(key)!.write(data).mode === "replace") replaced.current = true;
     return line;
   }, []);
 
@@ -1745,6 +1735,20 @@ function ChartCard({
   useEffect(() => {
     const apis = panels.current;
     if (apis.length === 0) return;
+    // A full reset to a different bar set moves a scrolled-back view in time: lightweight-charts holds
+    // the view in bars from the last bar. Read it by time first and put it back after the writes, on
+    // panel 1 (the host mirrors the rest, as for the seed). A view following the newest bar is left to
+    // the library; another symbol, interval or window is the fit's, and so is an unseeded chart.
+    const scale = apis[0].chart.timeScale();
+    const sameView = seeded.current && viewKey === lastView.current.key;
+    if (!sameView) pendingView.current = null;
+    let keep = pendingView.current;
+    if (keep === null && sameView) {
+      const logical = scale.getVisibleLogicalRange();
+      const range = logical !== null && logical.to < lastView.current.bars - 1 ? scale.getVisibleRange() : null;
+      if (range !== null) keep = { from: range.from as number, to: range.to as number };
+    }
+    replaced.current = false;
     const wanted = new Set<string>();
     let price: ISeriesApi<PlotSeriesType> | null = null;
     let priceOn: "left" | "right" = "right";
@@ -1950,6 +1954,16 @@ function ChartCard({
 
     syncCrosshairSeries();
     settlePanels();
+    const first = spineTimes[0], last = spineTimes.at(-1);
+    if (keep !== null && (replaced.current || pendingView.current !== null) && first !== undefined && last !== undefined) {
+      // Put back once the bars it ends on are held again: a shorter set in between (the poll alone, a
+      // young snapshot) leaves it waiting, on later passes too, since the library's own view has moved.
+      // A start older than every bar now held is clamped to the first: those bars are not coming back.
+      const from = Math.max(keep.from, first);
+      pendingView.current = keep.to > last || keep.to <= first ? keep : null;
+      if (keep.to <= last && keep.to > first) scale.setVisibleRange({ from: from as never, to: keep.to as never });
+    }
+    lastView.current = { key: viewKey, bars: spineTimes.length };
 
     priceSide.current = priceOn;
     if (priceSeries.current !== price) {
@@ -1964,7 +1978,7 @@ function ChartCard({
     // [candles, panes], so it changes when candles change (this effect already
     // re-ran then) plus when a study's times change, which is a socket push and
     // not a per-trade event.
-  }, [chartEpoch, series, candles, spineTimes, t, performance, extraBars, resolveWindowed, symbol, place, label, syncCrosshairSeries, settlePanels]);
+  }, [chartEpoch, series, candles, spineTimes, t, performance, extraBars, resolveWindowed, symbol, place, label, syncCrosshairSeries, settlePanels, viewKey]);
 
   /**
    * The studies, their pane guides and the band fills (v12.4.0). A separate
