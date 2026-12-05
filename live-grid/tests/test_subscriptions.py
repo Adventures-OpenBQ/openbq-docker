@@ -343,3 +343,16 @@ def test_a_legacy_qualified_watchlist_entry_counts_once_and_deletes_by_either_sp
     assert client.delete("/api/subscriptions/AAPL.US").status_code == 200
     assert client.delete("/api/subscriptions/BRK.B").status_code == 200
     assert client.get("/api/subscriptions").json()["pinned"] == []
+
+
+def test_class_shares_use_two_us_slots_and_accept_the_us_suffix(tmp_path, monkeypatch):
+    client = _client(tmp_path, monkeypatch, cap=2)
+    symbols = ["BRK-B", "brk-b.us", "BF-B.US"]
+    assert client.post("/subscribe", json={"symbols": symbols}).status_code == 200
+    subscriptions = client.get("/api/subscriptions").json()
+    assert subscriptions["used"] == 2
+    assert subscriptions["leased"] == ["BF-B", "BRK-B"]
+    manager = client.app.state.manager
+    assert manager._union("us") == {"BRK-B", "BF-B"}
+    assert not manager._union("crypto")
+    assert client.post("/subscribe", json={"symbols": ["BRK-B.CC"]}).status_code == 422

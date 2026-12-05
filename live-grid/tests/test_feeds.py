@@ -19,10 +19,10 @@ def make_manager(factory) -> FeedManager:
 class TestSyncFeeds:
     def test_builds_one_client_per_feed(self, fake_ws_client_factory):
         m = make_manager(fake_ws_client_factory)
-        m.register("c1", ["AAPL", "BTC-USD", "EURUSD"])
+        m.register("c1", ["BRK-B", "BF-B", "AAPL", "BTC-USD", "EURUSD"])
         asyncio.run(m._sync_feeds())
         by_feed = {c.feed: c.symbols for c in fake_ws_client_factory.built}
-        assert by_feed == {"us": ["AAPL"], "crypto": ["BTC-USD"], "forex": ["EURUSD"]}
+        assert by_feed == {"us": ["AAPL", "BF-B", "BRK-B"], "crypto": ["BTC-USD"], "forex": ["EURUSD"]}
         for c in fake_ws_client_factory.built:
             c.start.assert_called_once()
 
