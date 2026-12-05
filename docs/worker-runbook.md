@@ -10,8 +10,8 @@ DC="docker compose -f docker-compose.yml -f docker-compose.worker.yml --profile 
 
 ## 1. Build
 
-The image `openbq-worker:10.0.0` is built locally from the openbq-worker source (Task 4 of the
-wiring plan) and is never pulled (`pull_policy: never`). Build it before step 4.
+The image `openbq-worker:10.0.0` is built locally from the openbq-worker source
+(`docker build -t openbq-worker:10.0.0 <path to the openbq-worker checkout>`) and is never pulled (`pull_policy: never`). Build it before step 4.
 
 ## 2. Settings
 
@@ -42,7 +42,7 @@ reach or leave it unset.
 ## 3. ntfy account and topic
 
 ntfy runs deny-all with one account and one topic. Start ntfy once so it creates its auth file,
-then:
+then (`worker.env` must exist first, from step 2: compose requires it at config time):
 
 ```sh
 TOPIC=<topic>   # the topic name chosen below
