@@ -50,7 +50,7 @@ def reviewed_history_findings():
  data=json.loads(manifest.read_text())
  if not isinstance(data,dict) or set(data)!={'version','findings'} or type(data['version']) is not int or data['version']!=1 or not isinstance(data['findings'],list):
   raise ValueError('Invalid historical finding manifest')
- reasons={'synthetic-network':{'private address'},
+ reasons={'synthetic-network':{'private address','tailnet IPv6'},
           'synthetic-test-fixture':{'tailnet host','filled JSON credential'},
           'published-provider-demo-key':{'filled JSON credential'}}
  reviewed={};seen=set()

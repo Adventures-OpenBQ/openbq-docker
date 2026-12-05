@@ -84,6 +84,84 @@
       "path": "tests/test_credentials_demo.py",
       "kind": "filled JSON credential",
       "reason": "published-provider-demo-key"
+    },
+    {
+      "blob_oid": "05909a3ccac89bca53b08c0b2e82237f24d8ae54",
+      "path": "security/README.md",
+      "kind": "tailnet host",
+      "reason": "synthetic-test-fixture"
+    },
+    {
+      "blob_oid": "4445d4faf0c3f747068e25a0274a72bff76c9d5e",
+      "path": "key-maint/tests/test_credfile.py",
+      "kind": "filled JSON credential",
+      "reason": "synthetic-test-fixture"
+    },
+    {
+      "blob_oid": "7eda63c35fe7eaebbf5ae8898acbd07fa6e6d7d2",
+      "path": "security/gate.py",
+      "kind": "private address",
+      "reason": "synthetic-network"
+    },
+    {
+      "blob_oid": "92df738dddfaaae58dfbdbf96865d235b5b7c2cd",
+      "path": "security/gate.py",
+      "kind": "private address",
+      "reason": "synthetic-network"
+    },
+    {
+      "blob_oid": "9f3ba67ebd327f6cc21e28316d1c40fd29df60cd",
+      "path": "security/test_gate.py",
+      "kind": "tailnet host",
+      "reason": "synthetic-test-fixture"
+    },
+    {
+      "blob_oid": "9f3ba67ebd327f6cc21e28316d1c40fd29df60cd",
+      "path": "security/test_gate.py",
+      "kind": "tailnet IPv6",
+      "reason": "synthetic-network"
+    },
+    {
+      "blob_oid": "9f3ba67ebd327f6cc21e28316d1c40fd29df60cd",
+      "path": "security/test_gate.py",
+      "kind": "private address",
+      "reason": "synthetic-network"
+    },
+    {
+      "blob_oid": "a2685518fa41b9c07b4c0c7e0facab8d298671e3",
+      "path": "security/README.md",
+      "kind": "tailnet host",
+      "reason": "synthetic-test-fixture"
+    },
+    {
+      "blob_oid": "a9accdd4f2776440f1c2ad6bb16adc7b20757db1",
+      "path": "security/test_gate.py",
+      "kind": "tailnet host",
+      "reason": "synthetic-test-fixture"
+    },
+    {
+      "blob_oid": "a9accdd4f2776440f1c2ad6bb16adc7b20757db1",
+      "path": "security/test_gate.py",
+      "kind": "tailnet IPv6",
+      "reason": "synthetic-network"
+    },
+    {
+      "blob_oid": "a9accdd4f2776440f1c2ad6bb16adc7b20757db1",
+      "path": "security/test_gate.py",
+      "kind": "private address",
+      "reason": "synthetic-network"
+    },
+    {
+      "blob_oid": "ec05b8985e13385453ea548d5365a58ca3d51a44",
+      "path": "security/README.md",
+      "kind": "tailnet host",
+      "reason": "synthetic-test-fixture"
+    },
+    {
+      "blob_oid": "f6d7a8d981e98f148c4f17a63a0306fd06d24b9d",
+      "path": "key-maint/tests/test_credfile.py",
+      "kind": "filled JSON credential",
+      "reason": "synthetic-test-fixture"
     }
   ]
 }

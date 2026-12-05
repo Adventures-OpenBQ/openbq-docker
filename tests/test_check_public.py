@@ -98,6 +98,28 @@ class ReviewedHistoryFindings(unittest.TestCase):
         self.reviewed()
         self.assertEqual(self.scan_history().returncode, 0)
 
+    def test_exact_synthetic_ipv6_history_review_does_not_cover_changed_bytes_or_aliases(self):
+        value = ':'.join(['fd7a', '115c', 'a1e0', '', '1234'])
+        self.write(value, 'reviewed-ipv6.txt')
+        self.commit('synthetic ipv6 fixture')
+        oid = self.git('hash-object', 'reviewed-ipv6.txt')
+        (self.root / 'reviewed-ipv6.txt').unlink()
+        self.commit('remove fixture')
+        manifest = {'version': 1, 'findings': [{'blob_oid': oid, 'path': 'reviewed-ipv6.txt',
+            'kind': 'tailnet IPv6', 'reason': 'synthetic-network'}]}
+        (self.root / 'scripts/public-history-findings.json').write_text(json.dumps(manifest))
+        self.commit('exact historical review')
+        self.assertEqual(self.scan_history().returncode, 0)
+        for name, content in [('reviewed-ipv6.txt', value + ' modified'), ('alias.txt', value)]:
+            self.write(content, name)
+            self.commit('unreviewed history occurrence')
+            (self.root / name).unlink()
+            self.commit('remove unreviewed occurrence')
+        result = self.scan_history()
+        self.assertEqual(result.returncode, 1)
+        self.assertIn('history:reviewed-ipv6.txt', result.stdout)
+        self.assertIn('history:alias.txt', result.stdout)
+
     def test_modified_blob_with_new_credential_still_fails(self):
         import json
         self.reviewed()
