@@ -6,7 +6,7 @@ import type {
   IChartApi, IHorzScaleBehavior, ISeriesApi, SeriesType, Time, UTCTimestamp,
 } from "lightweight-charts";
 import type { ChartTheme } from "../../../lib/chart/createChartTheme";
-import { encodePanels, fitPanels, panelRect, type PanelDef } from "../../../lib/chart/panels";
+import { TIME_AXIS_PX, encodePanels, fitPanels, panelRect, type PanelDef } from "../../../lib/chart/panels";
 import { axisPlans, labelFormatter, newLabelSearch, stepLabelSearch, type LabelSearch } from "../../../lib/chart/axisAlign";
 import { watermarkStyle } from "../../../lib/chart/watermark";
 import {
@@ -97,8 +97,8 @@ export type PanelHostProps = {
   short?: boolean;
   /** The candle series' panel index (0-based), the pane fitPanels never hides; undefined: the top pane. */
   mainPanel?: number;
-  /** Per panel, whether fitPanels hid it; called whenever that changes. */
-  onHidden?: (hidden: boolean[]) => void;
+  /** Per panel, whether fitPanels hid it and its plot height in px (axis excluded); called whenever either changes. */
+  onFit?: (hidden: boolean[], plots: number[]) => void;
   children?: never;
 };
 
@@ -155,8 +155,9 @@ export function PanelHost(props: PanelHostProps) {
   const fitRef = useRef(fit);
   fitRef.current = fit;
   const fitKey = useMemo(() => `${encodePanels(fit.defs)}#${fit.hidden.join(",")}`, [fit]);
-  const hiddenKey = fit.hidden.join(",");
-  useEffect(() => { latest.current.onHidden?.(fitRef.current.hidden); }, [hiddenKey]);
+  const plots = fit.defs.map((def) => Math.round((def.height / 100) * body.h - (def.xmargin > 0 ? TIME_AXIS_PX : 0)));
+  const fitReport = `${fit.hidden.join(",")}|${plots.join(",")}`;
+  useEffect(() => { latest.current.onFit?.(fitRef.current.hidden, plots); }, [fitReport]);
   const sidesKey = useMemo(
     () => sides.map((s) => `${s.left ? "L" : ""}${s.right ? "R" : ""}`).join("|"),
     [sides],

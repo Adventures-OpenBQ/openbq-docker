@@ -51,7 +51,7 @@ import { chartTheme, readChartTokens, withAlpha } from "../../lib/chart/createCh
 import { formatDelta, formatPrice, priceDecimals } from "../../lib/chart/formats";
 import { chartSummary } from "../../lib/chart/summary";
 import { buildChartSpec, parseChartSpec, specJson } from "../../lib/chart/chartSpec";
-import { DEFAULT_PANELS_TEXT, encodePanels, parsePanels, scaleOrder } from "../../lib/chart/panels";
+import { DEFAULT_PANELS_TEXT, edgeMargins, encodePanels, parsePanels, scaleOrder } from "../../lib/chart/panels";
 import { closeData, keptPoints, ohlcData, performanceData, volumeData } from "../../lib/chart/derived";
 import { createSeriesUpdater } from "../../lib/chart/seriesUpdates";
 import {
@@ -141,6 +141,25 @@ const VOLUME_SCALE_MARGINS = { top: 0.1, bottom: 0 };
  * off explicitly or the newcomer is squashed into the top 90%.
  */
 const DEFAULT_SCALE_MARGINS = { top: 0.2, bottom: 0.1 };
+
+/**
+ * Every used scale's margins: the volume's own off the floor, the library's otherwise, each raised
+ * by `edgeMargins` so a last-value tag or edge tick is never cut by the pane edge (D5/D6).
+ * `plots` is each panel's plot height in px (PanelHost onFit); unknown leaves the base margins.
+ */
+function applyScaleMargins(apis: PanelApi[], series: Series[], plots: number[]): void {
+  const margined = new Set<string>();
+  for (const s of series) {
+    const api = apis[s.panel - 1];
+    const slot = `${s.panel}:${s.side}`;
+    if (api === undefined || margined.has(slot)) continue;
+    margined.add(slot);
+    const alone = !series.some((other) => other.id !== s.id && other.panel === s.panel && other.side === s.side);
+    api.chart.priceScale(s.side).applyOptions({
+      scaleMargins: edgeMargins(alone && s.type === "volume" ? VOLUME_SCALE_MARGINS : DEFAULT_SCALE_MARGINS, plots[s.panel - 1]),
+    });
+  }
+}
 
 /** A bar time (unix seconds) as an instant, or undefined when there is no bar. */
 function barInstant(time: number | undefined): Date | undefined {
@@ -1320,11 +1339,16 @@ function ChartCard({
   // A series on a panel PanelHost hid (fitPanels: the card is too small for it) says so on its chip;
   // any other note on the same chip says more and wins.
   const [hiddenPanels, setHiddenPanels] = useState<boolean[]>([]);
+  // Each panel's plot height (PanelHost onFit), which the scale margins are sized against.
+  const [panelPlots, setPanelPlots] = useState<number[]>([]);
+  const panelPlotsRef = useRef(panelPlots);
+  panelPlotsRef.current = panelPlots;
   // The pane a short card never hides: the candles', wherever the layout puts them.
   const candlePanel = series.find((s) => s.type === "candlestick")?.panel;
   const mainPanel = candlePanel === undefined ? undefined : candlePanel - 1;
-  const onPanelsHidden = useCallback((next: boolean[]) => {
+  const onPanelsFit = useCallback((next: boolean[], plots: number[]) => {
     setHiddenPanels((prev) => (prev.join(",") === next.join(",") ? prev : next));
+    setPanelPlots((prev) => (prev.join(",") === plots.join(",") ? prev : plots));
   }, []);
   const seriesNotes = useMemo(
     () => ({
@@ -1952,17 +1976,7 @@ function ChartCard({
     // re-review, B): adding or removing a series rebuilds no chart, so a side
     // the volume has LEFT would keep the volume's margins and squash whatever
     // took its place until the next rebuild.
-    const margined = new Set<string>();
-    for (const s of series) {
-      const api = apis[s.panel - 1];
-      const slot = `${s.panel}:${s.side}`;
-      if (api === undefined || margined.has(slot)) continue;
-      margined.add(slot);
-      const alone = !series.some((other) => other.id !== s.id && other.panel === s.panel && other.side === s.side);
-      api.chart.priceScale(s.side).applyOptions({
-        scaleMargins: alone && s.type === "volume" ? VOLUME_SCALE_MARGINS : DEFAULT_SCALE_MARGINS,
-      });
-    }
+    applyScaleMargins(apis, series, panelPlotsRef.current);
 
     // Whatever this pass did not want is off the card: a series deleted, a
     // performance line whose group stopped resolving, one moved to a panel
@@ -2005,6 +2019,8 @@ function ChartCard({
     // re-ran then) plus when a study's times change, which is a socket push and
     // not a per-trade event.
   }, [chartEpoch, series, candles, spineTimes, t, performance, extraBars, resolveWindowed, symbol, place, label, syncCrosshairSeries, settlePanels, viewKey, streamed]);
+  // A card resize changes the plot heights the margins are sized against; the pass above is not re-run for it.
+  useEffect(() => { applyScaleMargins(panels.current, series, panelPlots); }, [chartEpoch, series, panelPlots]);
 
   /**
    * The studies, their pane guides and the band fills (v12.4.0). A separate
@@ -4012,7 +4028,7 @@ function ChartCard({
                 back through onReady. */}
             <PanelHost
               short={short}
-              onHidden={onPanelsHidden}
+              onFit={onPanelsFit}
               mainPanel={mainPanel}
               panels={panelDefs}
               usedSides={usedSides}

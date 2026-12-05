@@ -844,3 +844,19 @@ export function fitPanels(panels: PanelDef[], bodyH: number, short: boolean, mai
   });
   return { defs, hidden: panels.map((_p, i) => !kept.includes(i)) };
 }
+
+/**
+ * Clear space at each edge of a pane's price scale (D5/D6): half a last-value tag (20 px tall in
+ * lightweight-charts 5.0.8 at the card's font, measured off the axis canvas) plus 1 px. The library
+ * centres a tag on its value and keeps every value inside the margins, so with this much margin no
+ * tag or edge tick is cut by the pane edge, and the labels of two stacked panes cannot touch.
+ */
+export const LABEL_CLEAR_PX = 11;
+
+/** `base` scale margins raised to LABEL_CLEAR_PX of a `plotPx`-tall plot at each edge; unknown height leaves them. */
+export function edgeMargins(base: { top: number; bottom: number }, plotPx: number | undefined): { top: number; bottom: number } {
+  if (plotPx === undefined || !(plotPx > 0)) return base;
+  // The library needs top + bottom under 1: on a plot too short for both, each edge keeps 45%.
+  const clear = Math.min(LABEL_CLEAR_PX / plotPx, 0.45);
+  return { top: Math.max(base.top, clear), bottom: Math.max(base.bottom, clear) };
+}
