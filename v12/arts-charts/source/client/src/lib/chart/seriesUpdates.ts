@@ -20,25 +20,32 @@ const time = (point: unknown): number | undefined =>
 
 /** One updater per chart-series handle. Earlier corrections always use the reference setData path.
  * Keep private point snapshots so even a caller mutating its previous array is detected.
- * Tail updates copy only changed/new points; comparisons still inspect the full retained prefix.
+ * Tail updates copy only changed/new points. The retained prefix is compared point by point, except
+ * that a FROZEN point handed back by the same reference is skipped: it cannot have changed (derived.ts).
  */
 export function createSeriesUpdater(
   setData: (data: readonly unknown[]) => void, update: (point: unknown) => void,
 ): (data: readonly unknown[]) => SeriesUpdateResult {
   let previous: unknown[] | undefined;
+  // The caller's own point objects, beside the snapshots, for the frozen-reference skip.
+  let held: unknown[] = [];
   return data => measureSeriesUpdate(() => {
     let compared = 0;
     const replace = (): SeriesUpdateResult => {
       setData(data);
       previous = data.map(snapshot);
+      held = [...data];
       return { mode: "replace", pointsSubmitted: data.length, pointsCompared: compared };
     };
     try {
       if (previous === undefined || data.length < previous.length) return replace();
       let first = 0;
       while (first < previous.length) {
-        compared++;
-        if (!same(previous[first], data[first])) break;
+        const point = data[first];
+        if (!(point === held[first] && Object.isFrozen(point))) {
+          compared++;
+          if (!same(previous[first], point)) break;
+        }
         first++;
       }
       if (first === previous.length && first === data.length) {
@@ -66,6 +73,7 @@ export function createSeriesUpdater(
         const retained = snapshot(data[i]);
         update(snapshot(retained));
         previous[i] = retained;
+        held[i] = data[i];
       }
       return { mode: "tail", pointsSubmitted: data.length - first, pointsCompared: compared };
     } catch (error) {

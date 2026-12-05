@@ -12,7 +12,7 @@ import { useTickCache, type AvwapSeries, type Candle } from "../../hooks/useTick
 import { chartTickRelay } from "../../lib/chartTickRelay";
 import { useSeriesBars } from "../../hooks/useSeriesBars";
 import { createChartStream, streamServes, streamSymbol } from "../../lib/chartStream";
-import { useStudySeries, type StudyFeed, type StudySeries } from "../../hooks/useStudySeries";
+import { useStudySeries, type StudyFeed, type StudyPoint, type StudySeries } from "../../hooks/useStudySeries";
 import { useTaRegistry } from "../../hooks/useTaRegistry";
 import { useChartDocument } from "../../hooks/useChartDocument";
 import { useWatches } from "../../hooks/useWatches";
@@ -52,7 +52,7 @@ import { formatDelta, formatPrice, priceDecimals } from "../../lib/chart/formats
 import { chartSummary } from "../../lib/chart/summary";
 import { buildChartSpec, parseChartSpec, specJson } from "../../lib/chart/chartSpec";
 import { DEFAULT_PANELS_TEXT, encodePanels, parsePanels, scaleOrder } from "../../lib/chart/panels";
-import { closeData, ohlcData, performanceData, volumeData } from "../../lib/chart/derived";
+import { closeData, keptPoints, ohlcData, performanceData, volumeData } from "../../lib/chart/derived";
 import { createSeriesUpdater } from "../../lib/chart/seriesUpdates";
 import {
   GROUP_PREFIX, MAX_LIST, SERIES_TYPE_LABELS, bareStudyExpr, indicatorsFromSeries, migrateChart, parseSymbolList,
@@ -97,6 +97,8 @@ const TOOL_COUNT = 8;
 const EODHD_DISABLED: ChartTool[] = ["anchor"];
 /** A stable empty list: the avwap effect is keyed on the array's identity. */
 const NO_AVWAPS: AvwapSeries[] = [];
+/** A study line's drawn point, one per (immutable) study point: see keptPoints. */
+const studyPoint = keptPoints((point: StudyPoint) => ({ time: point.time, value: point.value as number }));
 /** Ditto, for the rail's `disabled` prop on a local chart. */
 const NO_TOOLS: ChartTool[] = [];
 /** A live card's /series poll: the chart server reuses live-grid's tape for 5 s (step 1 ruling 6). */
@@ -411,6 +413,8 @@ function ChartCard({
    */
   const priceSide = useRef<"left" | "right">("right");
   const seeded = useRef(false);
+  /** The spine's whitespace points by time, kept across passes so the series updater need not compare them. */
+  const spinePoints = useRef(new Map<number, Readonly<{ time: number }>>());
   // The legend's setter, registered by <Legend> on mount. Called from the
   // crosshair handler and the candle effect; never React state here, for the
   // reason the old DOM write existed: a crosshair move fires per pixel and
@@ -1786,6 +1790,13 @@ function ChartCard({
     // this whitespace after a series refilled from empty (bars that were still
     // loading) left lightweight-charts 5.0.8's time scale with no visible range,
     // and the panel painted nothing until a later pass (hand check 2026-11-14).
+    const keptSpine = new Map<number, Readonly<{ time: number }>>();
+    const spine = spineTimes.map((time) => {
+      const point = spinePoints.current.get(time) ?? Object.freeze({ time });
+      keptSpine.set(time, point);
+      return point;
+    });
+    spinePoints.current = keptSpine;
     for (const api of apis) {
       draw(`spine|${api.index}`, api, "spine", LineSeries, {
         visible: false, priceScaleId: "", lastValueVisible: false, priceLineVisible: false,
@@ -1793,7 +1804,7 @@ function ChartCard({
         // The union, not `candles`: see spineTimes. Every panel gets the same
         // set, so bar N is the same instant everywhere and the logical-range
         // mirror lands them on top of each other.
-      }, spineTimes.map((time) => ({ time })));
+      }, spine);
     }
 
     for (const s of series) {
@@ -2070,7 +2081,7 @@ function ChartCard({
           // like.
         }, line.data
           .filter((point) => point.value !== null && inWindow(point.time))
-          .map((point) => ({ time: point.time, value: point.value as number })));
+          .map(studyPoint));
         // One label per OUTPUT line, in that line's own colour -- which is
         // what "1 per series" meant. `lookOf` decides the colour, so the
         // label and the line it belongs to cannot disagree about it.
