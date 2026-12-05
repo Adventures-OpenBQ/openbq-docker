@@ -44,10 +44,11 @@ NTFY_UPSTREAM_BASE_URL=https://ntfy.sh
 ntfy has one base URL, and iOS wakeups are keyed on it, so pick one door for the phone. Leave
 both empty for a stack that must never call out.
 
-Rita: the Rita/MCP overlay is not on release/v10. `OPENBQ_WORKER_RITA_URL` is optional; unset,
-every firing is a plain notice. Where an openbq-rita runs in the tailscale service's network
-namespace, it is not on `openbq-internal`, so the owner must supply an address the worker can
-reach or leave it unset.
+Rita: `OPENBQ_WORKER_RITA_URL` is optional; unset, every firing is a plain notice. Rita comes
+from `docker-compose.v6.yml` and runs in the tailscale service's network namespace, so she has no
+`openbq-rita` name on `openbq-internal`. The tailscale service is on that network and Rita listens
+on port 7777 there, so `http://tailscale:7777` should reach her if she listens on every interface.
+That address has not been tried: confirm it before relying on Rita's reports.
 
 ## 3. ntfy account and topic
 
@@ -73,9 +74,8 @@ $DC up -d openbq-worker-api openbq-worker ntfy
 ```
 
 `depends_on` brings up the stack's openbq-api if it is not running. That is the base file's
-service: it needs the base stack already set up in this checkout (`ts.env` present, the API image
-built). In a checkout where it is not, this command fails on the missing `ts.env`, or builds the
-API image from source.
+service, so the base stack must already be set up in this checkout (`ts.env` present, the
+`openbq-local:10.0.0` image built or pulled); without `ts.env` compose refuses the base file.
 
 ### Trying the worker without the base stack
 
@@ -101,7 +101,7 @@ docker compose -p worker-try -f docker-compose.worker.yml -f <path>/worker-try.y
 ```
 
 Use its own project name (`-p`) so it shares nothing with a running stack, and remove it with
-`down -v`. This form was used for the first live check (one ECB yield-curve watch, 2026-12-04).
+`down -v`. This form was used for the live checks (one ECB yield-curve watch, 2026-12-04).
 
 ## 5. Verify
 
