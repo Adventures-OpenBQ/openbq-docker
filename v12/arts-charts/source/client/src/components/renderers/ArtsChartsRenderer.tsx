@@ -97,6 +97,7 @@ const TOOL_COUNT = 8;
 const EODHD_DISABLED: ChartTool[] = ["anchor"];
 /** A stable empty list: the avwap effect is keyed on the array's identity. */
 const NO_AVWAPS: AvwapSeries[] = [];
+const NO_CANDLES: Candle[] = [];
 /** A study line's drawn point, one per (immutable) study point: see keptPoints. */
 const studyPoint = keptPoints((point: StudyPoint) => ({ time: point.time, value: point.value as number }));
 /** Ditto, for the rail's `disabled` prop on a local chart. */
@@ -668,8 +669,9 @@ function ChartCard({
   const streamView = useSyncExternalStore(stream.subscribe, stream.read);
   // The host opens the stream with the card's own params and no window: it serves this chart's
   // candles only while the chart shows list:1 at the card's interval over the default window.
-  const streamServesCandles = streamView.state === "live" && !params.start && !params.end
+  const streamServesView = !params.start && !params.end
     && symbol.toUpperCase() === streamSymbol(params).toUpperCase() && interval === params.interval;
+  const streamServesCandles = streamView.state === "live" && streamServesView;
   // The stream's candles are drawn only while it is live and has delivered some; otherwise the card
   // polls and draws as on 1.1.0, with no stream note over the polled chart.
   const streamed = streamServesCandles && (streamView.candles?.length ?? 0) > 0;
@@ -702,14 +704,30 @@ function ChartCard({
   // time scale is built without the extended hours and the axis omits them.
   // Identity is kept when the filter is off -- `candles` keys the effects.
   const polled = httpBars ? cardBars.candles : (liveBars ?? tick.candles);
+  // The stream's bars stay drawn through a reconnect, and a reconnect's younger snapshot keeps the
+  // earlier runs' bars before its first one. lightweight-charts holds the view in bars from the last
+  // bar, so a shorter set drawn in between (the poll alone, or a gap) moves a scrolled-back view.
+  // Dropped for another view, when the stream's candles are unavailable, or when it closes.
+  const streamKey = `${symbol}|${interval}`;
+  const heldStream = useRef<{ key: string; candles: Candle[] }>({ key: streamKey, candles: NO_CANDLES });
+  if (heldStream.current.key !== streamKey || !streamServesView || streamView.candlesUnavailable
+      || streamView.state === null || streamView.state === "closed") heldStream.current = { key: streamKey, candles: NO_CANDLES };
+  const prior = heldStream.current.candles;
+  const fresh = streamed ? streamView.candles! : null;
+  const streamBars = useMemo(() => {
+    if (fresh === null) return prior;
+    const first = fresh[0].time;
+    return prior.length === 0 || prior[0].time >= first ? fresh : [...prior.filter((c) => c.time < first), ...fresh];
+  }, [fresh, prior]);
+  heldStream.current.candles = streamBars;
   // A young tick store's snapshot is minutes long: the history older than its first bar stays in front of it.
   const allCandles = useMemo(() => {
-    if (!streamed) return polled;
-    const first = streamView.candles![0].time;
-    return [...polled.filter((c) => c.time < first), ...streamView.candles!];
-  }, [streamed, streamView.candles, polled]);
+    if (streamBars.length === 0) return polled;
+    const first = streamBars[0].time;
+    return [...polled.filter((c) => c.time < first), ...streamBars];
+  }, [streamBars, polled]);
   // True once history and stream are drawn together; its first such render owes the view one fit (below).
-  const mergedHistory = streamed && (polled[0]?.time ?? Infinity) < streamView.candles![0].time;
+  const mergedHistory = streamBars.length > 0 && (polled[0]?.time ?? Infinity) < streamBars[0].time;
   const candles = useMemo(
     () => (regular && calendar !== null ? sessionBars(allCandles, calendar) : allCandles),
     [allCandles, regular, calendar],
