@@ -47,6 +47,11 @@ INTERVALS = {
               "1M": "1M"},
 }
 
+#: How far back from Yahoo's end a 1m ask may reach. yfinance 1.7.0's own widest 1m window is
+#: 8 days (scrapers/history.py, period="max": `start = end - 691200  # 8 days`); a day short of
+#: it, so a DST change cannot tip a span over. 2m-90m (60 days) and 1h (730) are not clamped.
+YFINANCE_1M_REACH = timedelta(days=7)
+
 #: The asset class's EODHD route, as live-grid's openbb_client.history_route picks it
 #: (openbq-docker live-grid/app/openbb_client.py _HISTORICAL_PATH): crypto and forex by
 #: their shape, everything else equity.
@@ -122,6 +127,10 @@ class OdpBars:
             # yfinance's end_date is EXCLUSIVE (start_date must precede it); the
             # router's window is inclusive, so a one-day window still has a day.
             last += timedelta(days=1)
+            if interval == "1m":
+                # Past Yahoo's reach is a 400, so ask for its most instead; openbq-yfinance
+                # moves Yahoo's end one more day past `end_date`.
+                start = max(start[:10], (last + timedelta(days=1) - YFINANCE_1M_REACH).isoformat())
         # EODHD's is inclusive: openbq-eodhd reads it to the end of that UTC day.
         params = {
             "symbol": symbol, "provider": self._provider,
