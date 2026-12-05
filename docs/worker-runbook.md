@@ -48,8 +48,8 @@ Rita: `OPENBQ_WORKER_RITA_URL` is optional; unset, every firing is a plain notic
 from `docker-compose.v6.yml` and runs in the tailscale service's network namespace, so she has no
 `openbq-rita` name on `openbq-internal`. The tailscale service is on that network and Rita listens
 on port 7777 there, so `http://tailscale:7777` reaches her. Tried on 2026-12-05 with the `openbq-rita:6.0.0` image
-behind a stand-in for the tailscale container and a fake model: not yet with a real tailscale
-sidecar or a real model.
+behind a stand-in for the tailscale container and a fake model, and the same day through a real
+tailscale sidecar as far as her query route. A report from a real model has not been tried.
 
 ## 3. ntfy account and topic
 
