@@ -97,6 +97,8 @@ const TOOL_COUNT = 8;
 const EODHD_DISABLED: ChartTool[] = ["anchor"];
 /** A stable empty list: the avwap effect is keyed on the array's identity. */
 const NO_AVWAPS: AvwapSeries[] = [];
+const sameLogical = (a: { from: number; to: number } | null, b: { from: number; to: number } | null) =>
+  a === null || b === null ? a === b : Math.abs(a.from - b.from) < 1e-6 && Math.abs(a.to - b.to) < 1e-6;
 /** A study line's drawn point, one per (immutable) study point: see keptPoints. */
 const studyPoint = keptPoints((point: StudyPoint) => ({ time: point.time, value: point.value as number }));
 /** Ditto, for the rail's `disabled` prop on a local chart. */
@@ -1653,6 +1655,8 @@ function ChartCard({
   const lastView = useRef({ key: "", bars: 0 });
   /** A scrolled-back range a reset could not put back yet (its last bar not held): a later pass does. */
   const pendingView = useRef<{ from: number; to: number } | null>(null);
+  /** The logical range the library left after the pass that kept `pendingView`: any other means the user moved. */
+  const pendingSeen = useRef<{ from: number; to: number } | null>(null);
   const place = useCallback((
     key: string, api: PanelApi, kind: string,
     definition: SeriesDefinition<PlotSeriesType>, options: Record<string, unknown>, data: unknown[],
@@ -1742,9 +1746,13 @@ function ChartCard({
     const scale = apis[0].chart.timeScale();
     const sameView = seeded.current && viewKey === lastView.current.key;
     if (!sameView) pendingView.current = null;
+    // A data write moves the logical range at once and a frame leaves it be (only setVisibleRange waits
+    // for the frame), so a range other than the one the last pass left is the user's own pan or zoom.
+    if (pendingView.current !== null && !sameLogical(scale.getVisibleLogicalRange(), pendingSeen.current)) pendingView.current = null;
     let keep = pendingView.current;
+    let logical: { from: number; to: number } | null = null;
     if (keep === null && sameView) {
-      const logical = scale.getVisibleLogicalRange();
+      logical = scale.getVisibleLogicalRange();
       const range = logical !== null && logical.to < lastView.current.bars - 1 ? scale.getVisibleRange() : null;
       if (range !== null) keep = { from: range.from as number, to: range.to as number };
     }
@@ -1960,9 +1968,15 @@ function ChartCard({
       // young snapshot) leaves it waiting, on later passes too, since the library's own view has moved.
       // A start older than every bar now held is clamped to the first: those bars are not coming back.
       const from = Math.max(keep.from, first);
-      pendingView.current = keep.to > last || keep.to <= first ? keep : null;
-      if (keep.to <= last && keep.to > first) scale.setVisibleRange({ from: from as never, to: keep.to as never });
+      if (keep.to <= last && keep.to > first) {
+        scale.setVisibleRange({ from: from as never, to: keep.to as never });
+        pendingView.current = null;
+      } else if (keep.to > last) pendingView.current = keep;
+      // Wholly older than every bar held. A set that made the library clamp the view (a short transient)
+      // waits; one that left the view's bars where they were (the window slid past it) never brings it back.
+      else pendingView.current = logical === null || !sameLogical(logical, scale.getVisibleLogicalRange()) ? keep : null;
     }
+    pendingSeen.current = pendingView.current === null ? null : scale.getVisibleLogicalRange();
     lastView.current = { key: viewKey, bars: spineTimes.length };
 
     priceSide.current = priceOn;
