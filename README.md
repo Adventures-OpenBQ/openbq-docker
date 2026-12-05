@@ -6,7 +6,7 @@ A headless Open Data Platform backend on Docker, with private HTTPS through a se
 
 Official core/API, seventeen providers, news, and technical/quantitative/econometric extensions. No desktop frontend, custom providers, running MCP service, agent, or later storage stack in the ODP service. `requirements.in` declares the intended direct packages; `requirements.lock` records the full resolved environment used by the Docker build.
 
-The original Episode 1 checkpoint remains `v1.0.0`. This V7 recipe retains the locked provider packages and applies the current shared compatibility and security overlays, verifying every original file hash before applying changes. See [provider fixes](provider-fixes/README.md) and [verification](VERIFICATION.md).
+The original Episode 1 checkpoint remains `v1.0.0`. This V8 recipe retains the locked provider packages and applies the current shared compatibility and security overlays, verifying every original file hash before applying changes. See [provider fixes](provider-fixes/README.md) and [verification](VERIFICATION.md).
 
 The optional `workspace/` companion retains the original Workspace client independently of BDOBB. Its profile defaults to a local AMD64 source build with automatic pulls disabled; see [its reproduction guide](workspace/REPRODUCE.md). Backend, companion state and full BDOBB reference rendering have separate acceptance checks.
 
@@ -67,7 +67,7 @@ CFTC (`/api/v1/cftc/*`) and FINRA bonds run in a second `openbb-api` process, th
 ```sh
 python3 scripts/verify-heavy-routes.py http://127.0.0.1:6900   # widgets.json keeps answering under load
 python3 scripts/verify-lane-contract.py LANE_URL IN_PROCESS_URL  # same answers with OPENBQ_ISOLATE empty
-docker run --rm -v "$PWD:/src:ro" -w /src openbq-local:7.0.0 python -m unittest discover -s lanes/tests
+docker run --rm -v "$PWD:/src:ro" -w /src openbq-local:8.0.0 python -m unittest discover -s lanes/tests
 ```
 
 ### Large datasets as server-paged tables
@@ -208,7 +208,7 @@ examples for an 80-card BDOBB file import. The two Episode 3 app entries carry
 the BDOBB logo in standard image fields. Workspace is an optional Episode 2
 comparison, not a prerequisite for this setup.
 
-The current Compose recipe builds `openbq-local:7.0.0`, `openbq-key-maint:7.0.0` and `openbq-episode3-demo:7.0.0`. The historical 2026-10-15 NAS regression used the then-current `v3.0.0` checkpoint and its matching version 3 images; that historical result does not qualify the current V7 assembly.
+The current Compose recipe builds `openbq-local:8.0.0`, `openbq-key-maint:8.0.0` and `openbq-episode3-demo:8.0.0`. The historical 2026-10-15 NAS regression used the then-current `v3.0.0` checkpoint and its matching version 3 images; that historical result does not qualify the current V8 assembly.
 
 The reference recipe carries forward the previously qualified PDF repair from `bdobb-dev/backends-for-openbb` commit `32615f789f9423ea14d3f95003da250f4ef5bcfc`. Sample and Bitcoin PDFs use immutable GitHub raw URLs because the original S3 bucket returns AllAccessDisabled. Downloaded bytes match the pinned upstream fixtures; this changes asset transport, not PDF content.
 
