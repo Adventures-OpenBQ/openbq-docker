@@ -16,7 +16,7 @@ catalog has 86 cards covering 84 IDs. That larger qualification catalog is separ
 from the published 72-widget source pin.
 
 The keyless market dashboard is a separate download at `/market-examples.apps.json`.
-It uses the original OpenBQ yfinance V5 extension and the SEC widget ID from ODP.
+It uses the pinned Danglewood Yahoo provider with compatibility routes and the SEC widget ID from ODP.
 `/bundle.apps.json` combines the reference and market dashboards: **80 cards**
 (74 + 6) on the published reference pin. Market examples remain plain tables in
 v3; analytical pivot examples arrive in v4.
@@ -42,7 +42,7 @@ docker compose -f docker-compose.yml -f docker-compose.v3.yml build
 docker compose -f docker-compose.yml -f docker-compose.v3.yml up -d
 ```
 
-The overlay builds ODP with our yfinance extension and the reference backend in
+The overlay builds ODP with the pinned Yahoo provider and compatibility routes and the reference backend in
 separate containers. The existing Tailscale sidecar forwards private HTTPS 443
 to ODP and private HTTPS 8443 to `openbq-reference`. No host ports are published,
 Funnel is disabled, and another Tailscale key is not required. The reference
