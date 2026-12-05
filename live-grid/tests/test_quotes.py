@@ -44,9 +44,9 @@ class TestSeed:
     def test_uses_exchange_qualified_ticker(self):
         q = QuoteTable()
         rest = make_rest({})
-        q.seed(["BTC-USD", "EURUSD"], rest)
+        q.seed(["BRK-B", "BF-B", "BTC-USD", "EURUSD"], rest)
         tickers = [c.kwargs["ticker"] for c in rest.get_live_stock_prices.call_args_list]
-        assert tickers == ["BTC-USD.CC", "EURUSD.FOREX"]
+        assert tickers == ["BRK-B.US", "BF-B.US", "BTC-USD.CC", "EURUSD.FOREX"]
 
     def test_na_values_coerce_to_none(self):
         q = QuoteTable()

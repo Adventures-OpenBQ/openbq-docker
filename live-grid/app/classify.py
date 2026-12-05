@@ -14,6 +14,9 @@ _CCY = {
     "ILS", "THB", "KRW", "INR", "BRL",
 }
 
+# A dash also separates US share classes. Only a currency quote denotes a crypto pair.
+_CRYPTO_QUOTES = _CCY | {"BTC", "ETH", "USDT", "USDC"}
+
 _SNAPSHOT_SUFFIX = {"us": ".US", "crypto": ".CC", "forex": ".FOREX"}
 
 
@@ -26,7 +29,8 @@ def classify(symbol: str) -> str:
     s = symbol.strip().upper()
     if s.endswith("=F"):
         return "futures"
-    if "-" in s:
+    base, _, quote = s.rpartition("-")
+    if base and quote in _CRYPTO_QUOTES:
         return "crypto"
     if len(s) == 6 and s[:3] in _CCY and s[3:] in _CCY:
         return "forex"
