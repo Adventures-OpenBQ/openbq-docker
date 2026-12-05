@@ -72,7 +72,36 @@ password for the phone; the worker uses the token.
 $DC up -d openbq-worker-api openbq-worker ntfy
 ```
 
-`depends_on` brings up the stack's openbq-api if it is not running.
+`depends_on` brings up the stack's openbq-api if it is not running. That is the base file's
+service: it needs the base stack already set up in this checkout (`ts.env` present, the API image
+built). In a checkout where it is not, this command fails on the missing `ts.env`, or builds the
+API image from source.
+
+### Trying the worker without the base stack
+
+To run the worker against an API image already on the machine, leave `docker-compose.yml` out and
+supply the API service and the bridge in a small override kept outside the repository:
+
+```yaml
+# worker-try.yml
+services:
+  openbq-api:
+    profiles: [worker]
+    image: <an openbq-local tag already on this machine>
+    pull_policy: never
+    env_file: [./credentials.demo.env]
+    networks: [openbq-internal]
+networks:
+  openbq-internal:
+    driver: bridge
+```
+
+```sh
+docker compose -p worker-try -f docker-compose.worker.yml -f <path>/worker-try.yml --profile worker up -d --no-build
+```
+
+Use its own project name (`-p`) so it shares nothing with a running stack, and remove it with
+`down -v`. This form was used for the first live check (one ECB yield-curve watch, 2026-12-04).
 
 ## 5. Verify
 
