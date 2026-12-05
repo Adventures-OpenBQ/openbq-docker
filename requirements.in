@@ -19,7 +19,7 @@ openbb-jodi==2.0.0
 openbb-nasdaq==2.0.0
 openbb-oecd==2.0.0
 openbb-sec==2.0.0
-openbb-tmx==2.0.0
+openbb-tmx @ https://files.pythonhosted.org/packages/85/00/326d4fb9bd2f9706396b447188874dc8ef835542c5fd60b817f7682015be/openbb_tmx-2.0.0-py3-none-any.whl#sha256=89191ebcab26502e72fadbc29f8e5af26d80a7921bd9e2d59c08dee85358fc59
 openbb-news==2.0.0
 openbb-econometrics==2.0.0
 openbb-quantitative==2.0.0
