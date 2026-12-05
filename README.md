@@ -225,6 +225,9 @@ private Tailscale sidecar serves Rita on 10443 and MCP on 11443, next to ODP on
 git clone --branch v6.0.0 https://github.com/Adventures-OpenBQ/agent-rita-bdobb.git ../agent-rita-bdobb
 ../agent-rita-bdobb/scripts/build.sh
 cp rita.env.example rita.env   # then chmod 600 and fill it in
+# The worker (scheduled reports and watches) starts with Rita: build its image and fill
+# worker.env first, as docs/worker-runbook.md steps 1 and 2 say.
+cp worker.env.example worker.env   # then chmod 600 and fill it in
 docker compose -f docker-compose.yml -f docker-compose.v3.yml -f docker-compose.v6.yml config --quiet
 # MCP: builds openbq-api first, then openbq-mcp on top of it.
 docker compose -f docker-compose.yml -f docker-compose.v3.yml -f docker-compose.v6.yml build openbq-api openbq-mcp

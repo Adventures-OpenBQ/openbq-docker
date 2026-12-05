@@ -1,12 +1,16 @@
 # openbq-worker runbook
 
 The worker (openbq-worker-api, openbq-worker, ntfy) is opt-in: nothing here changes the default
-stack. Run every command from the repository root. `scripts/verify-worker.sh` runs the whole
-path with fakes and is the reference for each step. In every command, `DC` is:
+stack. It starts with Rita: `docker-compose.v6.yml` brings up the worker services alongside her,
+so that overlay now needs `worker.env` (step 2) and the worker image (step 1) before `up`. Run
+every command from the repository root. `scripts/verify-worker.sh` runs the whole path with fakes
+and is the reference for each step. In every command, `DC` is:
 
 ```sh
-DC="docker compose -f docker-compose.yml -f docker-compose.worker.yml --profile worker"
+DC="docker compose -f docker-compose.yml -f docker-compose.v3.yml -f docker-compose.v6.yml"
 ```
+
+For a stack without Rita, name `docker-compose.worker.yml` in place of the v3 and v6 overlays.
 
 ## 1. Build
 
@@ -44,8 +48,9 @@ NTFY_UPSTREAM_BASE_URL=https://ntfy.sh
 ntfy has one base URL, and iOS wakeups are keyed on it, so pick one door for the phone. Leave
 both empty for a stack that must never call out.
 
-Rita: `OPENBQ_WORKER_RITA_URL` is optional; unset, every firing is a plain notice. Rita comes
-from `docker-compose.v6.yml` and runs in the tailscale service's network namespace, so she has no
+Rita: `docker-compose.v6.yml` sets `OPENBQ_WORKER_RITA_URL` to `http://tailscale:7777` for you,
+and that wins over `worker.env`. With `docker-compose.worker.yml` alone the key is optional; unset,
+every firing is a plain notice. Rita runs in the tailscale service's network namespace, so she has no
 `openbq-rita` name on `openbq-internal`. The tailscale service is on that network and Rita listens
 on port 7777 there, so `http://tailscale:7777` reaches her. Tried on 2026-12-05 with the `openbq-rita:6.0.0` image
 behind a stand-in for the tailscale container and a fake model, and the same day through a real
