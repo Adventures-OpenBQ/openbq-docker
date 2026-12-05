@@ -16,7 +16,7 @@ import "../src/arts-charts.css";
 import "../../dev/tokens.css";
 import "./frame.css";
 
-type Saved = { document?: { id: string; revision: number }; chart?: ChartCardState; files?: Record<string,string> };
+type Saved = { document?: { id: string; revision: number }; chart?: ChartCardState; files?: Record<string,string>; params?: Record<string,string> };
 type Traits = { params: Record<string,string | string[]>; state: Saved | null; theme: { mode: "dark" | "light" }; capabilities: string[] };
 interface Model {
   get<K extends keyof Traits>(key: K): Traits[K];
@@ -37,6 +37,10 @@ const flat = (p?: Traits["params"]): Record<string,string> =>
   Object.fromEntries(Object.entries(p ?? {}).map(([key, value]) => [key, Array.isArray(value) ? value.join(",") : value]));
 const toHost = (p: Record<string,string>): Traits["params"] => ({...p, ...Object.fromEntries(multi.filter(key => key in p)
   .map(key => [key, p[key].split(",").map(item => item.trim()).filter(Boolean)]))});
+// FINOS refuses a params write naming a param the manifest does not declare (out_of_scope), so the chart's own
+// params (`panels`, `source`, `provider`) live in the card's state and are handed back with the declared ones.
+const declared = new Set(widget.params.map(p => p.paramName));
+const only = (p: Record<string,string>, isDeclared: boolean) => Object.fromEntries(Object.entries(p).filter(([key]) => declared.has(key) === isDeclared));
 const defaultState: ChartCardState = {};
 const rangeEnd: ArtsChartsHost["dates"]["resolveExpression"] = (value, now, zone, ctx) => {
   // As in the host grammar: `T` is this instant, `m` a month like `mo`, and `bd` counts the card's trading days.
@@ -140,7 +144,11 @@ export default {
     };
     // The host appends one "bound:<param>" per group-linked param to capabilities; a host that has no groups never does.
     const boundParams = () => (model.get("capabilities") ?? []).filter(c => c.startsWith("bound:")).map(c => c.slice(6));
-    const param = (partial: Record<string,string>) => write("params", toHost({...flat(model.get("params")), ...partial}));
+    const param = (partial: Record<string,string>) => {
+      const own = only(partial, false);
+      if (Object.keys(own).length) write("state", {...model.get("state"), params: {...model.get("state")?.params, ...own}});
+      if (Object.keys(own).length < Object.keys(partial).length) write("params", toHost({...flat(model.get("params")), ...only(partial, true)}));
+    };
     // The chart's own interval and studies go into params, so the stream follows them; a group-bound param is the group's.
     const streamParams = (values: Record<string,string>) => {
       const bound = new Set(boundParams());
@@ -188,10 +196,10 @@ export default {
         const editable = Object.entries({...restored.params, interval: doc.body.interval})
           .filter(([key]) => !bound.has(key) && currentParams[key] === before[key]);
         // Publish chart and params together. A linked symbol changing while the GET was in flight wins.
-        model.set("state", {...saved, document: {id, revision: doc.revision}, chart: restored.state});
         const restoredParams = {...currentParams, ...Object.fromEntries(editable)};
+        model.set("state", {...saved, document: {id, revision: doc.revision}, chart: restored.state, params: {...saved.params, ...only(restoredParams, false)}});
         follow(restoredParams);
-        model.set("params", toHost(restoredParams));
+        model.set("params", toHost(only(restoredParams, true)));
         model.save_changes();
       }).catch(error => {
         if (!controller.signal.aborted) documentError = "Could not load the saved chart: " + (error instanceof Error ? error.message : String(error));
@@ -209,9 +217,9 @@ export default {
         return;
       }
       follow(flat(model.get("params")));
-      const params = {...defaults,...flat(model.get("params"))};
-      if (params.chart_id !== loadedId) selectDocument(params.chart_id);
       const saved = model.get("state");
+      const params = {...defaults,...flat(model.get("params")),...saved?.params};
+      if (params.chart_id !== loadedId) selectDocument(params.chart_id);
       if (pending || (documentError && saved?.document?.id !== params.chart_id)) {
         root.render(<p role={pending ? "status" : "alert"}>{pending ? "Loading saved chart…" : documentError}</p>);
         return;

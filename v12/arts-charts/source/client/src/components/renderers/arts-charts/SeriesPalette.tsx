@@ -345,8 +345,8 @@ type Draft = {
  * Where a newly picked series lands (spec, Placement): the volume at the
  * bottom of the card, a study where the registry says it belongs -- panel 1
  * for an overlay, the last panel for one that wants a pane of its own --
- * and everything else on panel 1. Always the right-hand scale; the Side
- * picker is how the user moves it.
+ * and everything else on panel 1. The right-hand scale, except a
+ * performance line's left (see `seed`); the Side picker is how the user moves it.
  */
 function defaultPanel(row: Row, last: number): number {
   if (row.type === "volume") return last;
@@ -534,7 +534,8 @@ export function SeriesPalette({
       // A freshly picked series lands on the SELECTED panel when the list is
       // scoped to one (master-detail: "+ Add series adds here"), else where the
       // registry says it belongs. Either way the Placement picker can move it.
-      panel: filterPanel ?? defaultPanel(row, lastPanel), side: "right",
+      // A performance line takes panel 1's LEFT scale (ruling AL-1): its percent would flatten the price's.
+      panel: filterPanel ?? defaultPanel(row, lastPanel), side: row.type === "performance" ? "left" : "right",
       symbol: PERFORMANCE_SELF, anchor: DEFAULT_ANCHOR,
     };
   };
