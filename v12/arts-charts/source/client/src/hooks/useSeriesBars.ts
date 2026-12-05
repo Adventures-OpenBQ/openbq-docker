@@ -124,6 +124,7 @@ export function useSeriesBars({
   start: string;
   end: string;
   enabled: boolean;
+  /** 0: ask until one answer lands, then stop (a streaming card's history). */
   pollMs?: number;
   /** Ask the chart server's composed `/series` through the host's `chartsFetch` instead of the backend's (a live card, §5). */
   chartsFetch?: ChartsFetch;
@@ -201,20 +202,23 @@ export function useSeriesBars({
     // failing (an EODHD key over quota) asked again every minute per card for
     // as long as it stayed open. The interval, not a chain of timeouts, so a
     // request that never answers cannot stop the polling.
+    const every = pollMs || POLL_MS;
     let failures = 0;
     let nextAt = 0;
+    let answered = false;
     const poll = async () => {
       const startedAt = Date.now();
-      if (startedAt < nextAt) return;
+      if (startedAt < nextAt || (pollMs === 0 && answered)) return;
       const ok = await load();
       if (cancelled) return;
+      answered ||= ok;
       failures = ok ? 0 : failures + 1;
       // From when this poll STARTED, which is on the interval's own grid, so
       // the next allowed poll lands on a tick rather than one tick late.
-      nextAt = failures === 0 ? 0 : startedAt + pollDelay(pollMs, failures);
+      nextAt = failures === 0 ? 0 : startedAt + pollDelay(every, failures);
     };
     void poll();
-    const timer = setInterval(() => void poll(), pollMs);
+    const timer = setInterval(() => void poll(), every);
     return () => {
       cancelled = true;
       clearInterval(timer);

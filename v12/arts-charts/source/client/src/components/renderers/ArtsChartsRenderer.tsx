@@ -666,15 +666,17 @@ function ChartCard({
   // candles only while the chart shows list:1 at the card's interval over the default window.
   const streamServesCandles = streamView.state === "live" && !params.start && !params.end
     && symbol.toUpperCase() === streamSymbol(params).toUpperCase() && interval === params.interval;
-  // The stream replaces the /series poll only while it is live and has delivered candles; otherwise
-  // the card polls and draws as on 1.1.0, with no stream note over the polled chart.
+  // The stream's candles are drawn only while it is live and has delivered some; otherwise the card
+  // polls and draws as on 1.1.0, with no stream note over the polled chart.
   const streamed = streamServesCandles && (streamView.candles?.length ?? 0) > 0;
   const relayNote = !streamed ? null
     : streamView.truncated ? "Accepted candle window is truncated; earlier composed history is retained"
     : !streamView.complete ? "Accepted trade coverage is incomplete" : null;
   const cardBars = useSeriesBars({
-    backend, symbol, interval, provider: barsProvider, start, end, enabled: !streamed && (httpBars || liveCard),
+    backend, symbol, interval, provider: barsProvider, start, end, enabled: httpBars || liveCard,
     ...(liveCard ? { chartsFetch: charts, pollMs: LIVE_POLL_MS, session: sessionMode } : {}),
+    // While streaming, the history is asked once per view (pollMs 0), not on a timer.
+    ...(streamed ? { pollMs: 0 } : {}),
   });
   // A failed poll clears `meta` but useSeriesBars keeps its candles, whose last
   // bar is then a stale partial. Hold the last forming time seen for this
@@ -695,7 +697,15 @@ function ChartCard({
   // deletes"): every series below is fed only the in-session bars, so the
   // time scale is built without the extended hours and the axis omits them.
   // Identity is kept when the filter is off -- `candles` keys the effects.
-  const allCandles = streamed ? streamView.candles! : httpBars ? cardBars.candles : (liveBars ?? tick.candles);
+  const polled = httpBars ? cardBars.candles : (liveBars ?? tick.candles);
+  // A young tick store's snapshot is minutes long: the history older than its first bar stays in front of it.
+  const allCandles = useMemo(() => {
+    if (!streamed) return polled;
+    const first = streamView.candles![0].time;
+    return [...polled.filter((c) => c.time < first), ...streamView.candles!];
+  }, [streamed, streamView.candles, polled]);
+  // True once history and stream are drawn together; its first such render owes the view one fit (below).
+  const mergedHistory = streamed && (polled[0]?.time ?? Infinity) < streamView.candles![0].time;
   const candles = useMemo(
     () => (regular && calendar !== null ? sessionBars(allCandles, calendar) : allCandles),
     [allCandles, regular, calendar],
@@ -2224,6 +2234,8 @@ function ChartCard({
       : resolved.to < first ? [first, bars[bars.length - 1].time] : [Math.max(base, first), resolved.to];
     chart.timeScale().setVisibleRange({ from: from as never, to: to as never });
   };
+  // History joining the stream (either may land first) changes the span: fit it once, not per delta.
+  useEffect(() => { if (mergedHistory) seeded.current = false; }, [mergedHistory]);
   useEffect(() => {
     const apis = panels.current;
     // A chart that has been EMPTIED has no view worth preserving either (an EODHD window
