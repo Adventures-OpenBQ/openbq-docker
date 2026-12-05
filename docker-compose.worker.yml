@@ -23,6 +23,8 @@ x-worker: &worker
   environment:
     # The worker-api checks subjects against this ODP on POST /watches.
     OPENBQ_WORKER_WIDGET_API_URL: http://openbq-api:6900
+  # SQLite at /data unless worker.env sets OPENBQ_WORKER_DB; both services must see it.
+  volumes: [openbq-worker-data:/data]
   read_only: true
   tmpfs: ["/tmp:size=64m,nosuid"]
   cap_drop: [ALL]
@@ -31,8 +33,7 @@ x-worker: &worker
 services:
   openbq-worker-api:
     <<: *worker
-    # SQLite at /data unless worker.env sets OPENBQ_WORKER_DB. Default command: the image's uvicorn factory.
-    volumes: [openbq-worker-data:/data]
+    # Default command: the image's uvicorn factory.
   openbq-worker:
     <<: *worker
     # Never migrates: it waits for openbq-worker-api.
