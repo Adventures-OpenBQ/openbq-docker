@@ -792,8 +792,11 @@ export function panelRect(p: PanelDef, bodyW: number, bodyH: number): { x: numbe
 
 /** The time axis' height in lightweight-charts 5.0.8 at the card's font (measured: 28 px). */
 export const TIME_AXIS_PX = 28;
-/** The least plot a study pane is drawn with: less is a strip nobody can read. */
-export const MIN_STUDY_PLOT_PX = 40;
+/**
+ * The least plot a study pane is given: less is a strip nobody can read. 48 because 22 px of it go
+ * to the label margins (2 x LABEL_CLEAR_PX), leaving ~26 px for the bars or line.
+ */
+export const MIN_STUDY_PLOT_PX = 48;
 
 /**
  * A short card's panels, or any card where a pane as drawn would have under MIN_STUDY_PLOT_PX of
