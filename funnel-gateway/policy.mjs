@@ -131,6 +131,8 @@ export function upstreamPath(url) {
   // Every widget's own data call, and every parameter dropdown's
   // optionsEndpoint, under the bounds documented at the top of this file.
   if (url.pathname.startsWith("/api/api/v1/")) {
+    // Provider MCP handlers share the API prefix but belong on the private connection.
+    if (url.pathname.split("/").includes("mcp")) return null;
     if (!OPENBB_ROUTE_RE.test(url.pathname)) return null;
     return boundedForward(url);
   }
