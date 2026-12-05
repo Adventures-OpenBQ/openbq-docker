@@ -311,9 +311,13 @@
 .chart-icon { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; vertical-align: middle; }
 .chart-body { display: flex; flex: 1; min-height: 0; }
 .chart-panels { z-index: 0; }
-/* The rail scrolls (thin bar where the engine has one) rather than spilling its tools over
-   the status bar when the body is shorter than they are; a card where they fit is unchanged. */
-.chart-rail { display: flex; flex-direction: column; align-items: center; width: 48px; padding: 8px 0; gap: 2px; border-right: 1px solid var(--line-soft); min-height: 0; overflow: hidden auto; scrollbar-width: thin; }
+/* The rail scrolls rather than spilling its tools over the status bar when the body is shorter
+   than they are, with no bar: a classic-scrollbar WebKit would take its 15px out of a 48px rail.
+   Wheel, trackpad and keyboard still scroll it; a card where they fit is unchanged. */
+.chart-rail { display: flex; flex-direction: column; align-items: center; width: 48px; padding: 8px 0; gap: 2px; border-right: 1px solid var(--line-soft); min-height: 0; overflow: hidden auto; }
+/* Both spellings: scrollbar-width for WebKit 26+/Chromium 121+, the pseudo-element for older WebKit. */
+.chart-rail, .arts-charts[data-short="true"] .chart-top > .chart-studies { scrollbar-width: none; }
+.chart-rail::-webkit-scrollbar, .arts-charts[data-short="true"] .chart-top > .chart-studies::-webkit-scrollbar { display: none; }
 .chart-rail button {
   display: grid;
   place-items: center;
@@ -845,13 +849,15 @@
 .arts-charts:is([data-narrow="true"], [data-short="true"]) .chart-status-summary { flex: 1 1 0; }
 .arts-charts:is([data-narrow="true"], [data-short="true"]) .chart-status > .chart-status-group:last-child { flex: none; margin-left: auto; }
 /* A short card (data-short, SHORT_HEIGHT): the plot keeps the height. The chips keep one row
-   that scrolls (their x is the only way to remove a series), the price pill goes, and the
-   readings, notes and summary keep one line each. */
+   that scrolls (their x is the only way to remove a series), the price pill goes, the
+   readings and summary keep one line each, and the range notes join the status warning. */
 .arts-charts[data-short="true"] .chart-hero .chart-delta { display: none; }
-.arts-charts[data-short="true"] .chart-top > .chart-studies { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; }
+.arts-charts[data-short="true"] .chart-top > .chart-studies { flex-wrap: nowrap; overflow-x: auto; }
 .arts-charts[data-short="true"] .chart-top > .chart-studies > * { flex: none; }
-.arts-charts[data-short="true"] :is(.chart-legend-readings, .chart-legend-studies) { flex-wrap: nowrap; overflow: hidden; }
-.arts-charts[data-short="true"] :is(.chart-range-note, .chart-live-note) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* One line of readings: the study values follow the OHLC on the same line and are clipped with it. */
+.arts-charts[data-short="true"] .chart-legend { flex-direction: row; gap: 0 10px; overflow: hidden; }
+.arts-charts[data-short="true"] :is(.chart-legend-readings, .chart-legend-studies) { flex: none; flex-wrap: nowrap; }
+.arts-charts[data-short="true"] .chart-live-note { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .arts-charts[data-short="true"] .chart-status-summary { white-space: nowrap; text-overflow: ellipsis; }
 
 /* The inbox (ArtsChartsInbox, step 3b): a button with an unread badge, and the panel it opens under itself. */

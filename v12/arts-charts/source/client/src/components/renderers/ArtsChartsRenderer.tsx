@@ -681,6 +681,11 @@ function ChartCard({
   const relayNote = !streamed ? null
     : streamView.truncated ? "Accepted candle window is truncated; earlier composed history is retained"
     : !streamView.complete ? "Accepted trade coverage is incomplete" : null;
+  const rangeNotes = [
+    clippedTo === undefined ? null : `Range limited to ${clippedTo} at this interval`,
+    listTruncated ? `list truncated to ${MAX_LIST}` : null,
+    relayNote,
+  ].filter((note): note is string => note !== null);
   const cardBars = useSeriesBars({
     backend, symbol, interval, provider: barsProvider, start, end, enabled: httpBars || liveCard,
     ...(liveCard ? { chartsFetch: charts, pollMs: LIVE_POLL_MS, session: sessionMode } : {}),
@@ -3925,9 +3930,7 @@ function ChartCard({
           activePreset={activePreset}
         />}
       </div>
-      {clippedTo === undefined ? null : <div className="chart-range-note" role="status" title={`Range limited to ${clippedTo} at this interval`}>Range limited to {clippedTo} at this interval</div>}
-      {listTruncated ? <div className="chart-range-note" role="status" title={`list truncated to ${MAX_LIST}`}>list truncated to {MAX_LIST}</div> : null}
-      {relayNote === null ? null : <div className="chart-range-note" role="status" title={relayNote}>{relayNote}</div>}
+      {short ? null : rangeNotes.map((note) => <div key={note} className="chart-range-note" role="status" title={note}>{note}</div>)}
       {/* Mounted on every live card, empty or not, so a screen reader announces the note that arrives in it. */}
       {liveCard ? <div className="chart-live-note" role="status" title={[liveText, volumeText].filter(Boolean).join(" ") || undefined}>{liveText}{volumeText === null ? null : <div>{volumeText}</div>}</div> : null}
       {(state.levels ?? []).some((level) => level.origin !== undefined) && (
@@ -3996,6 +3999,7 @@ function ChartCard({
                 instances; this component draws into the handles it hands
                 back through onReady. */}
             <PanelHost
+              short={short}
               panels={panelDefs}
               usedSides={usedSides}
               theme={t}
@@ -4048,7 +4052,8 @@ function ChartCard({
         // loop in a `panels` parameter that came from outside the editor
         // (spec, Cycles are warned, not followed), or the first thing
         // parsePanels could not read in it.
-        warning={panelWarning}
+        // A short card has no row to spare: its notes join the status bar's warning, cut with "…" (title holds it all).
+        warning={short ? [panelWarning, ...rangeNotes].filter(Boolean).join(" · ") || null : panelWarning}
       />
       {layoutOpen && (
         <LayoutEditor

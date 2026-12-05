@@ -6,7 +6,7 @@ import type {
   IChartApi, IHorzScaleBehavior, ISeriesApi, SeriesType, Time, UTCTimestamp,
 } from "lightweight-charts";
 import type { ChartTheme } from "../../../lib/chart/createChartTheme";
-import { encodePanels, panelRect, type PanelDef } from "../../../lib/chart/panels";
+import { encodePanels, fitPanels, panelRect, type PanelDef } from "../../../lib/chart/panels";
 import { axisPlans, labelFormatter, newLabelSearch, stepLabelSearch, type LabelSearch } from "../../../lib/chart/axisAlign";
 import { watermarkStyle } from "../../../lib/chart/watermark";
 import {
@@ -93,6 +93,8 @@ export type PanelHostProps = {
   resolve: (expr: string) => number | null;
   onReady: (apis: PanelApi[]) => void;
   onDispose: () => void;
+  /** A short card: one time axis under the stack, and a study pane too thin to read is hidden (fitPanels). */
+  short?: boolean;
   children?: never;
 };
 
@@ -142,6 +144,13 @@ export function PanelHost(props: PanelHostProps) {
   const queueAlignRef = useRef<() => void>(() => {});
   const key = useMemo(() => encodePanels(panels), [panels]);
   const sides = useMemo(() => normaliseSides(usedSides, count), [usedSides, count]);
+  // Where each panel is DRAWN. Only positions and axis visibility follow it; the
+  // charts are still one per panel (keyed on `key`), so a hidden pane keeps its
+  // series and its place in panelSync, and comes back when the card grows.
+  const fit = useMemo(() => fitPanels(panels, body.h, props.short === true), [panels, body.h, props.short]);
+  const fitRef = useRef(fit);
+  fitRef.current = fit;
+  const fitKey = useMemo(() => `${encodePanels(fit.defs)}#${fit.hidden.join(",")}`, [fit]);
   const sidesKey = useMemo(
     () => sides.map((s) => `${s.left ? "L" : ""}${s.right ? "R" : ""}`).join("|"),
     [sides],
@@ -374,8 +383,9 @@ export function PanelHost(props: PanelHostProps) {
   // commit.
   useEffect(() => {
     charts.current.forEach((chart, i) => {
-      const def = latest.current.panels[i];
-      if (def === undefined) return;
+      const def = fitRef.current.defs[i];
+      // A hidden pane keeps the size it had: resized to nothing, its bars would be lost.
+      if (def === undefined || fitRef.current.hidden[i]) return;
       const rect = panelRect(def, body.w, body.h);
       // The SAME BARS stay on screen across a resize (user, 2026-09-27:
       // "bringing back the toolbar obscured part of the chart and did not
@@ -410,7 +420,7 @@ export function PanelHost(props: PanelHostProps) {
     widthBefore.current = body.w;
     // A resize re-lays the price scale's ticks, which can change a label's width.
     queueAlignRef.current();
-  }, [body, key, mode]);
+  }, [body, key, mode, fitKey]);
 
   // The axes. Which sides a panel shows, and how wide, is decided for the STACK it is in,
   // not for the panel alone (axisPlans): panels on one x axis must take the same pixels
@@ -496,11 +506,11 @@ export function PanelHost(props: PanelHostProps) {
   useEffect(() => {
     alignAxes(false);
     charts.current.forEach((chart, i) => {
-      const def = latest.current.panels[i];
+      const def = fitRef.current.defs[i];
       if (def !== undefined) chart.timeScale().applyOptions({ visible: def.xmargin > 0 });
     });
     queueAlign();
-  }, [key, mode, sidesKey, alignAxes, queueAlign]);
+  }, [key, mode, sidesKey, alignAxes, queueAlign, fitKey]);
 
   return (
     <div className="chart-panels" ref={root} style={{ position: "relative", width: "100%", height: "100%" }}>
@@ -511,7 +521,7 @@ export function PanelHost(props: PanelHostProps) {
           transparent by design. aria-hidden and pointer-events: none -- it is
           decoration, and the charts above it own every gesture. */}
       <ChartWatermark mode={mode} theme={theme} />
-      {panels.map((def, i) => {
+      {fit.defs.map((def, i) => {
         const rect = panelRect(def, body.w, body.h);
         return (
           <div
@@ -521,7 +531,7 @@ export function PanelHost(props: PanelHostProps) {
             role="presentation"
             data-panel={i + 1}
             ref={attach[i]}
-            style={{ position: "absolute", left: rect.x, top: rect.y, width: rect.w, height: rect.h }}
+            style={{ position: "absolute", left: rect.x, top: rect.y, width: rect.w, height: rect.h, display: fit.hidden[i] ? "none" : undefined }}
           />
         );
       })}

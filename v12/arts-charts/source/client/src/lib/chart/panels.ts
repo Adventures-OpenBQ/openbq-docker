@@ -789,3 +789,44 @@ export function overlapRects(
 export function panelRect(p: PanelDef, bodyW: number, bodyH: number): { x: number; y: number; w: number; h: number } {
   return { x: (p.left / 100) * bodyW, y: (p.top / 100) * bodyH, w: (p.width / 100) * bodyW, h: (p.height / 100) * bodyH };
 }
+
+/** The time axis' height in lightweight-charts 5.0.8 at the card's font (measured: 28 px). */
+export const TIME_AXIS_PX = 28;
+/** The least plot a study pane is drawn with: less is a strip nobody can read. */
+export const MIN_STUDY_PLOT_PX = 40;
+
+/**
+ * A short card's panels, or any card where a pane as drawn would have under MIN_STUDY_PLOT_PX of
+ * plot (layout defect, eight-card BDOBB dashboard): a full-width vertical stack
+ * draws ONE time axis, under its bottom pane, instead of one per pane; then the lowest study panes
+ * are hidden while any kept one would have under MIN_STUDY_PLOT_PX of plot or the top (price) pane
+ * under half. The kept panes keep their proportions and share the body. A hidden pane keeps its
+ * chart and its data (`hidden`): it is not drawn, and comes back when the card grows.
+ * Any other layout, or a card that is not short and has no such pane, is returned as it is.
+ */
+export function fitPanels(panels: PanelDef[], bodyH: number, short: boolean): { defs: PanelDef[]; hidden: boolean[] } {
+  const same = { defs: panels, hidden: panels.map(() => false) };
+  if (bodyH <= 0 || panels.length < 2) return same;
+  // A card that is not short is left as drawn unless a pane would be an unreadable strip.
+  const thin = panels.some((p) => (p.height / 100) * bodyH - (p.xmargin > 0 ? TIME_AXIS_PX : 0) < MIN_STUDY_PLOT_PX);
+  if (!short && !thin) return same;
+  const order = panels.map((_p, i) => i).sort((a, b) => panels[a].top - panels[b].top);
+  const stacked = panels.every((p) => p.left === 0 && p.width === 100)
+    && order.every((i, k) => k === 0 || panels[order[k - 1]].top + panels[order[k - 1]].height <= panels[i].top + 1e-6);
+  if (!stacked) return same;
+  const axis = panels.some((p) => p.xmargin > 0) ? TIME_AXIS_PX : 0;
+  const xmargin = Math.max(...panels.map((p) => p.xmargin));
+  const kept = [...order];
+  const plot = bodyH - axis;
+  const share = (i: number): number => (panels[i].height / kept.reduce((sum, j) => sum + panels[j].height, 0)) * plot;
+  while (kept.length > 1 && (kept.slice(1).some((i) => share(i) < MIN_STUDY_PLOT_PX) || share(kept[0]) < plot / 2)) kept.pop();
+  const defs = [...panels];
+  let y = 0;
+  kept.forEach((i, k) => {
+    const last = k === kept.length - 1;
+    const h = share(i) + (last ? axis : 0);
+    defs[i] = { ...panels[i], top: (y / bodyH) * 100, height: (h / bodyH) * 100, xmargin: last ? xmargin : 0 };
+    y += h;
+  });
+  return { defs, hidden: panels.map((_p, i) => !kept.includes(i)) };
+}
