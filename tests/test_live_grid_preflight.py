@@ -53,8 +53,8 @@ def test_newer_release_requires_its_own_pin(tmp_path):
     p=tmp_path/'pins.json';p.write_text('{"10":"'+PIN+'"}')
     assert m.release_image('9.0.0',None,p) is None
     assert m.release_image('10.0.0',None,p)==PIN
-    with pytest.raises(m.PreflightError):m.release_image('11.0.0',None,p)
-    assert m.release_image('11.0.0',PIN,p)==PIN
+    with pytest.raises(m.PreflightError):m.release_image('12.0.0',None,p)
+    assert m.release_image('12.0.0',PIN,p)==PIN
     with pytest.raises(m.PreflightError):m.release_image('10','ghcr.io/example/grid:latest',p)
 
 def test_initializes_volume_only_when_project_defines_permission_service():
@@ -177,6 +177,15 @@ def test_deploy_carries_selected_profiles_and_never_pulls_local_image(monkeypatc
     assert 'live' in deploy and deploy[-2:]==['--pull','never']
     assert not any(c[0]=='pull' for c in d.calls)
 
+def test_public_reader_entry_builds_local_and_uses_deploy_wrapper():
+    root=Path(__file__).parents[1]
+    text=(root/'docs/v10/live-grid-preflight.md').read_text()
+    assert 'docker image inspect openbq-live-grid:10.0.0' in text
+    assert '--image "$LIVE_GRID_IMAGE_ID"' in text and '--deploy' in text
+    assert 'cb474b' not in text and 'Services/' not in text
+    assert '64 GB Mac' not in text and 'current qualified v10 candidate' not in text
+    assert '--deploy' in (root/'README.md').read_text()
+    assert '--deploy' in (root/'docs/v10/chart-stream-deployment.md').read_text()
 
 @pytest.mark.parametrize('setting',['',' true ','1','yes','ON','false'])
 def test_probe_auth_toggle_matches_actual_application_module(monkeypatch,setting):
@@ -247,3 +256,6 @@ def test_local_stale_service_reconciles_without_registry_pull(kwargs):
     assert not any(c[0]=='pull' for c in d.calls)
     up=next(c for c in d.calls if 'up' in c)
     assert up[-1]=='live-grid' and '--no-deps' in up and '--pull' in up and 'never' in up
+
+
+

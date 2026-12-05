@@ -95,3 +95,12 @@ Linux amd64/arm64 derived-image startup, actual Vercel-to-Funnel browser behavio
 and the normal-load latency/ingestion regression gates remain deployment
 qualification items. No Funnel activation, Vercel deployment, push or release is
 performed by adding these files.
+
+
+## Reader-local deployment gate
+
+Build the local live-grid image, record its immutable `LIVE_GRID_IMAGE_ID`, then run
+`python3 scripts/live_grid_preflight.py --release 10.0.0 --image "$LIVE_GRID_IMAGE_ID" --deploy`
+with the matching chart-stream and local KDB build overlays. Follow
+[the full preflight guide](live-grid-preflight.md) for dependency/bootstrap ordering.
+This gate does not grant a license or activate public Funnel on its own.

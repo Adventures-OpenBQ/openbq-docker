@@ -39,6 +39,27 @@ _POLICY_FAILURES = (KdbAuthenticationError, KdbAuthorizationError, KdbProtocolEr
 
 logger = logging.getLogger(__name__)
 
+# PyKX affinity is process-wide, not scoped to an IPC handle. Keep this owner
+# alive when individual sessions close; ThreadPoolExecutor starts it lazily and
+# joins it at interpreter exit. The context marker avoids recycled thread IDs.
+_NATIVE_EXECUTOR = ThreadPoolExecutor(max_workers=1, thread_name_prefix="openbb-kdb-q")
+_NATIVE_CONTEXT = threading.local()
+
+
+def _invoke_on_native_owner(fn):
+    _NATIVE_CONTEXT.active = True
+    try:
+        return fn()
+    finally:
+        _NATIVE_CONTEXT.active = False
+
+
+def _on_native_owner(fn):
+    if getattr(_NATIVE_CONTEXT, "active", False):
+        return fn()
+    return _NATIVE_EXECUTOR.submit(_invoke_on_native_owner, fn).result()
+
+
 # poll() only proves a child hasn't exited -- not that it's listening yet --
 # so a freshly spawned q gets a bounded window of connect attempts rather
 # than one blind fixed sleep. Checking poll() between attempts lets a q that
@@ -127,7 +148,7 @@ class KdbUnavailable(Exception):
 
 
 class KdbSession:
-    """Owns at most one q process, one IPC connection, and the thread that may use them."""
+    """Owns one q process/IPC handle at most, using the process-wide native owner."""
 
     def __init__(self, config: KdbConfig, clock=time.monotonic):
         self.config = config
@@ -148,11 +169,6 @@ class KdbSession:
         # Monotonic deadline before which a connect is not re-attempted. 0.0
         # means "never failed yet". See _RETRY_AFTER_S and retry_delay().
         self._retry_after = 0.0
-        # One worker, forever: PyKX needs the SAME thread every time, not just
-        # one thread at a time. `_owner_ident` is stamped by the worker itself
-        # on its first task so `run()` can recognise a re-entrant call.
-        self._executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="openbb-kdb-q")
-        self._owner_ident: int | None = None
         self._closed = False
 
     def run(self, fn):
@@ -167,15 +183,14 @@ class KdbSession:
         asks for the connection from inside its own submitted task would
         otherwise queue work behind itself on a one-worker pool and deadlock.
         """
-        if threading.get_ident() == self._owner_ident:
-            return fn()
         if self._closed:
             raise KdbUnavailable("kdb+ session is closed")
-        return self._executor.submit(self._own, fn).result()
+        return _on_native_owner(lambda: self._own(fn))
 
     def _own(self, fn):
-        """Body of every submitted task: claim ownership, then do the work."""
-        self._owner_ident = threading.get_ident()
+        """Check again on the owner: close may have been queued ahead of us."""
+        if self._closed:
+            raise KdbUnavailable("kdb+ session is closed")
         return fn()
 
     def _diagnostic_event(self, event):
@@ -298,6 +313,9 @@ class KdbSession:
         def invoke():
             from openbq_kdb.protocol import named_call
             result = named_call(self._connection(), operation, *args)
+            if operation == "readChartSnapshot" and convert == "py":
+                from openbq_kdb.protocol import snapshot_py
+                return snapshot_py(result)
             return result.pd() if convert == "pd" else result.py()
         return self.run(invoke)
 
@@ -442,33 +460,35 @@ class KdbSession:
         self._cleanup_log_file()
 
     def close(self) -> None:
-        """Close the connection, stop a q we started, retire the owner thread.
+        """Close this session's connection/child without retiring the native owner.
 
-        Never raises. The connection is closed ON the owner thread -- closing a
-        PyKX handle is as much a PyKX call as querying it -- and the executor is
-        shut down only afterwards, so no task can outlive the process it drives.
+        Never raises. The closed gate and native cleanup execute together on the
+        process owner, so a queued peer call cannot close or revive this handle.
+        Other sessions, including ones created later, retain the same thread.
         """
+        if self._closed:
+            return
         try:
-            self.run(self._shutdown)
+            _on_native_owner(self._close_owned)
         except Exception:
-            # The owner thread is already gone (or never started): the child
-            # process still has to be reaped, and _shutdown is idempotent.
+            self._closed = True
+            # Interpreter shutdown may already reject executor submissions.
+            # Reap our child, but never close a PyKX handle on the caller thread.
             if not self.secured:
                 logger.debug("kdb+ shutdown could not run on the owner thread", exc_info=True)
             try:
-                self._shutdown()
+                self._stop_proc()
             except Exception:
                 if not self.secured:
-                    logger.debug("error during kdb+ shutdown", exc_info=True)
-        self._closed = True
+                    logger.debug("error during kdb+ process shutdown", exc_info=True)
+
+    def _close_owned(self):
+        if self._closed:
+            return
         try:
-            self._executor.shutdown(wait=True)
-        except Exception:
-            if not self.secured:
-                logger.debug("error shutting down the kdb+ owner thread", exc_info=True)
-        # Thread identities are recycled once a thread is gone: a stale ident
-        # would let some unrelated future thread take the re-entrant path.
-        self._owner_ident = None
+            self._shutdown()
+        finally:
+            self._closed = True
 
     def _shutdown(self) -> None:
         """Close the IPC connection and reap the child. Never raises."""

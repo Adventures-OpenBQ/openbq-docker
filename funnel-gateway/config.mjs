@@ -40,7 +40,7 @@ function tailnetAddress(value) {
 // (see the bottom of validateConfig), never a setting. `liveGrid` (openbq-docker v10) is the
 // one switch: live-grid is the opt-in `live` compose profile here, so the door must be told
 // it runs, and /grid answers 503 until it is.
-const SETTINGS_KEYS = new Set(["origin", "previewOrigin", "stateDir", "maxConcurrent", "maxSockets", "rssOrigin", "rssAddress", "feeds", "liveGrid", "tableService", "tableDesktopPrincipal", "ssrmRoutes", "tableTimeoutMs", "ssrmTimeoutMs", "temporalDB", "apiUpstream", "stateStorage", "rita", "ritaModel", "ritaPerHour", "mcp", "mcpPerHour"]);
+const SETTINGS_KEYS = new Set(["origin", "previewOrigin", "stateDir", "maxConcurrent", "maxSockets", "rssOrigin", "rssAddress", "feeds", "liveGrid", "tableService", "tableDesktopPrincipal", "ssrmRoutes", "tableTimeoutMs", "ssrmTimeoutMs", "temporalDB", "apiUpstream", "stateStorage", "rita", "ritaModel", "ritaPerHour", "mcp", "mcpPerHour", "apiTimeoutMs"]);
 
 // lanes/ssrm_widgets.json as door paths: the image copies it to /lanes beside /app (Dockerfile).
 // One path per route: a standard route can list one widget per provider (od picks by `provider`).
@@ -68,6 +68,8 @@ export function validateConfig(settings, secrets) {
       /[\r\n\0]/.test(secrets.apiPassword) || secrets.apiPassword.length > 1024) {
     throw new Error("Invalid machine or API credential");
   }
+  const apiTimeoutMs = settings.apiTimeoutMs === undefined ? 170000 : settings.apiTimeoutMs;
+  if (!Number.isInteger(apiTimeoutMs) || apiTimeoutMs < 1000 || apiTimeoutMs > 170000) throw new Error("Invalid API timeout");
   const maxConcurrent = bounded(settings.maxConcurrent ?? 8, "Max concurrent");
   const maxSockets = bounded(settings.maxSockets ?? 4, "Max sockets");
   // The web preview's own origin. Naming it turns on socket tickets (server.mjs): the one
@@ -175,7 +177,7 @@ export function validateConfig(settings, secrets) {
     tableOrigin: tableService ? "http://table-service:8080" : null,
     tableGatewayToken: secrets.tableGatewayToken, tableRelayToken: secrets.tableRelayToken,
     tableDesktopPrincipal, ssrmRoutes, tableTimeoutMs, ssrmTimeoutMs,
-    origin, previewOrigin, maxConcurrent, maxSockets, stateDir,
+    origin, previewOrigin, maxConcurrent, maxSockets, stateDir, apiTimeoutMs,
     rssOrigin, rssAddress, feeds,
     token: secrets.token,
     apiAuthorization: "Basic " + Buffer.from(`${secrets.apiUsername}:${secrets.apiPassword}`).toString("base64"),

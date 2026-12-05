@@ -204,7 +204,7 @@ async def build_series(symbol, interval, start, end, recorder, window, provider=
     from their flushed ticks as well; see app/lake.py. Without it, the donor's
     path below, unchanged.
     """
-    from app.series import clip_window, seam_boundary, stitch, tick_capable, window_end, window_start
+    from app.series import seam_boundary, stitch, tick_capable, window_end, window_start, clip_window
 
     history, meta = await fetch_history(symbol, interval, start, end, provider)
     history = clip_window(history, start, end)
@@ -550,7 +550,10 @@ def create_app(*, api_key: str | None = None, seed_client=None, client_factory=N
             return bars, meta
         return await fetch_history(symbol, interval, start, end, provider)
 
-    day_service = DayCharts(day_history, day_metadata)
+    from app.gapfill import recent_minutes
+
+    day_service = DayCharts(day_history, day_metadata,
+                            recent_us_minutes=(lambda symbol: recent_minutes(symbol, key)) if key else None)
     app.state.day_charts = day_service
 
     @app.get("/day_charts")
@@ -947,19 +950,16 @@ def create_app(*, api_key: str | None = None, seed_client=None, client_factory=N
         return set().union(*(manager._union(feed) for feed in FEEDS))
 
     def _admit(symbols, replacing=None) -> None:
-        """Check the projected account union before changing registrations.
+        """Atomic on the app loop: check the actual projected account union.
 
-        No await separates this check from registration on the app loop.
-        Replacing a socket releases only that socket's old set: other sockets,
-        pins and leases still hold every symbol they registered.
+        No await separates this check and any registration/persistent pin change.
+        Replacing a socket releases only that socket's old set, retaining shared
+        symbols held by every other socket, pinned entry and lease.
         """
         current = set().union(*(set(syms) for conn, groups in manager._conns.items()
                                 if conn != replacing for syms in groups.values()))
         if len(current | set(symbols)) > max_symbols:
-            raise HTTPException(
-                status_code=507,
-                detail=f"cap of {max_symbols} reached for EODHD; remove a symbol first",
-            )
+            raise HTTPException(507, detail=f"cap of {max_symbols} reached for EODHD; remove a symbol first")
 
     def _subscription_payload() -> dict:
         """Pinned, leased, and the budget they share.

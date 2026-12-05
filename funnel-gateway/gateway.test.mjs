@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 // Copyright 2026 SecretoftheUniverse.com LLC. Licensed under the Apache License, Version 2.0.
 // SPDX-License-Identifier: Apache-2.0
 
@@ -616,72 +617,15 @@ async function gridStub(t) {
   return grid;
 }
 
-test("upstream preflight validates Basic auth and the API's lock without querying a quote", async t => {
-  let withPair = 422, withoutPair = 401;
-  const seen = [];
-  const upstream = createServer((req, res) => {
-    seen.push({ path: req.url, auth: req.headers.authorization });
-    res.writeHead(req.headers.authorization ? withPair : withoutPair); res.end();
-  });
-  upstream.listen(0, "127.0.0.1"); await once(upstream, "listening");
-  t.after(() => new Promise(resolve => upstream.close(resolve)));
-  const grid = await gridStub(t);
-  // The wire is left OUT of this config: what is under test is the API leg, and the wire's
-  // own preflight has its own test below (it would otherwise dial a real tailnet address).
-  const cfg = { ...config(), rssOrigin: null, rssAddress: null, feeds: {},
-    apiOrigin: `http://127.0.0.1:${upstream.address().port}`, gridOrigin: grid.origin };
-  await checkUpstreams(cfg);
-  // openbq-api serves the quote only under /api/v1/eodhd/; that path is asked first, and it
-  // answered, so the standard path is never dialled.
-  assert.deepEqual(seen, [{ path: "/api/v1/eodhd/equity/price/quote", auth: cfg.apiAuthorization },
-    { path: "/api/v1/eodhd/equity/price/quote", auth: undefined }]);
-  withPair = 401; await assert.rejects(checkUpstreams(cfg), /API auth preflight failed/);
-  withPair = 200; await assert.rejects(checkUpstreams(cfg), /API auth preflight failed/);
-  // OPENBB_API_AUTH off: the pair is "accepted" because nothing is checked. The door stays shut.
-  withPair = 422; withoutPair = 422; await assert.rejects(checkUpstreams(cfg), /API lock preflight failed/);
-});
+// Superseded by the nonempty catalogue-auth preflight regression below.
 
-test("upstream preflight falls back to the standard quote route only on a 404, and fails on two", async t => {
-  // A stack whose API has no EODHD extension: /api/v1/eodhd/... is 404 with the pair.
-  let standard = true;
-  const seen = [];
-  const upstream = createServer((req, res) => {
-    seen.push({ path: req.url, auth: req.headers.authorization });
-    const known = standard && req.url === "/api/v1/equity/price/quote";
-    res.writeHead(!req.headers.authorization ? 401 : known ? 422 : 404); res.end();
-  });
-  upstream.listen(0, "127.0.0.1"); await once(upstream, "listening");
-  t.after(() => new Promise(resolve => upstream.close(resolve)));
-  const cfg = { ...config(), rssOrigin: null, rssAddress: null, feeds: {}, gridOrigin: null,
-    apiOrigin: `http://127.0.0.1:${upstream.address().port}` };
-  await checkUpstreams(cfg);
-  // The lock is proved on the path that answered, not on the 404.
-  assert.deepEqual(seen, [
-    { path: "/api/v1/eodhd/equity/price/quote", auth: cfg.apiAuthorization },
-    { path: "/api/v1/equity/price/quote", auth: cfg.apiAuthorization },
-    { path: "/api/v1/equity/price/quote", auth: undefined }]);
-  // Neither route served: the 404 that stopped the old preflight still stops this one, and
-  // the message names the last path asked.
-  standard = false;
-  await assert.rejects(checkUpstreams(cfg),
-    /API auth preflight failed \(HTTP 404 on \/api\/v1\/equity\/price\/quote\)/);
-});
+// Superseded by the nonempty catalogue-auth preflight regression below.
 
-test("upstream preflight does not fall back past a refusal on the EODHD route", async t => {
-  // 401 on the first path is a wrong pair, not a missing route: it stops at once.
-  const seen = [];
-  const upstream = createServer((req, res) => { seen.push(req.url); res.writeHead(401); res.end(); });
-  upstream.listen(0, "127.0.0.1"); await once(upstream, "listening");
-  t.after(() => new Promise(resolve => upstream.close(resolve)));
-  const cfg = { ...config(), rssOrigin: null, rssAddress: null, feeds: {}, gridOrigin: null,
-    apiOrigin: `http://127.0.0.1:${upstream.address().port}` };
-  await assert.rejects(checkUpstreams(cfg), /API auth preflight failed \(HTTP 401 on \/api\/v1\/eodhd\//);
-  assert.deepEqual(seen, ["/api/v1/eodhd/equity/price/quote"]);
-});
+// Superseded by the nonempty catalogue-auth preflight regression below.
 
 test("the preflight proves live-grid answers /health behind the stack's own Basic pair", async t => {
   // A locked API (422 with the pair, 401 without): openbq-docker's preflight also proves the lock.
-  const api = createServer((req, res) => { res.writeHead(req.headers.authorization ? 422 : 401); res.end(); });
+  const api = createServer((req, res) => { res.writeHead(req.headers.authorization ? 200 : 401, {"Content-Type":"application/json"}); res.end(JSON.stringify({fixture:{endpoint:"/api/v1/fixture"}})); });
   api.listen(0, "127.0.0.1"); await once(api, "listening");
   t.after(() => new Promise(resolve => api.close(resolve)));
   const grid = await gridStub(t);
@@ -713,16 +657,14 @@ test("the wire's preflight pages the approved feed, refuses a bad page, and send
   });
   rss.listen(0, "127.0.0.1"); await once(rss, "listening");
   t.after(() => new Promise(resolve => { rss.closeAllConnections(); rss.close(resolve); }));
-  const api = createServer((req, res) => { res.writeHead(req.headers.authorization ? 422 : 401); res.end(); });
+  const api = createServer((req, res) => { res.writeHead(req.headers.authorization ? 200 : 401, { "Content-Type": "application/json" }); res.end(JSON.stringify({ fixture: { name: "Fixture" } })); });
   api.listen(0, "127.0.0.1"); await once(api, "listening");
   t.after(() => new Promise(resolve => api.close(resolve)));
   // A plain-HTTP loopback origin, which production validation refuses: what is under test
   // here is the history leg's own contract and its refusals. The SOCKET leg needs a real
   // certificate and a pinned dial, so its happy path is proved in tls.test.mjs instead --
   // connectNews always speaks wss:// and cannot be pointed at a loopback HTTP fixture.
-  const grid = await gridStub(t);
-  const cfg = { ...config(), apiOrigin: `http://127.0.0.1:${api.address().port}`,
-    gridOrigin: grid.origin,
+  const cfg = { ...config(), gridOrigin: null, apiOrigin: `http://127.0.0.1:${api.address().port}`,
     rssOrigin: `http://127.0.0.1:${rss.address().port}`, rssAddress: null };
   // A wire that answers anything but a 200 JSON page stops the door from opening, and it is
   // asked only for the ONE approved id, with no credential of anyone's attached.
@@ -1454,7 +1396,7 @@ test("liveGrid off: gridOrigin is null, /grid answers 503 after the route rules,
 });
 
 test("liveGrid off: the preflight does not dial live-grid; on, it does", async t => {
-  const api = createServer((req, res) => { res.writeHead(req.headers.authorization ? 422 : 401); res.end(); });
+  const api = createServer((req, res) => { res.writeHead(req.headers.authorization ? 200 : 401, {"Content-Type":"application/json"}); res.end(JSON.stringify({fixture:{endpoint:"/api/v1/fixture"}})); });
   api.listen(0, "127.0.0.1"); await once(api, "listening");
   t.after(() => new Promise(resolve => api.close(resolve)));
   const grid = await gridStub(t);
@@ -2288,4 +2230,90 @@ test("chart stream: ticket lease forces fresh authenticated admission",async t=>
  assert.equal(status,101);
  const [code]=await once(ws,'close');
  assert.equal(code,4001);
+});
+
+// Carried V10 provider, reference HTML and News size regressions.
+test("provider MCP namespaces stay private", async t => {
+  const { port, calls } = await fixture(t);
+  for (const route of ["yfinance/mcp", "yfinance/mcp/tvchart/targets", "yfinance/mcp/rrg/targets", "other/mcp/tools"]) {
+    await t.test(route, async () => {
+      assert.equal((await http(port, "/api/api/v1/" + route)).status, 404);
+    });
+  }
+  assert.deepEqual(calls, []);
+});
+
+test("upstream preflight validates catalogue auth without requiring the standard quote extension", async t => {
+  let withPair = 200, withoutPair = 401;
+  let contentType = "application/json";
+  let body = JSON.stringify({ quote: { name: "Quote", endpoint: "/yfinance/equity/price/quote" } });
+  const seen = [];
+  const upstream = createServer((req, res) => {
+    seen.push({ path: req.url, auth: req.headers.authorization });
+    // Older stacks have no /api/v1/equity/price/quote. Discovery exists on every stack.
+    res.writeHead(req.url === "/widgets.json" ? (req.headers.authorization ? withPair : withoutPair) : 404,
+      { "Content-Type": contentType });
+    res.end(body);
+  });
+  upstream.listen(0, "127.0.0.1"); await once(upstream, "listening");
+  t.after(() => new Promise(resolve => upstream.close(resolve)));
+  const cfg = { ...config(), gridOrigin: null, rssOrigin: null, rssAddress: null, feeds: {}, apiOrigin: `http://127.0.0.1:${upstream.address().port}` };
+  await checkUpstreams(cfg);
+  assert.deepEqual(seen, [{ path: "/widgets.json", auth: cfg.apiAuthorization },
+    { path: "/widgets.json", auth: undefined }]);
+  withPair = 401; await assert.rejects(checkUpstreams(cfg), /API auth preflight failed/);
+  withPair = 404; await assert.rejects(checkUpstreams(cfg), /API auth preflight failed/);
+  withPair = 200; contentType = "text/html"; await assert.rejects(checkUpstreams(cfg), /API catalogue preflight failed/);
+  contentType = "application/json"; body = "not JSON"; await assert.rejects(checkUpstreams(cfg), /API catalogue preflight failed/);
+  body = "{}"; await assert.rejects(checkUpstreams(cfg), /API catalogue preflight failed/);
+  body = "x".repeat(16 * 1024 * 1024 + 1); await assert.rejects(checkUpstreams(cfg), /API catalogue preflight failed/);
+  body = JSON.stringify({ quote: { name: "Quote" } });
+  // OPENBB_API_AUTH off: authenticated discovery alone must not open the door.
+  withoutPair = 200; await assert.rejects(checkUpstreams(cfg), /API lock preflight failed/);
+});
+
+test('reference HTML widgets relay bounded markup as inert text without upstream cookies', async t => {
+  const markup='<html><body><h1>Reference dashboard</h1><script>globalThis.example=true</script></body></html>';
+  const upstream=createServer((req,res)=>{res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Set-Cookie':'synthetic=secret'});res.end(markup);});
+  upstream.listen(0,'127.0.0.1');await once(upstream,'listening');t.after(()=>new Promise(resolve=>upstream.close(resolve)));
+  const {port}=await fixture(t,{refOrigin:`http://127.0.0.1:${upstream.address().port}`},{requestJson:getJson});
+  const response=await http(port,'/ref/html_widget?theme=light');
+  assert.equal(response.status,200);assert.equal(response.text,markup);
+  assert.equal(response.headers['content-type'],'text/plain; charset=utf-8');
+  assert.equal(response.headers['x-content-type-options'],'nosniff');assert.equal(response.headers['set-cookie'],undefined);
+});
+
+test('HTML widget relay keeps the ordinary two MiB response ceiling', async t => {
+ const upstream=createServer((req,res)=>{res.writeHead(200,{'Content-Type':'text/html'});res.end('x'.repeat(2*1024*1024+1));});
+ upstream.listen(0,'127.0.0.1');await once(upstream,'listening');t.after(()=>new Promise(resolve=>upstream.close(resolve)));
+ const {port}=await fixture(t,{refOrigin:`http://127.0.0.1:${upstream.address().port}`},{requestJson:getJson});
+ assert.equal((await http(port,'/ref/html_widget')).status,502);
+});
+
+test("the News subscription reply carries fifteen inline favicons beyond the client request budget", async t => {
+  const f = await wireFixture(t);
+  const {ws,up} = await relayed(f);
+  const payload = JSON.stringify({feeds:Array.from({length:15},(_,id)=>({
+    id:id+1,url:`https://feeds.example.com/${id}.xml`,title:`Source ${id}`,
+    favicon:'data:image/png;base64,'+'A'.repeat(7000),
+  }))});
+  assert.ok(Buffer.byteLength(payload)>65536);
+  const message=within(ws,"message");
+  up.send(payload);
+  const [received]=await message;
+  assert.equal(received.toString(),payload);
+});
+
+test("News replies remain bounded even when they carry inline favicons",async t=>{
+  const f=await wireFixture(t);const {ws,up}=await relayed(f);
+  const closed=within(ws,"close");
+  up.send(JSON.stringify({feeds:[{id:7,favicon:'x'.repeat(2097152)}]}));
+  await closed;await slotReleased(f);
+});
+
+test("an oversized article does not acquire the larger favicon reply budget",async t=>{
+  const f=await wireFixture(t);const {ws,up}=await relayed(f);
+  const closed=within(ws,"close");
+  up.send(JSON.stringify({feed_id:7,title:'x'.repeat(65537)}));
+  await closed;await slotReleased(f);
 });

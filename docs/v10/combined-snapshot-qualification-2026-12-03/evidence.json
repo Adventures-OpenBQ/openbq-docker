@@ -1,0 +1,3109 @@
+{
+  "base": "96562d6dcb202a4462c6ab66a5c29731ca20f596",
+  "validator": "12e5be75df88eb61fcf13c793a6baa98fb4bf28b",
+  "wirePatchSha256": "a9e0b2612ce66b6752b5c65eb5d461ce106143556f84dd6e4d1985e8c29fb566",
+  "combined": "validator commit plus exact wire patch; source identities below",
+  "python": "3.12.13 (main, Jun  2 2026, 22:42:28) [Clang 22.1.3 ]",
+  "platform": "Darwin arm64",
+  "factorial": {
+    "identity": {
+      "roots": {
+        "base": {
+          "root": "<local-evidence>/base/live-grid",
+          "files": [
+            {
+              "path": "app/__init__.py",
+              "sha256": "9179673010b0f9c9d6191cb5544f333dacb5d15a0624ab84afcaacf89890463c"
+            },
+            {
+              "path": "app/auth.py",
+              "sha256": "8cfe5761e6214520cd05973b98467660d13089227b88c5522ba5edf00a7b95ec"
+            },
+            {
+              "path": "app/btc_backfill.py",
+              "sha256": "a47380ce4cf8c530f9cae2579f63f901570fab119eac585c2d5491965e903aa5"
+            },
+            {
+              "path": "app/chart_stream.py",
+              "sha256": "c2740413778946cd0417eb8723a1b032092aac4b8220464dc3f905aaea1e64ec"
+            },
+            {
+              "path": "app/chart_stream_protocol.py",
+              "sha256": "2e3acc1ca1cc7e3a37c211c78708f4beb390931b5fd03813563d9d7a0eafdb3d"
+            },
+            {
+              "path": "app/chart_stream_pump.py",
+              "sha256": "c0f89a292815ca17d4e5e3045be77e8269379f40187c4a5ca1079a85d38d35bf"
+            },
+            {
+              "path": "app/classify.py",
+              "sha256": "910133cdf949be44fffae67799fc8bc037b982790ad066e915122f7319ef6518"
+            },
+            {
+              "path": "app/day_charts.py",
+              "sha256": "fc5286d3e91aceb17154b6682a3f3c59dd3705a2367b2f3c8c57bbbee85cac75"
+            },
+            {
+              "path": "app/feeds.py",
+              "sha256": "76a70e50be15bb059817ca39541d87854ae8a9ad77371ddc7fd2a969bfa2c163"
+            },
+            {
+              "path": "app/figure.py",
+              "sha256": "a0abbc4bbb56b2dfbf51eb412769c1870edcf480ac1781f02fcfd3043212d40e"
+            },
+            {
+              "path": "app/gapfill.py",
+              "sha256": "5fd2bc05507aa89b225012f6ac27d710db1c7d1b2cfd35f7e23ae26ccf8e5895"
+            },
+            {
+              "path": "app/lake.py",
+              "sha256": "3af96831914607fa492e43400a09934905961f7b9ee5d782d71e430fca3c0c89"
+            },
+            {
+              "path": "app/leases.py",
+              "sha256": "6fbfb111fe6e073d2a53ecbe67362fd624e33891e8aff5d5dcd25f3ffb4f1ee9"
+            },
+            {
+              "path": "app/main.py",
+              "sha256": "32b8b8bd46b355fdb19221cb0f0c39392324e00ae972d86cfce0752b33806fe7"
+            },
+            {
+              "path": "app/market_time.py",
+              "sha256": "bb76e766bf44361e749d36804454e1ce93fc4a6e035176f7db305100c4bb5803"
+            },
+            {
+              "path": "app/openbb_client.py",
+              "sha256": "bd879a6f62a75460aad38f62d8cdf2ba1f61430a2f6a3358287ac50a2cf35a59"
+            },
+            {
+              "path": "app/quote_delivery.py",
+              "sha256": "1124cd483879b1bcd80b358de2f90a15f1e7d4ddffd570bba849acb847eb17b9"
+            },
+            {
+              "path": "app/quote_fanout.py",
+              "sha256": "077ffc22cd7ab8d97bc555e7b600d059ede8e7b374661368597c595ec7b3c2de"
+            },
+            {
+              "path": "app/quotes.py",
+              "sha256": "3fcee763f9c4e6c9141f08a84d92ebebd8a6cf7a5468ac12eaed0e66b25e2339"
+            },
+            {
+              "path": "app/recorder.py",
+              "sha256": "1355e9a41f43eb0075d334fd1f0c1743ce59a63d90df748e9e8c43c29b865fba"
+            },
+            {
+              "path": "app/resources/chart-stream-v1.examples.json",
+              "sha256": "2fe846f2ad2ef578a7c84e4471243e7c2f6186d22be925b4321953ee7f0a3c97"
+            },
+            {
+              "path": "app/resources/chart-stream-v1.schema.json",
+              "sha256": "1e17758958225ffb5b1381697e1561d14f5deaf632af29c9bf177d07f43ea557"
+            },
+            {
+              "path": "app/sector_map.py",
+              "sha256": "d2942ed408fab597e2129f641ccc01e0865c5f3914bd2354d75c8794e803b8d7"
+            },
+            {
+              "path": "app/series.py",
+              "sha256": "6c9857ce26c3db56e98b31ccba9a3179acc2e3d55fdcec5e50c607c4574bd597"
+            },
+            {
+              "path": "app/spool.py",
+              "sha256": "889eaf587d13e186d91a705e3662258cfd6eb49bd58cedf716c1b5faddcba450"
+            },
+            {
+              "path": "app/symbol_meta.py",
+              "sha256": "15fe55d899337981c3ce80802be34be9d3fef724e2ea1cba7bac0d836ad6ad90"
+            },
+            {
+              "path": "app/ta/__init__.py",
+              "sha256": "31653875a653ae58678feea2fb49473b3877e7f80356803b2177301179f931bd"
+            },
+            {
+              "path": "app/ta/compute.py",
+              "sha256": "f5d71dd78e33297681ee4e4de34b857ebf476e5a231e4041f1a3ae608400c5ed"
+            },
+            {
+              "path": "app/ta/exprs.py",
+              "sha256": "e5cbf363b65e7722940dc548970fbd17137e4419d320b1021c9a8865ac9a7b4e"
+            },
+            {
+              "path": "app/ta/figure.py",
+              "sha256": "c42e6f3a80c266cb724bac3a13cacaea86e48926901d8cea7ff5dc15f23be770"
+            },
+            {
+              "path": "app/ta/iterative.py",
+              "sha256": "3a6655f2c48cf41fb10c913aaea7e0c4754f02ab34dd4d4e5d21e11890fa4a39"
+            },
+            {
+              "path": "app/ta/macros.py",
+              "sha256": "9b390c4024f452ef033a5a9814249add36d011be30cf8453101dbd1f958e8690"
+            },
+            {
+              "path": "app/ta/panes.py",
+              "sha256": "4b1ab9d7e7ac5674e46d91f0cf3f9acf8c1f409ed618d4990eed8ac7478b8d46"
+            },
+            {
+              "path": "app/ta/payload.py",
+              "sha256": "ef6b1cb724d8cd022e52d3f72e7d7b403b0c773eeaebdc4389057a75fe73b4ec"
+            },
+            {
+              "path": "app/ta/registry.py",
+              "sha256": "ee14eddad5091ea104ee1257f0c48accef419943fe9193fae5c4f3d36e2fa409"
+            },
+            {
+              "path": "app/ta/sources.py",
+              "sha256": "5675b1f79f4f7e7508511a5fe7adf5283a7a08449112890582f747c158c1a4bd"
+            },
+            {
+              "path": "app/watchlist.py",
+              "sha256": "1b49d07f0c353366cfa003a74f4f2430c9f0d8143b48cd0d4a563355578326ae"
+            }
+          ]
+        },
+        "validator": {
+          "root": "<local-evidence>/validator/live-grid",
+          "files": [
+            {
+              "path": "app/__init__.py",
+              "sha256": "9179673010b0f9c9d6191cb5544f333dacb5d15a0624ab84afcaacf89890463c"
+            },
+            {
+              "path": "app/auth.py",
+              "sha256": "8cfe5761e6214520cd05973b98467660d13089227b88c5522ba5edf00a7b95ec"
+            },
+            {
+              "path": "app/btc_backfill.py",
+              "sha256": "a47380ce4cf8c530f9cae2579f63f901570fab119eac585c2d5491965e903aa5"
+            },
+            {
+              "path": "app/chart_stream.py",
+              "sha256": "d66bfdb51946d186f1ef8dcc85707dfdd4880c2d9ff58af903ac185a1d71483b"
+            },
+            {
+              "path": "app/chart_stream_protocol.py",
+              "sha256": "2e3acc1ca1cc7e3a37c211c78708f4beb390931b5fd03813563d9d7a0eafdb3d"
+            },
+            {
+              "path": "app/chart_stream_pump.py",
+              "sha256": "c0f89a292815ca17d4e5e3045be77e8269379f40187c4a5ca1079a85d38d35bf"
+            },
+            {
+              "path": "app/chart_stream_validation.py",
+              "sha256": "c9b9dffe76fcca65883bba4471ce41c121269261c30eb5f9f354e7e12e58cc93"
+            },
+            {
+              "path": "app/classify.py",
+              "sha256": "910133cdf949be44fffae67799fc8bc037b982790ad066e915122f7319ef6518"
+            },
+            {
+              "path": "app/day_charts.py",
+              "sha256": "fc5286d3e91aceb17154b6682a3f3c59dd3705a2367b2f3c8c57bbbee85cac75"
+            },
+            {
+              "path": "app/feeds.py",
+              "sha256": "76a70e50be15bb059817ca39541d87854ae8a9ad77371ddc7fd2a969bfa2c163"
+            },
+            {
+              "path": "app/figure.py",
+              "sha256": "a0abbc4bbb56b2dfbf51eb412769c1870edcf480ac1781f02fcfd3043212d40e"
+            },
+            {
+              "path": "app/gapfill.py",
+              "sha256": "5fd2bc05507aa89b225012f6ac27d710db1c7d1b2cfd35f7e23ae26ccf8e5895"
+            },
+            {
+              "path": "app/lake.py",
+              "sha256": "3af96831914607fa492e43400a09934905961f7b9ee5d782d71e430fca3c0c89"
+            },
+            {
+              "path": "app/leases.py",
+              "sha256": "6fbfb111fe6e073d2a53ecbe67362fd624e33891e8aff5d5dcd25f3ffb4f1ee9"
+            },
+            {
+              "path": "app/main.py",
+              "sha256": "32b8b8bd46b355fdb19221cb0f0c39392324e00ae972d86cfce0752b33806fe7"
+            },
+            {
+              "path": "app/market_time.py",
+              "sha256": "bb76e766bf44361e749d36804454e1ce93fc4a6e035176f7db305100c4bb5803"
+            },
+            {
+              "path": "app/openbb_client.py",
+              "sha256": "bd879a6f62a75460aad38f62d8cdf2ba1f61430a2f6a3358287ac50a2cf35a59"
+            },
+            {
+              "path": "app/quote_delivery.py",
+              "sha256": "1124cd483879b1bcd80b358de2f90a15f1e7d4ddffd570bba849acb847eb17b9"
+            },
+            {
+              "path": "app/quote_fanout.py",
+              "sha256": "077ffc22cd7ab8d97bc555e7b600d059ede8e7b374661368597c595ec7b3c2de"
+            },
+            {
+              "path": "app/quotes.py",
+              "sha256": "3fcee763f9c4e6c9141f08a84d92ebebd8a6cf7a5468ac12eaed0e66b25e2339"
+            },
+            {
+              "path": "app/recorder.py",
+              "sha256": "1355e9a41f43eb0075d334fd1f0c1743ce59a63d90df748e9e8c43c29b865fba"
+            },
+            {
+              "path": "app/resources/chart-stream-v1.examples.json",
+              "sha256": "2fe846f2ad2ef578a7c84e4471243e7c2f6186d22be925b4321953ee7f0a3c97"
+            },
+            {
+              "path": "app/resources/chart-stream-v1.schema.json",
+              "sha256": "1e17758958225ffb5b1381697e1561d14f5deaf632af29c9bf177d07f43ea557"
+            },
+            {
+              "path": "app/sector_map.py",
+              "sha256": "d2942ed408fab597e2129f641ccc01e0865c5f3914bd2354d75c8794e803b8d7"
+            },
+            {
+              "path": "app/series.py",
+              "sha256": "6c9857ce26c3db56e98b31ccba9a3179acc2e3d55fdcec5e50c607c4574bd597"
+            },
+            {
+              "path": "app/spool.py",
+              "sha256": "889eaf587d13e186d91a705e3662258cfd6eb49bd58cedf716c1b5faddcba450"
+            },
+            {
+              "path": "app/symbol_meta.py",
+              "sha256": "15fe55d899337981c3ce80802be34be9d3fef724e2ea1cba7bac0d836ad6ad90"
+            },
+            {
+              "path": "app/ta/__init__.py",
+              "sha256": "31653875a653ae58678feea2fb49473b3877e7f80356803b2177301179f931bd"
+            },
+            {
+              "path": "app/ta/compute.py",
+              "sha256": "f5d71dd78e33297681ee4e4de34b857ebf476e5a231e4041f1a3ae608400c5ed"
+            },
+            {
+              "path": "app/ta/exprs.py",
+              "sha256": "e5cbf363b65e7722940dc548970fbd17137e4419d320b1021c9a8865ac9a7b4e"
+            },
+            {
+              "path": "app/ta/figure.py",
+              "sha256": "c42e6f3a80c266cb724bac3a13cacaea86e48926901d8cea7ff5dc15f23be770"
+            },
+            {
+              "path": "app/ta/iterative.py",
+              "sha256": "3a6655f2c48cf41fb10c913aaea7e0c4754f02ab34dd4d4e5d21e11890fa4a39"
+            },
+            {
+              "path": "app/ta/macros.py",
+              "sha256": "9b390c4024f452ef033a5a9814249add36d011be30cf8453101dbd1f958e8690"
+            },
+            {
+              "path": "app/ta/panes.py",
+              "sha256": "4b1ab9d7e7ac5674e46d91f0cf3f9acf8c1f409ed618d4990eed8ac7478b8d46"
+            },
+            {
+              "path": "app/ta/payload.py",
+              "sha256": "ef6b1cb724d8cd022e52d3f72e7d7b403b0c773eeaebdc4389057a75fe73b4ec"
+            },
+            {
+              "path": "app/ta/registry.py",
+              "sha256": "ee14eddad5091ea104ee1257f0c48accef419943fe9193fae5c4f3d36e2fa409"
+            },
+            {
+              "path": "app/ta/sources.py",
+              "sha256": "5675b1f79f4f7e7508511a5fe7adf5283a7a08449112890582f747c158c1a4bd"
+            },
+            {
+              "path": "app/watchlist.py",
+              "sha256": "1b49d07f0c353366cfa003a74f4f2430c9f0d8143b48cd0d4a563355578326ae"
+            }
+          ]
+        },
+        "wire": {
+          "root": "<local-evidence>/wire/live-grid",
+          "files": [
+            {
+              "path": "app/__init__.py",
+              "sha256": "9179673010b0f9c9d6191cb5544f333dacb5d15a0624ab84afcaacf89890463c"
+            },
+            {
+              "path": "app/auth.py",
+              "sha256": "8cfe5761e6214520cd05973b98467660d13089227b88c5522ba5edf00a7b95ec"
+            },
+            {
+              "path": "app/btc_backfill.py",
+              "sha256": "a47380ce4cf8c530f9cae2579f63f901570fab119eac585c2d5491965e903aa5"
+            },
+            {
+              "path": "app/chart_stream.py",
+              "sha256": "c2740413778946cd0417eb8723a1b032092aac4b8220464dc3f905aaea1e64ec"
+            },
+            {
+              "path": "app/chart_stream_protocol.py",
+              "sha256": "2e3acc1ca1cc7e3a37c211c78708f4beb390931b5fd03813563d9d7a0eafdb3d"
+            },
+            {
+              "path": "app/chart_stream_pump.py",
+              "sha256": "ce1e77984fe5019e84d3e379a8c20bf81114cb1187b6499d7f5d2de52e0eb355"
+            },
+            {
+              "path": "app/classify.py",
+              "sha256": "910133cdf949be44fffae67799fc8bc037b982790ad066e915122f7319ef6518"
+            },
+            {
+              "path": "app/day_charts.py",
+              "sha256": "fc5286d3e91aceb17154b6682a3f3c59dd3705a2367b2f3c8c57bbbee85cac75"
+            },
+            {
+              "path": "app/feeds.py",
+              "sha256": "76a70e50be15bb059817ca39541d87854ae8a9ad77371ddc7fd2a969bfa2c163"
+            },
+            {
+              "path": "app/figure.py",
+              "sha256": "a0abbc4bbb56b2dfbf51eb412769c1870edcf480ac1781f02fcfd3043212d40e"
+            },
+            {
+              "path": "app/gapfill.py",
+              "sha256": "5fd2bc05507aa89b225012f6ac27d710db1c7d1b2cfd35f7e23ae26ccf8e5895"
+            },
+            {
+              "path": "app/lake.py",
+              "sha256": "3af96831914607fa492e43400a09934905961f7b9ee5d782d71e430fca3c0c89"
+            },
+            {
+              "path": "app/leases.py",
+              "sha256": "6fbfb111fe6e073d2a53ecbe67362fd624e33891e8aff5d5dcd25f3ffb4f1ee9"
+            },
+            {
+              "path": "app/main.py",
+              "sha256": "32b8b8bd46b355fdb19221cb0f0c39392324e00ae972d86cfce0752b33806fe7"
+            },
+            {
+              "path": "app/market_time.py",
+              "sha256": "bb76e766bf44361e749d36804454e1ce93fc4a6e035176f7db305100c4bb5803"
+            },
+            {
+              "path": "app/openbb_client.py",
+              "sha256": "bd879a6f62a75460aad38f62d8cdf2ba1f61430a2f6a3358287ac50a2cf35a59"
+            },
+            {
+              "path": "app/quote_delivery.py",
+              "sha256": "1124cd483879b1bcd80b358de2f90a15f1e7d4ddffd570bba849acb847eb17b9"
+            },
+            {
+              "path": "app/quote_fanout.py",
+              "sha256": "077ffc22cd7ab8d97bc555e7b600d059ede8e7b374661368597c595ec7b3c2de"
+            },
+            {
+              "path": "app/quotes.py",
+              "sha256": "3fcee763f9c4e6c9141f08a84d92ebebd8a6cf7a5468ac12eaed0e66b25e2339"
+            },
+            {
+              "path": "app/recorder.py",
+              "sha256": "1355e9a41f43eb0075d334fd1f0c1743ce59a63d90df748e9e8c43c29b865fba"
+            },
+            {
+              "path": "app/resources/chart-stream-v1.examples.json",
+              "sha256": "2fe846f2ad2ef578a7c84e4471243e7c2f6186d22be925b4321953ee7f0a3c97"
+            },
+            {
+              "path": "app/resources/chart-stream-v1.schema.json",
+              "sha256": "1e17758958225ffb5b1381697e1561d14f5deaf632af29c9bf177d07f43ea557"
+            },
+            {
+              "path": "app/sector_map.py",
+              "sha256": "d2942ed408fab597e2129f641ccc01e0865c5f3914bd2354d75c8794e803b8d7"
+            },
+            {
+              "path": "app/series.py",
+              "sha256": "6c9857ce26c3db56e98b31ccba9a3179acc2e3d55fdcec5e50c607c4574bd597"
+            },
+            {
+              "path": "app/spool.py",
+              "sha256": "889eaf587d13e186d91a705e3662258cfd6eb49bd58cedf716c1b5faddcba450"
+            },
+            {
+              "path": "app/symbol_meta.py",
+              "sha256": "15fe55d899337981c3ce80802be34be9d3fef724e2ea1cba7bac0d836ad6ad90"
+            },
+            {
+              "path": "app/ta/__init__.py",
+              "sha256": "31653875a653ae58678feea2fb49473b3877e7f80356803b2177301179f931bd"
+            },
+            {
+              "path": "app/ta/compute.py",
+              "sha256": "f5d71dd78e33297681ee4e4de34b857ebf476e5a231e4041f1a3ae608400c5ed"
+            },
+            {
+              "path": "app/ta/exprs.py",
+              "sha256": "e5cbf363b65e7722940dc548970fbd17137e4419d320b1021c9a8865ac9a7b4e"
+            },
+            {
+              "path": "app/ta/figure.py",
+              "sha256": "c42e6f3a80c266cb724bac3a13cacaea86e48926901d8cea7ff5dc15f23be770"
+            },
+            {
+              "path": "app/ta/iterative.py",
+              "sha256": "3a6655f2c48cf41fb10c913aaea7e0c4754f02ab34dd4d4e5d21e11890fa4a39"
+            },
+            {
+              "path": "app/ta/macros.py",
+              "sha256": "9b390c4024f452ef033a5a9814249add36d011be30cf8453101dbd1f958e8690"
+            },
+            {
+              "path": "app/ta/panes.py",
+              "sha256": "4b1ab9d7e7ac5674e46d91f0cf3f9acf8c1f409ed618d4990eed8ac7478b8d46"
+            },
+            {
+              "path": "app/ta/payload.py",
+              "sha256": "ef6b1cb724d8cd022e52d3f72e7d7b403b0c773eeaebdc4389057a75fe73b4ec"
+            },
+            {
+              "path": "app/ta/registry.py",
+              "sha256": "ee14eddad5091ea104ee1257f0c48accef419943fe9193fae5c4f3d36e2fa409"
+            },
+            {
+              "path": "app/ta/sources.py",
+              "sha256": "5675b1f79f4f7e7508511a5fe7adf5283a7a08449112890582f747c158c1a4bd"
+            },
+            {
+              "path": "app/watchlist.py",
+              "sha256": "1b49d07f0c353366cfa003a74f4f2430c9f0d8143b48cd0d4a563355578326ae"
+            }
+          ]
+        },
+        "combined": {
+          "root": "<combined-checkout>/live-grid",
+          "files": [
+            {
+              "path": "app/__init__.py",
+              "sha256": "9179673010b0f9c9d6191cb5544f333dacb5d15a0624ab84afcaacf89890463c"
+            },
+            {
+              "path": "app/auth.py",
+              "sha256": "8cfe5761e6214520cd05973b98467660d13089227b88c5522ba5edf00a7b95ec"
+            },
+            {
+              "path": "app/btc_backfill.py",
+              "sha256": "a47380ce4cf8c530f9cae2579f63f901570fab119eac585c2d5491965e903aa5"
+            },
+            {
+              "path": "app/chart_stream.py",
+              "sha256": "d66bfdb51946d186f1ef8dcc85707dfdd4880c2d9ff58af903ac185a1d71483b"
+            },
+            {
+              "path": "app/chart_stream_protocol.py",
+              "sha256": "2e3acc1ca1cc7e3a37c211c78708f4beb390931b5fd03813563d9d7a0eafdb3d"
+            },
+            {
+              "path": "app/chart_stream_pump.py",
+              "sha256": "ce1e77984fe5019e84d3e379a8c20bf81114cb1187b6499d7f5d2de52e0eb355"
+            },
+            {
+              "path": "app/chart_stream_validation.py",
+              "sha256": "c9b9dffe76fcca65883bba4471ce41c121269261c30eb5f9f354e7e12e58cc93"
+            },
+            {
+              "path": "app/classify.py",
+              "sha256": "910133cdf949be44fffae67799fc8bc037b982790ad066e915122f7319ef6518"
+            },
+            {
+              "path": "app/day_charts.py",
+              "sha256": "fc5286d3e91aceb17154b6682a3f3c59dd3705a2367b2f3c8c57bbbee85cac75"
+            },
+            {
+              "path": "app/feeds.py",
+              "sha256": "76a70e50be15bb059817ca39541d87854ae8a9ad77371ddc7fd2a969bfa2c163"
+            },
+            {
+              "path": "app/figure.py",
+              "sha256": "a0abbc4bbb56b2dfbf51eb412769c1870edcf480ac1781f02fcfd3043212d40e"
+            },
+            {
+              "path": "app/gapfill.py",
+              "sha256": "5fd2bc05507aa89b225012f6ac27d710db1c7d1b2cfd35f7e23ae26ccf8e5895"
+            },
+            {
+              "path": "app/lake.py",
+              "sha256": "3af96831914607fa492e43400a09934905961f7b9ee5d782d71e430fca3c0c89"
+            },
+            {
+              "path": "app/leases.py",
+              "sha256": "6fbfb111fe6e073d2a53ecbe67362fd624e33891e8aff5d5dcd25f3ffb4f1ee9"
+            },
+            {
+              "path": "app/main.py",
+              "sha256": "32b8b8bd46b355fdb19221cb0f0c39392324e00ae972d86cfce0752b33806fe7"
+            },
+            {
+              "path": "app/market_time.py",
+              "sha256": "bb76e766bf44361e749d36804454e1ce93fc4a6e035176f7db305100c4bb5803"
+            },
+            {
+              "path": "app/openbb_client.py",
+              "sha256": "bd879a6f62a75460aad38f62d8cdf2ba1f61430a2f6a3358287ac50a2cf35a59"
+            },
+            {
+              "path": "app/quote_delivery.py",
+              "sha256": "1124cd483879b1bcd80b358de2f90a15f1e7d4ddffd570bba849acb847eb17b9"
+            },
+            {
+              "path": "app/quote_fanout.py",
+              "sha256": "077ffc22cd7ab8d97bc555e7b600d059ede8e7b374661368597c595ec7b3c2de"
+            },
+            {
+              "path": "app/quotes.py",
+              "sha256": "3fcee763f9c4e6c9141f08a84d92ebebd8a6cf7a5468ac12eaed0e66b25e2339"
+            },
+            {
+              "path": "app/recorder.py",
+              "sha256": "1355e9a41f43eb0075d334fd1f0c1743ce59a63d90df748e9e8c43c29b865fba"
+            },
+            {
+              "path": "app/resources/chart-stream-v1.examples.json",
+              "sha256": "2fe846f2ad2ef578a7c84e4471243e7c2f6186d22be925b4321953ee7f0a3c97"
+            },
+            {
+              "path": "app/resources/chart-stream-v1.schema.json",
+              "sha256": "1e17758958225ffb5b1381697e1561d14f5deaf632af29c9bf177d07f43ea557"
+            },
+            {
+              "path": "app/sector_map.py",
+              "sha256": "d2942ed408fab597e2129f641ccc01e0865c5f3914bd2354d75c8794e803b8d7"
+            },
+            {
+              "path": "app/series.py",
+              "sha256": "6c9857ce26c3db56e98b31ccba9a3179acc2e3d55fdcec5e50c607c4574bd597"
+            },
+            {
+              "path": "app/spool.py",
+              "sha256": "889eaf587d13e186d91a705e3662258cfd6eb49bd58cedf716c1b5faddcba450"
+            },
+            {
+              "path": "app/symbol_meta.py",
+              "sha256": "15fe55d899337981c3ce80802be34be9d3fef724e2ea1cba7bac0d836ad6ad90"
+            },
+            {
+              "path": "app/ta/__init__.py",
+              "sha256": "31653875a653ae58678feea2fb49473b3877e7f80356803b2177301179f931bd"
+            },
+            {
+              "path": "app/ta/compute.py",
+              "sha256": "f5d71dd78e33297681ee4e4de34b857ebf476e5a231e4041f1a3ae608400c5ed"
+            },
+            {
+              "path": "app/ta/exprs.py",
+              "sha256": "e5cbf363b65e7722940dc548970fbd17137e4419d320b1021c9a8865ac9a7b4e"
+            },
+            {
+              "path": "app/ta/figure.py",
+              "sha256": "c42e6f3a80c266cb724bac3a13cacaea86e48926901d8cea7ff5dc15f23be770"
+            },
+            {
+              "path": "app/ta/iterative.py",
+              "sha256": "3a6655f2c48cf41fb10c913aaea7e0c4754f02ab34dd4d4e5d21e11890fa4a39"
+            },
+            {
+              "path": "app/ta/macros.py",
+              "sha256": "9b390c4024f452ef033a5a9814249add36d011be30cf8453101dbd1f958e8690"
+            },
+            {
+              "path": "app/ta/panes.py",
+              "sha256": "4b1ab9d7e7ac5674e46d91f0cf3f9acf8c1f409ed618d4990eed8ac7478b8d46"
+            },
+            {
+              "path": "app/ta/payload.py",
+              "sha256": "ef6b1cb724d8cd022e52d3f72e7d7b403b0c773eeaebdc4389057a75fe73b4ec"
+            },
+            {
+              "path": "app/ta/registry.py",
+              "sha256": "ee14eddad5091ea104ee1257f0c48accef419943fe9193fae5c4f3d36e2fa409"
+            },
+            {
+              "path": "app/ta/sources.py",
+              "sha256": "5675b1f79f4f7e7508511a5fe7adf5283a7a08449112890582f747c158c1a4bd"
+            },
+            {
+              "path": "app/watchlist.py",
+              "sha256": "1b49d07f0c353366cfa003a74f4f2430c9f0d8143b48cd0d4a563355578326ae"
+            }
+          ]
+        }
+      },
+      "workerSha256": "b680d503003dcd72f2b05d9b91aa656f5fc4b590e3982ad3e5754f4dd4ebd3dc",
+      "collectorSha256": "8d37f1f7638ddc929fbb8eb9dd361b13a76f02636ac5cbff82a3d0d7e3e8dcd2",
+      "blocksPerSize": 12,
+      "method": "12 matched four-variant blocks per size; four-order balanced Williams design repeated three times, sizes alternate between blocks; discarded warmup block per size. Each observation is a fresh process with full untimed production warmup. Actual produce/enqueue CPU only."
+    },
+    "records": [
+      {
+        "rows": 8000,
+        "cpuMs": 83.729,
+        "wallMs": 84.630375,
+        "wireSha256": "21d3c40254aa5395573f9080c56e0ab721818eefcea5e31b6dbc2db87b285f14",
+        "frameCount": 4,
+        "rowCount": 8000,
+        "pendingBytes": 0,
+        "cachedBytes": 0,
+        "block": -1,
+        "role": "combined",
+        "position": 0,
+        "warmup": true,
+        "startedAtUnix": 1796330810.6576798,
+        "endedAtUnix": 1796330811.2789388
+      },
+      {
+        "rows": 8000,
+        "cpuMs": 171.846,
+        "wallMs": 177.012625,
+        "wireSha256": "21d3c40254aa5395573f9080c56e0ab721818eefcea5e31b6dbc2db87b285f14",
+        "frameCount": 4,
+        "rowCount": 8000,
+        "pendingBytes": 0,
+        "cachedBytes": 0,
+        "block": -1,
+        "role": "base",
+        "position": 1,
+        "warmup": true,
+        "startedAtUnix": 1796330811.279228,
+        "endedAtUnix": 1796330812.0853262
+      },
+      {
+        "rows": 8000,
+        "cpuMs": 170.519,
+        "wallMs": 241.343459,
+        "wireSha256": "21d3c40254aa5395573f9080c56e0ab721818eefcea5e31b6dbc2db87b285f14",
+        "frameCount": 4,
+        "rowCount": 8000,
+        "pendingBytes": 0,
+        "cachedBytes": 0,
+        "block": -1,
+        "role": "wire",
+        "position": 2,
+        "warmup": true,
+        "startedAtUnix": 1796330812.085644,
+        "endedAtUnix": 1796330813.151733
+      },
+      {
+        "rows": 8000,
+        "cpuMs": 119.275,
+        "wallMs": 128.458,
+        "wireSha256": "21d3c40254aa5395573f9080c56e0ab721818eefcea5e31b6dbc2db87b285f14",
+        "frameCount": 4,
+        "rowCount": 8000,
+        "pendingBytes": 0,
+        "cachedBytes": 0,
+        "block": -1,
+        "role": "validator",
+        "position": 3,
+        "warmup": true,
+        "startedAtUnix": 1796330813.152192,
+        "endedAtUnix": 1796330813.919126
+      },
+      {
+        "rows": 2000,
+        "cpuMs": 36.109,
+        "wallMs": 39.076541,
+        "wireSha256": "eaec1ea30791a953821f2e10a458681009185e4f99b1f5bfd4adf3a4dc5c2c68",
+        "frameCount": 3,
+        "rowCount": 2000,
+        "pendingBytes": 0,
+        "cachedBytes": 0,
+        "block": -1,
+        "role": "combined",
+        "position": 0,
+        "warmup": true,
+        "startedAtUnix": 1796330813.91948,
+        "endedAtUnix": 1796330814.279488
+      },
+      {
+        "rows": 2000,
+        "cpuMs": 54.424,
+        "wallMs": 68.6225,
+        "wireSha256": "eaec1ea30791a953821f2e10a458681009185e4f99b1f5bfd4adf3a4dc5c2c68",
+        "frameCount": 3,
+        "rowCount": 2000,
+        "pendingBytes": 0,
+        "cachedBytes": 0,
+        "block": -1,
+        "role": "base",
+        "position": 1,
+        "warmup": true,
+        "startedAtUnix": 1796330814.279915,
+        "endedAtUnix": 1796330814.727054
+      },
+      {
+        "rows": 2000,
+        "cpuMs": 50.296,
+        "wallMs": 54.805208,
+        "wireSha256": "eaec1ea30791a953821f2e10a458681009185e4f99b1f5bfd4adf3a4dc5c2c68",
+        "frameCount": 3,
+        "rowCount": 2000,
+        "pendingBytes": 0,
+        "cachedBytes": 0,
+        "block": -1,
+        "role": "wire",
+        "position": 2,
+        "warmup": true,
+        "startedAtUnix": 1796330814.727434,
+        "endedAtUnix": 1796330815.11728
+      },
+      {
+        "rows": 2000,
+        "cpuMs": 38.694,
+        "wallMs": 42.608167,
+        "wireSha256": "eaec1ea30791a953821f2e10a458681009185e4f99b1f5bfd4adf3a4dc5c2c68",
+        "frameCount": 3,
+        "rowCount": 2000,
+        "pendingBytes": 0,
+        "cachedBytes": 0,
+        "block": -1,
+        "role": "validator",
+        "position": 3,
+        "warmup": true,
+        "startedAtUnix": 1796330815.117631,
+        "endedAtUnix": 1796330815.482346
+      },
+      {
+        "rows": 2000,
+        "cpuMs": 52.856,
+        "wallMs": 54.480833,
+        "wireSha256": "eaec1ea30791a953821f2e10a458681009185e4f99b1f5bfd4adf3a4dc5c2c68",
+        "frameCount": 3,
+        "rowCount": 2000,
+        "pendingBytes": 0,
+        "cachedBytes": 0,
+        "block": 0,
+        "role": "base",
+        "position": 0,
+        "warmup": false,
+        "startedAtUnix": 1796330815.482668,
+        "endedAtUnix": 1796330815.902384
+      },
+      {
+        "rows": 2000,
+        "cpuMs": 38.72,
+        "wallMs": 39.325375,
+        "wireSha256": "eaec1ea30791a953821f2e10a458681009185e4f99b1f5bfd4adf3a4dc5c2c68",
+        "frameCount": 3,
+        "rowCount": 2000,
+        "pendingBytes": 0,
+        "cachedBytes": 0,
+        "block": 0,
+        "role": "validator",
+        "position": 1,
+        "warmup": false,
+        "startedAtUnix": 1796330815.902959,
+        "endedAtUnix": 1796330816.326656
+      },
+      {
+        "rows": 2000,
+        "cpuMs": 35.294,
+        "wallMs": 38.550541,
+        "wireSha256": "eaec1ea30791a953821f2e10a458681009185e4f99b1f5bfd4adf3a4dc5c2c68",
+        "frameCount": 3,
+        "rowCount": 2000,
+        "pendingBytes": 0,
+        "cachedBytes": 0,
+        "block": 0,
+        "role": "combined",
+        "position": 2,
+        "warmup": false,
+        "startedAtUnix": 1796330816.327092,
+        "endedAtUnix": 1796330816.6707242
+      },
+      {
+        "rows": 2000,
+        "cpuMs": 50.457,
+        "wallMs": 54.574125,
+        "wireSha256": "eaec1ea30791a953821f2e10a458681009185e4f99b1f5bfd4adf3a4dc5c2c68",
+        "frameCount": 3,
+        "rowCount": 2000,
+        "pendingBytes": 0,
+        "cachedBytes": 0,
+        "block": 0,
+        "role": "wire",
+        "position": 3,
+        "warmup": false,
+        "startedAtUnix": 1796330816.671204,
+        "endedAtUnix": 1796330817.0544488
+      },
+      {
+        "rows": 8000,
+        "cpuMs": 181.801,
+        "wallMs": 201.757833,
+        "wireSha256": "21d3c40254aa5395573f9080c56e0ab721818eefcea5e31b6dbc2db87b285f14",
+        "frameCount": 4,
+        "rowCount": 8000,
+        "pendingBytes": 0,
+        "cachedBytes": 0,
+        "block": 0,
+        "role": "base",
+        "position": 0,
+        "warmup": false,
+        "startedAtUnix": 1796330817.054862,
+        "endedAtUnix": 1796330817.9603379
+      },
+      {
+        "rows": 8000,
+        "cpuMs": 117.244,
+        "wallMs": 121.59925,
+        "wireSha256": "21d3c40254aa5395573f9080c56e0ab721818eefcea5e31b6dbc2db87b285f14",
+        "frameCount": 4,
+        "rowCount": 8000,
+        "pendingBytes": 0,
+        "cachedBytes": 0,
+        "block": 0,
+        "role": "validator",
+        "position": 1,
+        "warmup": false,
+        "startedAtUnix": 1796330817.96268,
+        "endedAtUnix": 1796330818.6974232
+      },
+      {
+        "rows": 8000,
+        "cpuMs": 104.789,
+        "wallMs": 130.744834,
+        "wireSha256": "21d3c40254aa5395573f9080c56e0ab721818eefcea5e31b6dbc2db87b285f14",
+        "frameCount": 4,
+        "rowCount": 8000,
+        "pendingBytes": 0,
+        "cachedBytes": 0,
+        "block": 0,
+        "role": "combined",
+        "position": 2,
+        "warmup": false,
+        "startedAtUnix": 1796330818.6978939,
+        "endedAtUnix": 1796330819.395919
+      },
+      {
+        "rows": 8000,
+        "cpuMs": 170.76,
+        "wallMs": 186.500041,
+        "wireSha256": "21d3c40254aa5395573f9080c56e0ab721818eefcea5e31b6dbc2db87b285f14",
+        "frameCount": 4,
+        "rowCount": 8000,
+        "pendingBytes": 0,
+        "cachedBytes": 0,
+        "block": 0,
+        "role": "wire",
+        "position": 3,
+        "warmup": false,
+        "startedAtUnix": 1796330819.396513,
+        "endedAtUnix": 1796330820.2761831
+      },
+      {
+        "rows": 8000,
+        "cpuMs": 117.274,
+        "wallMs": 124.0675,
+        "wireSha256": "21d3c40254aa5395573f9080c56e0ab721818eefcea5e31b6dbc2db87b285f14",
+        "frameCount": 4,
+        "rowCount": 8000,
+        "pendingBytes": 0,
+        "cachedBytes": 0,
+        "block": 1,
+        "role": "validator",
+        "position": 0,
+        "warmup": false,
+        "startedAtUnix": 1796330820.2765708,
+        "endedAtUnix": 1796330821.000159
+      },
+      {
+        "rows": 8000,
+        "cpuMs": 170.478,
+        "wallMs": 220.510625,
+        "wireSha256": "21d3c40254aa5395573f9080c56e0ab721818eefcea5e31b6dbc2db87b285f14",
+        "frameCount": 4,
+        "rowCount": 8000,
+        "pendingBytes": 0,
+        "cachedBytes": 0,
+        "block": 1,
+        "role": "wire",
+        "position": 1,
+        "warmup": false,
+        "startedAtUnix": 1796330821.00063,
+        "endedAtUnix": 1796330821.880043
+      },
+      {
+        "rows": 8000,
+        "cpuMs": 180.628,
+        "wallMs": 205.70125,
+        "wireSha256": "21d3c40254aa5395573f9080c56e0ab721818eefcea5e31b6dbc2db87b285f14",
+        "frameCount": 4,
+        "rowCount": 8000,
+        "pendingBytes": 0,
+        "cachedBytes": 0,
+        "block": 1,
+        "role": "base",
+        "position": 2,
+        "warmup": false,
+        "startedAtUnix": 1796330821.8806899,
+        "endedAtUnix": 1796330822.817795
+      },
+      {
+        "rows": 8000,
+        "cpuMs": 105.316,
+        "wallMs": 107.855958,
+        "wireSha256": "21d3c40254aa5395573f9080c56e0ab721818eefcea5e31b6dbc2db87b285f14",
+        "frameCount": 4,
+        "rowCount": 8000,
+        "pendingBytes": 0,
+        "cachedBytes": 0,
+        "block": 1,
+        "role": "combined",
+        "position": 3,
+        "warmup": false,
+        "startedAtUnix": 1796330822.8185432,
+        "endedAtUnix": 1796330823.507637
+      },
+      {
+        "rows": 2000,
+        "cpuMs": 37.609,
+        "wallMs": 42.128916,
+        "wireSha256": "eaec1ea30791a953821f2e10a458681009185e4f99b1f5bfd4adf3a4dc5c2c68",
+        "frameCount": 3,
+        "rowCount": 2000,
+        "pendingBytes": 0,
+        "cachedBytes": 0,
+        "block": 1,
+        "role": "validator",
+        "position": 0,
+        "warmup": false,
+        "startedAtUnix": 1796330823.5080478,
+        "endedAtUnix": 1796330823.8761861
+      },
+      {
+        "rows": 2000,
+        "cpuMs": 48.474,
+        "wallMs": 49.228875,
+        "wireSha256": "eaec1ea30791a953821f2e10a458681009185e4f99b1f5bfd4adf3a4dc5c2c68",
+        "frameCount": 3,
+        "rowCount": 2000,
+        "pendingBytes": 0,
+        "cachedBytes": 0,
+        "block": 1,
+        "role": "wire",
+        "position": 1,
+        "warmup": false,
+        "startedAtUnix": 1796330823.8770628,
+        "endedAtUnix": 1796330824.267998
+      },
+      {
+        "rows": 2000,
+        "cpuMs": 53.95,
+        "wallMs": 61.291292,
+        "wireSha256": "eaec1ea30791a953821f2e10a458681009185e4f99b1f5bfd4adf3a4dc5c2c68",
+        "frameCount": 3,
+        "rowCount": 2000,
+        "pendingBytes": 0,
+        "cachedBytes": 0,
+        "block": 1,
+        "role": "base",
+        "position": 2,
+        "warmup": false,
+        "startedAtUnix": 1796330824.268605,
+        "endedAtUnix": 1796330824.681955
+      },
+      {
+        "rows": 2000,
+        "cpuMs": 35.534,
+        "wallMs": 47.838542,
+        "wireSha256": "eaec1ea30791a953821f2e10a458681009185e4f99b1f5bfd4adf3a4dc5c2c68",
+        "frameCount": 3,
+        "rowCount": 2000,
+        "pendingBytes": 0,
+        "cachedBytes": 0,
+        "block": 1,
+        "role": "combined",
+        "position": 3,
+        "warmup": false,
+        "startedAtUnix": 1796330824.6825979,
+        "endedAtUnix": 1796330825.083779
+      },
+      {
+        "rows": 2000,
+        "cpuMs": 51.277,
+        "wallMs": 62.6375,
+        "wireSha256": "eaec1ea30791a953821f2e10a458681009185e4f99b1f5bfd4adf3a4dc5c2c68",
+        "frameCount": 3,
+        "rowCount": 2000,
+        "pendingBytes": 0,
+        "cachedBytes": 0,
+        "block": 2,
+        "role": "wire",
+        "position": 0,
+        "warmup": false,
+        "startedAtUnix": 1796330825.084298,
+        "endedAtUnix": 1796330825.495105
+      },
+      {
+        "rows": 2000,
+        "cpuMs": 35.403,
+        "wallMs": 37.632292,
+        "wireSha256": "eaec1ea30791a953821f2e10a458681009185e4f99b1f5bfd4adf3a4dc5c2c68",
+        "frameCount": 3,
+        "rowCount": 2000,
+        "pendingBytes": 0,
+        "cachedBytes": 0,
+        "block": 2,
+        "role": "combined",
+        "position": 1,
+        "warmup": false,
+        "startedAtUnix": 1796330825.495779,
+        "endedAtUnix": 1796330825.847748
+      },
+      {
+        "rows": 2000,
+        "cpuMs": 38.853,
+        "wallMs": 41.159291,
+        "wireSha256": "eaec1ea30791a953821f2e10a458681009185e4f99b1f5bfd4adf3a4dc5c2c68",
+        "frameCount": 3,
+        "rowCount": 2000,
+        "pendingBytes": 0,
+        "cachedBytes": 0,
+        "block": 2,
+        "role": "validator",
+        "position": 2,
+        "warmup": false,
+        "startedAtUnix": 1796330825.848317,
+        "endedAtUnix": 1796330826.214798
+      },
+      {
+        "rows": 2000,
+        "cpuMs": 53.151,
+        "wallMs": 59.838834,
+        "wireSha256": "eaec1ea30791a953821f2e10a458681009185e4f99b1f5bfd4adf3a4dc5c2c68",
+        "frameCount": 3,
+        "rowCount": 2000,
+        "pendingBytes": 0,
+        "cachedBytes": 0,
+        "block": 2,
+        "role": "base",
+        "position": 3,
+        "warmup": false,
+        "startedAtUnix": 1796330826.215554,
+        "endedAtUnix": 1796330826.639777
+      },
+      {
+        "rows": 8000,
+        "cpuMs": 163.198,
+        "wallMs": 166.984166,
+        "wireSha256": "21d3c40254aa5395573f9080c56e0ab721818eefcea5e31b6dbc2db87b285f14",
+        "frameCount": 4,
+        "rowCount": 8000,
+        "pendingBytes": 0,
+        "cachedBytes": 0,
+        "block": 2,
+        "role": "wire",
+        "position": 0,
+        "warmup": false,
+        "startedAtUnix": 1796330826.640599,
+        "endedAtUnix": 1796330827.476266
+      },
+      {
+        "rows": 8000,
+        "cpuMs": 106.104,
+        "wallMs": 117.344459,
+        "wireSha256": "21d3c40254aa5395573f9080c56e0ab721818eefcea5e31b6dbc2db87b285f14",
+        "frameCount": 4,
+        "rowCount": 8000,
+        "pendingBytes": 0,
+        "cachedBytes": 0,
+        "block": 2,
+        "role": "combined",
+        "position": 1,
+        "warmup": false,
+        "startedAtUnix": 1796330827.4769962,
+        "endedAtUnix": 1796330828.271171
+      },
+      {
+        "rows": 8000,
+        "cpuMs": 117.198,
+        "wallMs": 120.724709,
+        "wireSha256": "21d3c40254aa5395573f9080c56e0ab721818eefcea5e31b6dbc2db87b285f14",
+        "frameCount": 4,
+        "rowCount": 8000,
+        "pendingBytes": 0,
+        "cachedBytes": 0,
+        "block": 2,
+        "role": "validator",
+        "position": 2,
+        "warmup": false,
+        "startedAtUnix": 1796330828.2718499,
+        "endedAtUnix": 1796330829.004477
+      },
+      {
+        "rows": 8000,
+        "cpuMs": 180.703,
+        "wallMs": 192.008625,
+        "wireSha256": "21d3c40254aa5395573f9080c56e0ab721818eefcea5e31b6dbc2db87b285f14",
+        "frameCount": 4,
+        "rowCount": 8000,
+        "pendingBytes": 0,
+        "cachedBytes": 0,
+        "block": 2,
+        "role": "base",
+        "position": 3,
+        "warmup": false,
+        "startedAtUnix": 1796330829.00495,
+        "endedAtUnix": 1796330829.9281092
+      },
+      {
+        "rows": 8000,
+        "cpuMs": 104.202,
+        "wallMs": 123.353916,
+        "wireSha256": "21d3c40254aa5395573f9080c56e0ab721818eefcea5e31b6dbc2db87b285f14",
+        "frameCount": 4,
+        "rowCount": 8000,
+        "pendingBytes": 0,
+        "cachedBytes": 0,
+        "block": 3,
+        "role": "combined",
+        "position": 0,
+        "warmup": false,
+        "startedAtUnix": 1796330829.9287941,
+        "endedAtUnix": 1796330830.658334
+      },
+      {
+        "rows": 8000,
+        "cpuMs": 173.503,
+        "wallMs": 181.857416,
+        "wireSha256": "21d3c40254aa5395573f9080c56e0ab721818eefcea5e31b6dbc2db87b285f14",
+        "frameCount": 4,
+        "rowCount": 8000,
+        "pendingBytes": 0,
+        "cachedBytes": 0,
+        "block": 3,
+        "role": "base",
+        "position": 1,
+        "warmup": false,
+        "startedAtUnix": 1796330830.658987,
+        "endedAtUnix": 1796330831.492476
+      },
+      {
+        "rows": 8000,
+        "cpuMs": 170.196,
+        "wallMs": 187.697291,
+        "wireSha256": "21d3c40254aa5395573f9080c56e0ab721818eefcea5e31b6dbc2db87b285f14",
+        "frameCount": 4,
+        "rowCount": 8000,
+        "pendingBytes": 0,
+        "cachedBytes": 0,
+        "block": 3,
+        "role": "wire",
+        "position": 2,
+        "warmup": false,
+        "startedAtUnix": 1796330831.493043,
+        "endedAtUnix": 1796330832.332813
+      },
+      {
+        "rows": 8000,
+        "cpuMs": 121.006,
+        "wallMs": 160.0695,
+        "wireSha256": "21d3c40254aa5395573f9080c56e0ab721818eefcea5e31b6dbc2db87b285f14",
+        "frameCount": 4,
+        "rowCount": 8000,
+        "pendingBytes": 0,
+        "cachedBytes": 0,
+        "block": 3,
+        "role": "validator",
+        "position": 3,
+        "warmup": false,
+        "startedAtUnix": 1796330832.3337758,
+        "endedAtUnix": 1796330833.107548
+      },
+      {
+        "rows": 2000,
+        "cpuMs": 36.295,
+        "wallMs": 42.471125,
+        "wireSha256": "eaec1ea30791a953821f2e10a458681009185e4f99b1f5bfd4adf3a4dc5c2c68",
+        "frameCount": 3,
+        "rowCount": 2000,
+        "pendingBytes": 0,
+        "cachedBytes": 0,
+        "block": 3,
+        "role": "combined",
+        "position": 0,
+        "warmup": false,
+        "startedAtUnix": 1796330833.108476,
+        "endedAtUnix": 1796330833.500767
+      },
+      {
+        "rows": 2000,
+        "cpuMs": 55.708,
+        "wallMs": 82.108042,
+        "wireSha256": "eaec1ea30791a953821f2e10a458681009185e4f99b1f5bfd4adf3a4dc5c2c68",
+        "frameCount": 3,
+        "rowCount": 2000,
+        "pendingBytes": 0,
+        "cachedBytes": 0,
+        "block": 3,
+        "role": "base",
+        "position": 1,
+        "warmup": false,
+        "startedAtUnix": 1796330833.501324,
+        "endedAtUnix": 1796330833.989341
+      },
+      {
+        "rows": 2000,
+        "cpuMs": 50.706,
+        "wallMs": 58.480167,
+        "wireSha256": "eaec1ea30791a953821f2e10a458681009185e4f99b1f5bfd4adf3a4dc5c2c68",
+        "frameCount": 3,
+        "rowCount": 2000,
+        "pendingBytes": 0,
+        "cachedBytes": 0,
+        "block": 3,
+        "role": "wire",
+        "position": 2,
+        "warmup": false,
+        "startedAtUnix": 1796330833.9899971,
+        "endedAtUnix": 1796330834.422591
+      },
+      {
+        "rows": 2000,
+        "cpuMs": 38.583,
+        "wallMs": 41.309667,
+        "wireSha256": "eaec1ea30791a953821f2e10a458681009185e4f99b1f5bfd4adf3a4dc5c2c68",
+        "frameCount": 3,
+        "rowCount": 2000,
+        "pendingBytes": 0,
+        "cachedBytes": 0,
+        "block": 3,
+        "role": "validator",
+        "position": 3,
+        "warmup": false,
+        "startedAtUnix": 1796330834.423379,
+        "endedAtUnix": 1796330834.811954
+      },
+      {
+        "rows": 2000,
+        "cpuMs": 53.568,
+        "wallMs": 60.003916,
+        "wireSha256": "eaec1ea30791a953821f2e10a458681009185e4f99b1f5bfd4adf3a4dc5c2c68",
+        "frameCount": 3,
+        "rowCount": 2000,
+        "pendingBytes": 0,
+        "cachedBytes": 0,
+        "block": 4,
+        "role": "base",
+        "position": 0,
+        "warmup": false,
+        "startedAtUnix": 1796330834.812927,
+        "endedAtUnix": 1796330835.2349372
+      },
+      {
+        "rows": 2000,
+        "cpuMs": 38.871,
+        "wallMs": 43.04875,
+        "wireSha256": "eaec1ea30791a953821f2e10a458681009185e4f99b1f5bfd4adf3a4dc5c2c68",
+        "frameCount": 3,
+        "rowCount": 2000,
+        "pendingBytes": 0,
+        "cachedBytes": 0,
+        "block": 4,
+        "role": "validator",
+        "position": 1,
+        "warmup": false,
+        "startedAtUnix": 1796330835.2356548,
+        "endedAtUnix": 1796330835.6277199
+      },
+      {
+        "rows": 2000,
+        "cpuMs": 35.655,
+        "wallMs": 45.284042,
+        "wireSha256": "eaec1ea30791a953821f2e10a458681009185e4f99b1f5bfd4adf3a4dc5c2c68",
+        "frameCount": 3,
+        "rowCount": 2000,
+        "pendingBytes": 0,
+        "cachedBytes": 0,
+        "block": 4,
+        "role": "combined",
+        "position": 2,
+        "warmup": false,
+        "startedAtUnix": 1796330835.628491,
+        "endedAtUnix": 1796330836.051258
+      },
+      {
+        "rows": 2000,
+        "cpuMs": 54.541,
+        "wallMs": 128.017291,
+        "wireSha256": "eaec1ea30791a953821f2e10a458681009185e4f99b1f5bfd4adf3a4dc5c2c68",
+        "frameCount": 3,
+        "rowCount": 2000,
+        "pendingBytes": 0,
+        "cachedBytes": 0,
+        "block": 4,
+        "role": "wire",
+        "position": 3,
+        "warmup": false,
+        "startedAtUnix": 1796330836.052042,
+        "endedAtUnix": 1796330836.606121
+      },
+      {
+        "rows": 8000,
+        "cpuMs": 184.701,
+        "wallMs": 375.929708,
+        "wireSha256": "21d3c40254aa5395573f9080c56e0ab721818eefcea5e31b6dbc2db87b285f14",
+        "frameCount": 4,
+        "rowCount": 8000,
+        "pendingBytes": 0,
+        "cachedBytes": 0,
+        "block": 4,
+        "role": "base",
+        "position": 0,
+        "warmup": false,
+        "startedAtUnix": 1796330836.60699,
+        "endedAtUnix": 1796330838.522917
+      },
+      {
+        "rows": 8000,
+        "cpuMs": 119.377,
+        "wallMs": 173.08625,
+        "wireSha256": "21d3c40254aa5395573f9080c56e0ab721818eefcea5e31b6dbc2db87b285f14",
+        "frameCount": 4,
+        "rowCount": 8000,
+        "pendingBytes": 0,
+        "cachedBytes": 0,
+        "block": 4,
+        "role": "validator",
+        "position": 1,
+        "warmup": false,
+        "startedAtUnix": 1796330838.5238929,
+        "endedAtUnix": 1796330839.501649
+      },
+      {
+        "rows": 8000,
+        "cpuMs": 109.134,
+        "wallMs": 278.843291,
+        "wireSha256": "21d3c40254aa5395573f9080c56e0ab721818eefcea5e31b6dbc2db87b285f14",
+        "frameCount": 4,
+        "rowCount": 8000,
+        "pendingBytes": 0,
+        "cachedBytes": 0,
+        "block": 4,
+        "role": "combined",
+        "position": 2,
+        "warmup": false,
+        "startedAtUnix": 1796330839.502532,
+        "endedAtUnix": 1796330840.490249
+      },
+      {
+        "rows": 8000,
+        "cpuMs": 166.639,
+        "wallMs": 174.732083,
+        "wireSha256": "21d3c40254aa5395573f9080c56e0ab721818eefcea5e31b6dbc2db87b285f14",
+        "frameCount": 4,
+        "rowCount": 8000,
+        "pendingBytes": 0,
+        "cachedBytes": 0,
+        "block": 4,
+        "role": "wire",
+        "position": 3,
+        "warmup": false,
+        "startedAtUnix": 1796330840.4910452,
+        "endedAtUnix": 1796330841.338075
+      },
+      {
+        "rows": 8000,
+        "cpuMs": 120.334,
+        "wallMs": 151.923958,
+        "wireSha256": "21d3c40254aa5395573f9080c56e0ab721818eefcea5e31b6dbc2db87b285f14",
+        "frameCount": 4,
+        "rowCount": 8000,
+        "pendingBytes": 0,
+        "cachedBytes": 0,
+        "block": 5,
+        "role": "validator",
+        "position": 0,
+        "warmup": false,
+        "startedAtUnix": 1796330841.338838,
+        "endedAtUnix": 1796330842.3088782
+      },
+      {
+        "rows": 8000,
+        "cpuMs": 172.306,
+        "wallMs": 304.983208,
+        "wireSha256": "21d3c40254aa5395573f9080c56e0ab721818eefcea5e31b6dbc2db87b285f14",
+        "frameCount": 4,
+        "rowCount": 8000,
+        "pendingBytes": 0,
+        "cachedBytes": 0,
+        "block": 5,
+        "role": "wire",
+        "position": 1,
+        "warmup": false,
+        "startedAtUnix": 1796330842.3096051,
+        "endedAtUnix": 1796330843.6656158
+      },
+      {
+        "rows": 8000,
+        "cpuMs": 185.72,
+        "wallMs": 323.134542,
+        "wireSha256": "21d3c40254aa5395573f9080c56e0ab721818eefcea5e31b6dbc2db87b285f14",
+        "frameCount": 4,
+        "rowCount": 8000,
+        "pendingBytes": 0,
+        "cachedBytes": 0,
+        "block": 5,
+        "role": "base",
+        "position": 2,
+        "warmup": false,
+        "startedAtUnix": 1796330843.6664598,
+        "endedAtUnix": 1796330844.976507
+      },
+      {
+        "rows": 8000,
+        "cpuMs": 108.04,
+        "wallMs": 189.958084,
+        "wireSha256": "21d3c40254aa5395573f9080c56e0ab721818eefcea5e31b6dbc2db87b285f14",
+        "frameCount": 4,
+        "rowCount": 8000,
+        "pendingBytes": 0,
+        "cachedBytes": 0,
+        "block": 5,
+        "role": "combined",
+        "position": 3,
+        "warmup": false,
+        "startedAtUnix": 1796330844.97716,
+        "endedAtUnix": 1796330845.906759
+      },
+      {
+        "rows": 2000,
+        "cpuMs": 38.812,
+        "wallMs": 62.797,
+        "wireSha256": "eaec1ea30791a953821f2e10a458681009185e4f99b1f5bfd4adf3a4dc5c2c68",
+        "frameCount": 3,
+        "rowCount": 2000,
+        "pendingBytes": 0,
+        "cachedBytes": 0,
+        "block": 5,
+        "role": "validator",
+        "position": 0,
+        "warmup": false,
+        "startedAtUnix": 1796330845.9075189,
+        "endedAtUnix": 1796330846.332361
+      },
+      {
+        "rows": 2000,
+        "cpuMs": 48.976,
+        "wallMs": 53.226875,
+        "wireSha256": "eaec1ea30791a953821f2e10a458681009185e4f99b1f5bfd4adf3a4dc5c2c68",
+        "frameCount": 3,
+        "rowCount": 2000,
+        "pendingBytes": 0,
+        "cachedBytes": 0,
+        "block": 5,
+        "role": "wire",
+        "position": 1,
+        "warmup": false,
+        "startedAtUnix": 1796330846.332984,
+        "endedAtUnix": 1796330846.744849
+      },
+      {
+        "rows": 2000,
+        "cpuMs": 55.467,
+        "wallMs": 95.343458,
+        "wireSha256": "eaec1ea30791a953821f2e10a458681009185e4f99b1f5bfd4adf3a4dc5c2c68",
+        "frameCount": 3,
+        "rowCount": 2000,
+        "pendingBytes": 0,
+        "cachedBytes": 0,
+        "block": 5,
+        "role": "base",
+        "position": 2,
+        "warmup": false,
+        "startedAtUnix": 1796330846.745603,
+        "endedAtUnix": 1796330847.231698
+      },
+      {
+        "rows": 2000,
+        "cpuMs": 35.483,
+        "wallMs": 37.318125,
+        "wireSha256": "eaec1ea30791a953821f2e10a458681009185e4f99b1f5bfd4adf3a4dc5c2c68",
+        "frameCount": 3,
+        "rowCount": 2000,
+        "pendingBytes": 0,
+        "cachedBytes": 0,
+        "block": 5,
+        "role": "combined",
+        "position": 3,
+        "warmup": false,
+        "startedAtUnix": 1796330847.233112,
+        "endedAtUnix": 1796330847.641452
+      },
+      {
+        "rows": 2000,
+        "cpuMs": 51.389,
+        "wallMs": 83.327667,
+        "wireSha256": "eaec1ea30791a953821f2e10a458681009185e4f99b1f5bfd4adf3a4dc5c2c68",
+        "frameCount": 3,
+        "rowCount": 2000,
+        "pendingBytes": 0,
+        "cachedBytes": 0,
+        "block": 6,
+        "role": "wire",
+        "position": 0,
+        "warmup": false,
+        "startedAtUnix": 1796330847.642794,
+        "endedAtUnix": 1796330848.168106
+      },
+      {
+        "rows": 2000,
+        "cpuMs": 35.958,
+        "wallMs": 52.464709,
+        "wireSha256": "eaec1ea30791a953821f2e10a458681009185e4f99b1f5bfd4adf3a4dc5c2c68",
+        "frameCount": 3,
+        "rowCount": 2000,
+        "pendingBytes": 0,
+        "cachedBytes": 0,
+        "block": 6,
+        "role": "combined",
+        "position": 1,
+        "warmup": false,
+        "startedAtUnix": 1796330848.168894,
+        "endedAtUnix": 1796330848.613667
+      },
+      {
+        "rows": 2000,
+        "cpuMs": 39.294,
+        "wallMs": 49.323209,
+        "wireSha256": "eaec1ea30791a953821f2e10a458681009185e4f99b1f5bfd4adf3a4dc5c2c68",
+        "frameCount": 3,
+        "rowCount": 2000,
+        "pendingBytes": 0,
+        "cachedBytes": 0,
+        "block": 6,
+        "role": "validator",
+        "position": 2,
+        "warmup": false,
+        "startedAtUnix": 1796330848.614505,
+        "endedAtUnix": 1796330849.1430998
+      },
+      {
+        "rows": 2000,
+        "cpuMs": 53.321,
+        "wallMs": 61.410375,
+        "wireSha256": "eaec1ea30791a953821f2e10a458681009185e4f99b1f5bfd4adf3a4dc5c2c68",
+        "frameCount": 3,
+        "rowCount": 2000,
+        "pendingBytes": 0,
+        "cachedBytes": 0,
+        "block": 6,
+        "role": "base",
+        "position": 3,
+        "warmup": false,
+        "startedAtUnix": 1796330849.143764,
+        "endedAtUnix": 1796330849.643425
+      },
+      {
+        "rows": 8000,
+        "cpuMs": 172.704,
+        "wallMs": 296.853875,
+        "wireSha256": "21d3c40254aa5395573f9080c56e0ab721818eefcea5e31b6dbc2db87b285f14",
+        "frameCount": 4,
+        "rowCount": 8000,
+        "pendingBytes": 0,
+        "cachedBytes": 0,
+        "block": 6,
+        "role": "wire",
+        "position": 0,
+        "warmup": false,
+        "startedAtUnix": 1796330849.644253,
+        "endedAtUnix": 1796330850.864907
+      },
+      {
+        "rows": 8000,
+        "cpuMs": 109.167,
+        "wallMs": 180.072,
+        "wireSha256": "21d3c40254aa5395573f9080c56e0ab721818eefcea5e31b6dbc2db87b285f14",
+        "frameCount": 4,
+        "rowCount": 8000,
+        "pendingBytes": 0,
+        "cachedBytes": 0,
+        "block": 6,
+        "role": "combined",
+        "position": 1,
+        "warmup": false,
+        "startedAtUnix": 1796330850.8659961,
+        "endedAtUnix": 1796330851.7223701
+      },
+      {
+        "rows": 8000,
+        "cpuMs": 120.539,
+        "wallMs": 179.417791,
+        "wireSha256": "21d3c40254aa5395573f9080c56e0ab721818eefcea5e31b6dbc2db87b285f14",
+        "frameCount": 4,
+        "rowCount": 8000,
+        "pendingBytes": 0,
+        "cachedBytes": 0,
+        "block": 6,
+        "role": "validator",
+        "position": 2,
+        "warmup": false,
+        "startedAtUnix": 1796330851.723239,
+        "endedAtUnix": 1796330852.85174
+      },
+      {
+        "rows": 8000,
+        "cpuMs": 183.267,
+        "wallMs": 238.980833,
+        "wireSha256": "21d3c40254aa5395573f9080c56e0ab721818eefcea5e31b6dbc2db87b285f14",
+        "frameCount": 4,
+        "rowCount": 8000,
+        "pendingBytes": 0,
+        "cachedBytes": 0,
+        "block": 6,
+        "role": "base",
+        "position": 3,
+        "warmup": false,
+        "startedAtUnix": 1796330852.852572,
+        "endedAtUnix": 1796330853.896385
+      },
+      {
+        "rows": 8000,
+        "cpuMs": 110.943,
+        "wallMs": 242.391042,
+        "wireSha256": "21d3c40254aa5395573f9080c56e0ab721818eefcea5e31b6dbc2db87b285f14",
+        "frameCount": 4,
+        "rowCount": 8000,
+        "pendingBytes": 0,
+        "cachedBytes": 0,
+        "block": 7,
+        "role": "combined",
+        "position": 0,
+        "warmup": false,
+        "startedAtUnix": 1796330853.897346,
+        "endedAtUnix": 1796330854.865023
+      },
+      {
+        "rows": 8000,
+        "cpuMs": 187.607,
+        "wallMs": 459.31275,
+        "wireSha256": "21d3c40254aa5395573f9080c56e0ab721818eefcea5e31b6dbc2db87b285f14",
+        "frameCount": 4,
+        "rowCount": 8000,
+        "pendingBytes": 0,
+        "cachedBytes": 0,
+        "block": 7,
+        "role": "base",
+        "position": 1,
+        "warmup": false,
+        "startedAtUnix": 1796330854.866086,
+        "endedAtUnix": 1796330856.2272298
+      },
+      {
+        "rows": 8000,
+        "cpuMs": 167.666,
+        "wallMs": 194.099041,
+        "wireSha256": "21d3c40254aa5395573f9080c56e0ab721818eefcea5e31b6dbc2db87b285f14",
+        "frameCount": 4,
+        "rowCount": 8000,
+        "pendingBytes": 0,
+        "cachedBytes": 0,
+        "block": 7,
+        "role": "wire",
+        "position": 2,
+        "warmup": false,
+        "startedAtUnix": 1796330856.228037,
+        "endedAtUnix": 1796330857.269183
+      },
+      {
+        "rows": 8000,
+        "cpuMs": 124.224,
+        "wallMs": 283.435792,
+        "wireSha256": "21d3c40254aa5395573f9080c56e0ab721818eefcea5e31b6dbc2db87b285f14",
+        "frameCount": 4,
+        "rowCount": 8000,
+        "pendingBytes": 0,
+        "cachedBytes": 0,
+        "block": 7,
+        "role": "validator",
+        "position": 3,
+        "warmup": false,
+        "startedAtUnix": 1796330857.270022,
+        "endedAtUnix": 1796330858.509988
+      },
+      {
+        "rows": 2000,
+        "cpuMs": 36.026,
+        "wallMs": 41.332292,
+        "wireSha256": "eaec1ea30791a953821f2e10a458681009185e4f99b1f5bfd4adf3a4dc5c2c68",
+        "frameCount": 3,
+        "rowCount": 2000,
+        "pendingBytes": 0,
+        "cachedBytes": 0,
+        "block": 7,
+        "role": "combined",
+        "position": 0,
+        "warmup": false,
+        "startedAtUnix": 1796330858.51086,
+        "endedAtUnix": 1796330858.895968
+      },
+      {
+        "rows": 2000,
+        "cpuMs": 54.73,
+        "wallMs": 87.898333,
+        "wireSha256": "eaec1ea30791a953821f2e10a458681009185e4f99b1f5bfd4adf3a4dc5c2c68",
+        "frameCount": 3,
+        "rowCount": 2000,
+        "pendingBytes": 0,
+        "cachedBytes": 0,
+        "block": 7,
+        "role": "base",
+        "position": 1,
+        "warmup": false,
+        "startedAtUnix": 1796330858.896886,
+        "endedAtUnix": 1796330859.359701
+      },
+      {
+        "rows": 2000,
+        "cpuMs": 50.978,
+        "wallMs": 57.495875,
+        "wireSha256": "eaec1ea30791a953821f2e10a458681009185e4f99b1f5bfd4adf3a4dc5c2c68",
+        "frameCount": 3,
+        "rowCount": 2000,
+        "pendingBytes": 0,
+        "cachedBytes": 0,
+        "block": 7,
+        "role": "wire",
+        "position": 2,
+        "warmup": false,
+        "startedAtUnix": 1796330859.36046,
+        "endedAtUnix": 1796330859.905851
+      },
+      {
+        "rows": 2000,
+        "cpuMs": 39.562,
+        "wallMs": 64.212875,
+        "wireSha256": "eaec1ea30791a953821f2e10a458681009185e4f99b1f5bfd4adf3a4dc5c2c68",
+        "frameCount": 3,
+        "rowCount": 2000,
+        "pendingBytes": 0,
+        "cachedBytes": 0,
+        "block": 7,
+        "role": "validator",
+        "position": 3,
+        "warmup": false,
+        "startedAtUnix": 1796330859.906688,
+        "endedAtUnix": 1796330860.4302561
+      },
+      {
+        "rows": 2000,
+        "cpuMs": 55.335,
+        "wallMs": 91.1105,
+        "wireSha256": "eaec1ea30791a953821f2e10a458681009185e4f99b1f5bfd4adf3a4dc5c2c68",
+        "frameCount": 3,
+        "rowCount": 2000,
+        "pendingBytes": 0,
+        "cachedBytes": 0,
+        "block": 8,
+        "role": "base",
+        "position": 0,
+        "warmup": false,
+        "startedAtUnix": 1796330860.43111,
+        "endedAtUnix": 1796330860.9309042
+      },
+      {
+        "rows": 2000,
+        "cpuMs": 39.972,
+        "wallMs": 61.50475,
+        "wireSha256": "eaec1ea30791a953821f2e10a458681009185e4f99b1f5bfd4adf3a4dc5c2c68",
+        "frameCount": 3,
+        "rowCount": 2000,
+        "pendingBytes": 0,
+        "cachedBytes": 0,
+        "block": 8,
+        "role": "validator",
+        "position": 1,
+        "warmup": false,
+        "startedAtUnix": 1796330860.9318242,
+        "endedAtUnix": 1796330861.406938
+      },
+      {
+        "rows": 2000,
+        "cpuMs": 35.394,
+        "wallMs": 42.814458,
+        "wireSha256": "eaec1ea30791a953821f2e10a458681009185e4f99b1f5bfd4adf3a4dc5c2c68",
+        "frameCount": 3,
+        "rowCount": 2000,
+        "pendingBytes": 0,
+        "cachedBytes": 0,
+        "block": 8,
+        "role": "combined",
+        "position": 2,
+        "warmup": false,
+        "startedAtUnix": 1796330861.4078999,
+        "endedAtUnix": 1796330861.8166451
+      },
+      {
+        "rows": 2000,
+        "cpuMs": 50.978,
+        "wallMs": 60.295792,
+        "wireSha256": "eaec1ea30791a953821f2e10a458681009185e4f99b1f5bfd4adf3a4dc5c2c68",
+        "frameCount": 3,
+        "rowCount": 2000,
+        "pendingBytes": 0,
+        "cachedBytes": 0,
+        "block": 8,
+        "role": "wire",
+        "position": 3,
+        "warmup": false,
+        "startedAtUnix": 1796330861.817975,
+        "endedAtUnix": 1796330862.252639
+      },
+      {
+        "rows": 8000,
+        "cpuMs": 184.58,
+        "wallMs": 301.738125,
+        "wireSha256": "21d3c40254aa5395573f9080c56e0ab721818eefcea5e31b6dbc2db87b285f14",
+        "frameCount": 4,
+        "rowCount": 8000,
+        "pendingBytes": 0,
+        "cachedBytes": 0,
+        "block": 8,
+        "role": "base",
+        "position": 0,
+        "warmup": false,
+        "startedAtUnix": 1796330862.25423,
+        "endedAtUnix": 1796330863.4087412
+      },
+      {
+        "rows": 8000,
+        "cpuMs": 125.507,
+        "wallMs": 198.430333,
+        "wireSha256": "21d3c40254aa5395573f9080c56e0ab721818eefcea5e31b6dbc2db87b285f14",
+        "frameCount": 4,
+        "rowCount": 8000,
+        "pendingBytes": 0,
+        "cachedBytes": 0,
+        "block": 8,
+        "role": "validator",
+        "position": 1,
+        "warmup": false,
+        "startedAtUnix": 1796330863.4132211,
+        "endedAtUnix": 1796330864.285784
+      },
+      {
+        "rows": 8000,
+        "cpuMs": 108.424,
+        "wallMs": 147.864625,
+        "wireSha256": "21d3c40254aa5395573f9080c56e0ab721818eefcea5e31b6dbc2db87b285f14",
+        "frameCount": 4,
+        "rowCount": 8000,
+        "pendingBytes": 0,
+        "cachedBytes": 0,
+        "block": 8,
+        "role": "combined",
+        "position": 2,
+        "warmup": false,
+        "startedAtUnix": 1796330864.286727,
+        "endedAtUnix": 1796330865.111818
+      },
+      {
+        "rows": 8000,
+        "cpuMs": 172.136,
+        "wallMs": 198.169541,
+        "wireSha256": "21d3c40254aa5395573f9080c56e0ab721818eefcea5e31b6dbc2db87b285f14",
+        "frameCount": 4,
+        "rowCount": 8000,
+        "pendingBytes": 0,
+        "cachedBytes": 0,
+        "block": 8,
+        "role": "wire",
+        "position": 3,
+        "warmup": false,
+        "startedAtUnix": 1796330865.1129842,
+        "endedAtUnix": 1796330866.081536
+      },
+      {
+        "rows": 8000,
+        "cpuMs": 115.608,
+        "wallMs": 123.193042,
+        "wireSha256": "21d3c40254aa5395573f9080c56e0ab721818eefcea5e31b6dbc2db87b285f14",
+        "frameCount": 4,
+        "rowCount": 8000,
+        "pendingBytes": 0,
+        "cachedBytes": 0,
+        "block": 9,
+        "role": "validator",
+        "position": 0,
+        "warmup": false,
+        "startedAtUnix": 1796330866.082554,
+        "endedAtUnix": 1796330866.7772422
+      },
+      {
+        "rows": 8000,
+        "cpuMs": 143.943,
+        "wallMs": 153.742542,
+        "wireSha256": "21d3c40254aa5395573f9080c56e0ab721818eefcea5e31b6dbc2db87b285f14",
+        "frameCount": 4,
+        "rowCount": 8000,
+        "pendingBytes": 0,
+        "cachedBytes": 0,
+        "block": 9,
+        "role": "wire",
+        "position": 1,
+        "warmup": false,
+        "startedAtUnix": 1796330866.7780879,
+        "endedAtUnix": 1796330867.5318458
+      },
+      {
+        "rows": 8000,
+        "cpuMs": 165.837,
+        "wallMs": 182.418084,
+        "wireSha256": "21d3c40254aa5395573f9080c56e0ab721818eefcea5e31b6dbc2db87b285f14",
+        "frameCount": 4,
+        "rowCount": 8000,
+        "pendingBytes": 0,
+        "cachedBytes": 0,
+        "block": 9,
+        "role": "base",
+        "position": 2,
+        "warmup": false,
+        "startedAtUnix": 1796330867.532514,
+        "endedAtUnix": 1796330868.342138
+      },
+      {
+        "rows": 8000,
+        "cpuMs": 85.803,
+        "wallMs": 86.954916,
+        "wireSha256": "21d3c40254aa5395573f9080c56e0ab721818eefcea5e31b6dbc2db87b285f14",
+        "frameCount": 4,
+        "rowCount": 8000,
+        "pendingBytes": 0,
+        "cachedBytes": 0,
+        "block": 9,
+        "role": "combined",
+        "position": 3,
+        "warmup": false,
+        "startedAtUnix": 1796330868.343122,
+        "endedAtUnix": 1796330868.888729
+      },
+      {
+        "rows": 2000,
+        "cpuMs": 29.886,
+        "wallMs": 30.0795,
+        "wireSha256": "eaec1ea30791a953821f2e10a458681009185e4f99b1f5bfd4adf3a4dc5c2c68",
+        "frameCount": 3,
+        "rowCount": 2000,
+        "pendingBytes": 0,
+        "cachedBytes": 0,
+        "block": 9,
+        "role": "validator",
+        "position": 0,
+        "warmup": false,
+        "startedAtUnix": 1796330868.889531,
+        "endedAtUnix": 1796330869.152571
+      },
+      {
+        "rows": 2000,
+        "cpuMs": 37.696,
+        "wallMs": 37.845209,
+        "wireSha256": "eaec1ea30791a953821f2e10a458681009185e4f99b1f5bfd4adf3a4dc5c2c68",
+        "frameCount": 3,
+        "rowCount": 2000,
+        "pendingBytes": 0,
+        "cachedBytes": 0,
+        "block": 9,
+        "role": "wire",
+        "position": 1,
+        "warmup": false,
+        "startedAtUnix": 1796330869.153259,
+        "endedAtUnix": 1796330869.4240398
+      },
+      {
+        "rows": 2000,
+        "cpuMs": 41.385,
+        "wallMs": 41.644,
+        "wireSha256": "eaec1ea30791a953821f2e10a458681009185e4f99b1f5bfd4adf3a4dc5c2c68",
+        "frameCount": 3,
+        "rowCount": 2000,
+        "pendingBytes": 0,
+        "cachedBytes": 0,
+        "block": 9,
+        "role": "base",
+        "position": 2,
+        "warmup": false,
+        "startedAtUnix": 1796330869.424736,
+        "endedAtUnix": 1796330869.6862779
+      },
+      {
+        "rows": 2000,
+        "cpuMs": 27.947,
+        "wallMs": 28.879458,
+        "wireSha256": "eaec1ea30791a953821f2e10a458681009185e4f99b1f5bfd4adf3a4dc5c2c68",
+        "frameCount": 3,
+        "rowCount": 2000,
+        "pendingBytes": 0,
+        "cachedBytes": 0,
+        "block": 9,
+        "role": "combined",
+        "position": 3,
+        "warmup": false,
+        "startedAtUnix": 1796330869.6869829,
+        "endedAtUnix": 1796330869.958855
+      },
+      {
+        "rows": 2000,
+        "cpuMs": 43.077,
+        "wallMs": 46.016208,
+        "wireSha256": "eaec1ea30791a953821f2e10a458681009185e4f99b1f5bfd4adf3a4dc5c2c68",
+        "frameCount": 3,
+        "rowCount": 2000,
+        "pendingBytes": 0,
+        "cachedBytes": 0,
+        "block": 10,
+        "role": "wire",
+        "position": 0,
+        "warmup": false,
+        "startedAtUnix": 1796330869.959533,
+        "endedAtUnix": 1796330870.291038
+      },
+      {
+        "rows": 2000,
+        "cpuMs": 31.841,
+        "wallMs": 34.44825,
+        "wireSha256": "eaec1ea30791a953821f2e10a458681009185e4f99b1f5bfd4adf3a4dc5c2c68",
+        "frameCount": 3,
+        "rowCount": 2000,
+        "pendingBytes": 0,
+        "cachedBytes": 0,
+        "block": 10,
+        "role": "combined",
+        "position": 1,
+        "warmup": false,
+        "startedAtUnix": 1796330870.292105,
+        "endedAtUnix": 1796330870.656255
+      },
+      {
+        "rows": 2000,
+        "cpuMs": 36.376,
+        "wallMs": 43.877292,
+        "wireSha256": "eaec1ea30791a953821f2e10a458681009185e4f99b1f5bfd4adf3a4dc5c2c68",
+        "frameCount": 3,
+        "rowCount": 2000,
+        "pendingBytes": 0,
+        "cachedBytes": 0,
+        "block": 10,
+        "role": "validator",
+        "position": 2,
+        "warmup": false,
+        "startedAtUnix": 1796330870.6572201,
+        "endedAtUnix": 1796330871.157103
+      },
+      {
+        "rows": 2000,
+        "cpuMs": 41.934,
+        "wallMs": 42.935834,
+        "wireSha256": "eaec1ea30791a953821f2e10a458681009185e4f99b1f5bfd4adf3a4dc5c2c68",
+        "frameCount": 3,
+        "rowCount": 2000,
+        "pendingBytes": 0,
+        "cachedBytes": 0,
+        "block": 10,
+        "role": "base",
+        "position": 3,
+        "warmup": false,
+        "startedAtUnix": 1796330871.1580439,
+        "endedAtUnix": 1796330871.4830348
+      },
+      {
+        "rows": 8000,
+        "cpuMs": 133.862,
+        "wallMs": 137.282916,
+        "wireSha256": "21d3c40254aa5395573f9080c56e0ab721818eefcea5e31b6dbc2db87b285f14",
+        "frameCount": 4,
+        "rowCount": 8000,
+        "pendingBytes": 0,
+        "cachedBytes": 0,
+        "block": 10,
+        "role": "wire",
+        "position": 0,
+        "warmup": false,
+        "startedAtUnix": 1796330871.484044,
+        "endedAtUnix": 1796330872.0994298
+      },
+      {
+        "rows": 8000,
+        "cpuMs": 88.085,
+        "wallMs": 88.732917,
+        "wireSha256": "21d3c40254aa5395573f9080c56e0ab721818eefcea5e31b6dbc2db87b285f14",
+        "frameCount": 4,
+        "rowCount": 8000,
+        "pendingBytes": 0,
+        "cachedBytes": 0,
+        "block": 10,
+        "role": "combined",
+        "position": 1,
+        "warmup": false,
+        "startedAtUnix": 1796330872.100217,
+        "endedAtUnix": 1796330872.60446
+      },
+      {
+        "rows": 8000,
+        "cpuMs": 99.1,
+        "wallMs": 102.925167,
+        "wireSha256": "21d3c40254aa5395573f9080c56e0ab721818eefcea5e31b6dbc2db87b285f14",
+        "frameCount": 4,
+        "rowCount": 8000,
+        "pendingBytes": 0,
+        "cachedBytes": 0,
+        "block": 10,
+        "role": "validator",
+        "position": 2,
+        "warmup": false,
+        "startedAtUnix": 1796330872.605152,
+        "endedAtUnix": 1796330873.1875231
+      },
+      {
+        "rows": 8000,
+        "cpuMs": 148.071,
+        "wallMs": 154.589041,
+        "wireSha256": "21d3c40254aa5395573f9080c56e0ab721818eefcea5e31b6dbc2db87b285f14",
+        "frameCount": 4,
+        "rowCount": 8000,
+        "pendingBytes": 0,
+        "cachedBytes": 0,
+        "block": 10,
+        "role": "base",
+        "position": 3,
+        "warmup": false,
+        "startedAtUnix": 1796330873.1881971,
+        "endedAtUnix": 1796330873.843425
+      },
+      {
+        "rows": 8000,
+        "cpuMs": 91.721,
+        "wallMs": 94.899792,
+        "wireSha256": "21d3c40254aa5395573f9080c56e0ab721818eefcea5e31b6dbc2db87b285f14",
+        "frameCount": 4,
+        "rowCount": 8000,
+        "pendingBytes": 0,
+        "cachedBytes": 0,
+        "block": 11,
+        "role": "combined",
+        "position": 0,
+        "warmup": false,
+        "startedAtUnix": 1796330873.844151,
+        "endedAtUnix": 1796330874.356711
+      },
+      {
+        "rows": 8000,
+        "cpuMs": 144.634,
+        "wallMs": 146.743209,
+        "wireSha256": "21d3c40254aa5395573f9080c56e0ab721818eefcea5e31b6dbc2db87b285f14",
+        "frameCount": 4,
+        "rowCount": 8000,
+        "pendingBytes": 0,
+        "cachedBytes": 0,
+        "block": 11,
+        "role": "base",
+        "position": 1,
+        "warmup": false,
+        "startedAtUnix": 1796330874.3575191,
+        "endedAtUnix": 1796330875.0246038
+      },
+      {
+        "rows": 8000,
+        "cpuMs": 136.314,
+        "wallMs": 138.058708,
+        "wireSha256": "21d3c40254aa5395573f9080c56e0ab721818eefcea5e31b6dbc2db87b285f14",
+        "frameCount": 4,
+        "rowCount": 8000,
+        "pendingBytes": 0,
+        "cachedBytes": 0,
+        "block": 11,
+        "role": "wire",
+        "position": 2,
+        "warmup": false,
+        "startedAtUnix": 1796330875.025501,
+        "endedAtUnix": 1796330875.660037
+      },
+      {
+        "rows": 8000,
+        "cpuMs": 95.498,
+        "wallMs": 96.865584,
+        "wireSha256": "21d3c40254aa5395573f9080c56e0ab721818eefcea5e31b6dbc2db87b285f14",
+        "frameCount": 4,
+        "rowCount": 8000,
+        "pendingBytes": 0,
+        "cachedBytes": 0,
+        "block": 11,
+        "role": "validator",
+        "position": 3,
+        "warmup": false,
+        "startedAtUnix": 1796330875.660987,
+        "endedAtUnix": 1796330876.240343
+      },
+      {
+        "rows": 2000,
+        "cpuMs": 27.287,
+        "wallMs": 27.501167,
+        "wireSha256": "eaec1ea30791a953821f2e10a458681009185e4f99b1f5bfd4adf3a4dc5c2c68",
+        "frameCount": 3,
+        "rowCount": 2000,
+        "pendingBytes": 0,
+        "cachedBytes": 0,
+        "block": 11,
+        "role": "combined",
+        "position": 0,
+        "warmup": false,
+        "startedAtUnix": 1796330876.24112,
+        "endedAtUnix": 1796330876.492034
+      },
+      {
+        "rows": 2000,
+        "cpuMs": 43.453,
+        "wallMs": 44.623292,
+        "wireSha256": "eaec1ea30791a953821f2e10a458681009185e4f99b1f5bfd4adf3a4dc5c2c68",
+        "frameCount": 3,
+        "rowCount": 2000,
+        "pendingBytes": 0,
+        "cachedBytes": 0,
+        "block": 11,
+        "role": "base",
+        "position": 1,
+        "warmup": false,
+        "startedAtUnix": 1796330876.4928389,
+        "endedAtUnix": 1796330876.781142
+      },
+      {
+        "rows": 2000,
+        "cpuMs": 41.135,
+        "wallMs": 42.436916,
+        "wireSha256": "eaec1ea30791a953821f2e10a458681009185e4f99b1f5bfd4adf3a4dc5c2c68",
+        "frameCount": 3,
+        "rowCount": 2000,
+        "pendingBytes": 0,
+        "cachedBytes": 0,
+        "block": 11,
+        "role": "wire",
+        "position": 2,
+        "warmup": false,
+        "startedAtUnix": 1796330876.781863,
+        "endedAtUnix": 1796330877.0569322
+      },
+      {
+        "rows": 2000,
+        "cpuMs": 30.295,
+        "wallMs": 30.560667,
+        "wireSha256": "eaec1ea30791a953821f2e10a458681009185e4f99b1f5bfd4adf3a4dc5c2c68",
+        "frameCount": 3,
+        "rowCount": 2000,
+        "pendingBytes": 0,
+        "cachedBytes": 0,
+        "block": 11,
+        "role": "validator",
+        "position": 3,
+        "warmup": false,
+        "startedAtUnix": 1796330877.057742,
+        "endedAtUnix": 1796330877.31932
+      }
+    ],
+    "complete": {
+      "complete": true,
+      "observations": 104,
+      "allWireBlocksExact": true
+    }
+  },
+  "control": {
+    "identity": {
+      "control": true,
+      "pairs": 4,
+      "workerSha256": "b680d503003dcd72f2b05d9b91aa656f5fc4b590e3982ad3e5754f4dd4ebd3dc",
+      "roots": {
+        "A": {
+          "root": "<local-evidence>/base/live-grid",
+          "files": [
+            {
+              "path": "app/openbb_client.py",
+              "sha256": "bd879a6f62a75460aad38f62d8cdf2ba1f61430a2f6a3358287ac50a2cf35a59"
+            },
+            {
+              "path": "app/gapfill.py",
+              "sha256": "5fd2bc05507aa89b225012f6ac27d710db1c7d1b2cfd35f7e23ae26ccf8e5895"
+            },
+            {
+              "path": "app/auth.py",
+              "sha256": "8cfe5761e6214520cd05973b98467660d13089227b88c5522ba5edf00a7b95ec"
+            },
+            {
+              "path": "app/leases.py",
+              "sha256": "6fbfb111fe6e073d2a53ecbe67362fd624e33891e8aff5d5dcd25f3ffb4f1ee9"
+            },
+            {
+              "path": "app/quote_delivery.py",
+              "sha256": "1124cd483879b1bcd80b358de2f90a15f1e7d4ddffd570bba849acb847eb17b9"
+            },
+            {
+              "path": "app/chart_stream_pump.py",
+              "sha256": "c0f89a292815ca17d4e5e3045be77e8269379f40187c4a5ca1079a85d38d35bf"
+            },
+            {
+              "path": "app/day_charts.py",
+              "sha256": "fc5286d3e91aceb17154b6682a3f3c59dd3705a2367b2f3c8c57bbbee85cac75"
+            },
+            {
+              "path": "app/spool.py",
+              "sha256": "889eaf587d13e186d91a705e3662258cfd6eb49bd58cedf716c1b5faddcba450"
+            },
+            {
+              "path": "app/classify.py",
+              "sha256": "910133cdf949be44fffae67799fc8bc037b982790ad066e915122f7319ef6518"
+            },
+            {
+              "path": "app/market_time.py",
+              "sha256": "bb76e766bf44361e749d36804454e1ce93fc4a6e035176f7db305100c4bb5803"
+            },
+            {
+              "path": "app/feeds.py",
+              "sha256": "76a70e50be15bb059817ca39541d87854ae8a9ad77371ddc7fd2a969bfa2c163"
+            },
+            {
+              "path": "app/recorder.py",
+              "sha256": "1355e9a41f43eb0075d334fd1f0c1743ce59a63d90df748e9e8c43c29b865fba"
+            },
+            {
+              "path": "app/series.py",
+              "sha256": "6c9857ce26c3db56e98b31ccba9a3179acc2e3d55fdcec5e50c607c4574bd597"
+            },
+            {
+              "path": "app/figure.py",
+              "sha256": "a0abbc4bbb56b2dfbf51eb412769c1870edcf480ac1781f02fcfd3043212d40e"
+            },
+            {
+              "path": "app/__init__.py",
+              "sha256": "9179673010b0f9c9d6191cb5544f333dacb5d15a0624ab84afcaacf89890463c"
+            },
+            {
+              "path": "app/quote_fanout.py",
+              "sha256": "077ffc22cd7ab8d97bc555e7b600d059ede8e7b374661368597c595ec7b3c2de"
+            },
+            {
+              "path": "app/watchlist.py",
+              "sha256": "1b49d07f0c353366cfa003a74f4f2430c9f0d8143b48cd0d4a563355578326ae"
+            },
+            {
+              "path": "app/chart_stream_protocol.py",
+              "sha256": "2e3acc1ca1cc7e3a37c211c78708f4beb390931b5fd03813563d9d7a0eafdb3d"
+            },
+            {
+              "path": "app/symbol_meta.py",
+              "sha256": "15fe55d899337981c3ce80802be34be9d3fef724e2ea1cba7bac0d836ad6ad90"
+            },
+            {
+              "path": "app/chart_stream.py",
+              "sha256": "c2740413778946cd0417eb8723a1b032092aac4b8220464dc3f905aaea1e64ec"
+            },
+            {
+              "path": "app/quotes.py",
+              "sha256": "3fcee763f9c4e6c9141f08a84d92ebebd8a6cf7a5468ac12eaed0e66b25e2339"
+            },
+            {
+              "path": "app/main.py",
+              "sha256": "32b8b8bd46b355fdb19221cb0f0c39392324e00ae972d86cfce0752b33806fe7"
+            },
+            {
+              "path": "app/sector_map.py",
+              "sha256": "d2942ed408fab597e2129f641ccc01e0865c5f3914bd2354d75c8794e803b8d7"
+            },
+            {
+              "path": "app/btc_backfill.py",
+              "sha256": "a47380ce4cf8c530f9cae2579f63f901570fab119eac585c2d5491965e903aa5"
+            },
+            {
+              "path": "app/lake.py",
+              "sha256": "3af96831914607fa492e43400a09934905961f7b9ee5d782d71e430fca3c0c89"
+            },
+            {
+              "path": "app/resources/chart-stream-v1.schema.json",
+              "sha256": "1e17758958225ffb5b1381697e1561d14f5deaf632af29c9bf177d07f43ea557"
+            },
+            {
+              "path": "app/resources/chart-stream-v1.examples.json",
+              "sha256": "2fe846f2ad2ef578a7c84e4471243e7c2f6186d22be925b4321953ee7f0a3c97"
+            },
+            {
+              "path": "app/ta/panes.py",
+              "sha256": "4b1ab9d7e7ac5674e46d91f0cf3f9acf8c1f409ed618d4990eed8ac7478b8d46"
+            },
+            {
+              "path": "app/ta/registry.py",
+              "sha256": "ee14eddad5091ea104ee1257f0c48accef419943fe9193fae5c4f3d36e2fa409"
+            },
+            {
+              "path": "app/ta/figure.py",
+              "sha256": "c42e6f3a80c266cb724bac3a13cacaea86e48926901d8cea7ff5dc15f23be770"
+            },
+            {
+              "path": "app/ta/__init__.py",
+              "sha256": "31653875a653ae58678feea2fb49473b3877e7f80356803b2177301179f931bd"
+            },
+            {
+              "path": "app/ta/payload.py",
+              "sha256": "ef6b1cb724d8cd022e52d3f72e7d7b403b0c773eeaebdc4389057a75fe73b4ec"
+            },
+            {
+              "path": "app/ta/sources.py",
+              "sha256": "5675b1f79f4f7e7508511a5fe7adf5283a7a08449112890582f747c158c1a4bd"
+            },
+            {
+              "path": "app/ta/iterative.py",
+              "sha256": "3a6655f2c48cf41fb10c913aaea7e0c4754f02ab34dd4d4e5d21e11890fa4a39"
+            },
+            {
+              "path": "app/ta/macros.py",
+              "sha256": "9b390c4024f452ef033a5a9814249add36d011be30cf8453101dbd1f958e8690"
+            },
+            {
+              "path": "app/ta/exprs.py",
+              "sha256": "e5cbf363b65e7722940dc548970fbd17137e4419d320b1021c9a8865ac9a7b4e"
+            },
+            {
+              "path": "app/ta/compute.py",
+              "sha256": "f5d71dd78e33297681ee4e4de34b857ebf476e5a231e4041f1a3ae608400c5ed"
+            }
+          ]
+        },
+        "B": {
+          "root": "<local-evidence>/base/live-grid",
+          "files": [
+            {
+              "path": "app/openbb_client.py",
+              "sha256": "bd879a6f62a75460aad38f62d8cdf2ba1f61430a2f6a3358287ac50a2cf35a59"
+            },
+            {
+              "path": "app/gapfill.py",
+              "sha256": "5fd2bc05507aa89b225012f6ac27d710db1c7d1b2cfd35f7e23ae26ccf8e5895"
+            },
+            {
+              "path": "app/auth.py",
+              "sha256": "8cfe5761e6214520cd05973b98467660d13089227b88c5522ba5edf00a7b95ec"
+            },
+            {
+              "path": "app/leases.py",
+              "sha256": "6fbfb111fe6e073d2a53ecbe67362fd624e33891e8aff5d5dcd25f3ffb4f1ee9"
+            },
+            {
+              "path": "app/quote_delivery.py",
+              "sha256": "1124cd483879b1bcd80b358de2f90a15f1e7d4ddffd570bba849acb847eb17b9"
+            },
+            {
+              "path": "app/chart_stream_pump.py",
+              "sha256": "c0f89a292815ca17d4e5e3045be77e8269379f40187c4a5ca1079a85d38d35bf"
+            },
+            {
+              "path": "app/day_charts.py",
+              "sha256": "fc5286d3e91aceb17154b6682a3f3c59dd3705a2367b2f3c8c57bbbee85cac75"
+            },
+            {
+              "path": "app/spool.py",
+              "sha256": "889eaf587d13e186d91a705e3662258cfd6eb49bd58cedf716c1b5faddcba450"
+            },
+            {
+              "path": "app/classify.py",
+              "sha256": "910133cdf949be44fffae67799fc8bc037b982790ad066e915122f7319ef6518"
+            },
+            {
+              "path": "app/market_time.py",
+              "sha256": "bb76e766bf44361e749d36804454e1ce93fc4a6e035176f7db305100c4bb5803"
+            },
+            {
+              "path": "app/feeds.py",
+              "sha256": "76a70e50be15bb059817ca39541d87854ae8a9ad77371ddc7fd2a969bfa2c163"
+            },
+            {
+              "path": "app/recorder.py",
+              "sha256": "1355e9a41f43eb0075d334fd1f0c1743ce59a63d90df748e9e8c43c29b865fba"
+            },
+            {
+              "path": "app/series.py",
+              "sha256": "6c9857ce26c3db56e98b31ccba9a3179acc2e3d55fdcec5e50c607c4574bd597"
+            },
+            {
+              "path": "app/figure.py",
+              "sha256": "a0abbc4bbb56b2dfbf51eb412769c1870edcf480ac1781f02fcfd3043212d40e"
+            },
+            {
+              "path": "app/__init__.py",
+              "sha256": "9179673010b0f9c9d6191cb5544f333dacb5d15a0624ab84afcaacf89890463c"
+            },
+            {
+              "path": "app/quote_fanout.py",
+              "sha256": "077ffc22cd7ab8d97bc555e7b600d059ede8e7b374661368597c595ec7b3c2de"
+            },
+            {
+              "path": "app/watchlist.py",
+              "sha256": "1b49d07f0c353366cfa003a74f4f2430c9f0d8143b48cd0d4a563355578326ae"
+            },
+            {
+              "path": "app/chart_stream_protocol.py",
+              "sha256": "2e3acc1ca1cc7e3a37c211c78708f4beb390931b5fd03813563d9d7a0eafdb3d"
+            },
+            {
+              "path": "app/symbol_meta.py",
+              "sha256": "15fe55d899337981c3ce80802be34be9d3fef724e2ea1cba7bac0d836ad6ad90"
+            },
+            {
+              "path": "app/chart_stream.py",
+              "sha256": "c2740413778946cd0417eb8723a1b032092aac4b8220464dc3f905aaea1e64ec"
+            },
+            {
+              "path": "app/quotes.py",
+              "sha256": "3fcee763f9c4e6c9141f08a84d92ebebd8a6cf7a5468ac12eaed0e66b25e2339"
+            },
+            {
+              "path": "app/main.py",
+              "sha256": "32b8b8bd46b355fdb19221cb0f0c39392324e00ae972d86cfce0752b33806fe7"
+            },
+            {
+              "path": "app/sector_map.py",
+              "sha256": "d2942ed408fab597e2129f641ccc01e0865c5f3914bd2354d75c8794e803b8d7"
+            },
+            {
+              "path": "app/btc_backfill.py",
+              "sha256": "a47380ce4cf8c530f9cae2579f63f901570fab119eac585c2d5491965e903aa5"
+            },
+            {
+              "path": "app/lake.py",
+              "sha256": "3af96831914607fa492e43400a09934905961f7b9ee5d782d71e430fca3c0c89"
+            },
+            {
+              "path": "app/resources/chart-stream-v1.schema.json",
+              "sha256": "1e17758958225ffb5b1381697e1561d14f5deaf632af29c9bf177d07f43ea557"
+            },
+            {
+              "path": "app/resources/chart-stream-v1.examples.json",
+              "sha256": "2fe846f2ad2ef578a7c84e4471243e7c2f6186d22be925b4321953ee7f0a3c97"
+            },
+            {
+              "path": "app/ta/panes.py",
+              "sha256": "4b1ab9d7e7ac5674e46d91f0cf3f9acf8c1f409ed618d4990eed8ac7478b8d46"
+            },
+            {
+              "path": "app/ta/registry.py",
+              "sha256": "ee14eddad5091ea104ee1257f0c48accef419943fe9193fae5c4f3d36e2fa409"
+            },
+            {
+              "path": "app/ta/figure.py",
+              "sha256": "c42e6f3a80c266cb724bac3a13cacaea86e48926901d8cea7ff5dc15f23be770"
+            },
+            {
+              "path": "app/ta/__init__.py",
+              "sha256": "31653875a653ae58678feea2fb49473b3877e7f80356803b2177301179f931bd"
+            },
+            {
+              "path": "app/ta/payload.py",
+              "sha256": "ef6b1cb724d8cd022e52d3f72e7d7b403b0c773eeaebdc4389057a75fe73b4ec"
+            },
+            {
+              "path": "app/ta/sources.py",
+              "sha256": "5675b1f79f4f7e7508511a5fe7adf5283a7a08449112890582f747c158c1a4bd"
+            },
+            {
+              "path": "app/ta/iterative.py",
+              "sha256": "3a6655f2c48cf41fb10c913aaea7e0c4754f02ab34dd4d4e5d21e11890fa4a39"
+            },
+            {
+              "path": "app/ta/macros.py",
+              "sha256": "9b390c4024f452ef033a5a9814249add36d011be30cf8453101dbd1f958e8690"
+            },
+            {
+              "path": "app/ta/exprs.py",
+              "sha256": "e5cbf363b65e7722940dc548970fbd17137e4419d320b1021c9a8865ac9a7b4e"
+            },
+            {
+              "path": "app/ta/compute.py",
+              "sha256": "f5d71dd78e33297681ee4e4de34b857ebf476e5a231e4041f1a3ae608400c5ed"
+            }
+          ]
+        }
+      },
+      "method": "Fresh Python process per variant, one untimed full production warmup per observation; sources prebuilt outside clocks; full production produce/enqueue CPU. Exact wire/chunk/row/cleanup audits after timing."
+    },
+    "records": [
+      {
+        "rows": 2000,
+        "cpuMs": 38.724,
+        "wallMs": 38.911291,
+        "wireSha256": "eaec1ea30791a953821f2e10a458681009185e4f99b1f5bfd4adf3a4dc5c2c68",
+        "frameCount": 3,
+        "rowCount": 2000,
+        "pendingBytes": 0,
+        "cachedBytes": 0,
+        "pair": -1,
+        "label": "B",
+        "warmup": true,
+        "startedAtUnix": 1796330896.3554602,
+        "endedAtUnix": 1796330896.654964
+      },
+      {
+        "rows": 2000,
+        "cpuMs": 38.311,
+        "wallMs": 38.380375,
+        "wireSha256": "eaec1ea30791a953821f2e10a458681009185e4f99b1f5bfd4adf3a4dc5c2c68",
+        "frameCount": 3,
+        "rowCount": 2000,
+        "pendingBytes": 0,
+        "cachedBytes": 0,
+        "pair": -1,
+        "label": "A",
+        "warmup": true,
+        "startedAtUnix": 1796330896.655183,
+        "endedAtUnix": 1796330896.904701
+      },
+      {
+        "rows": 2000,
+        "cpuMs": 38.627,
+        "wallMs": 38.756667,
+        "wireSha256": "eaec1ea30791a953821f2e10a458681009185e4f99b1f5bfd4adf3a4dc5c2c68",
+        "frameCount": 3,
+        "rowCount": 2000,
+        "pendingBytes": 0,
+        "cachedBytes": 0,
+        "pair": 0,
+        "label": "A",
+        "warmup": false,
+        "startedAtUnix": 1796330896.9049332,
+        "endedAtUnix": 1796330897.1519492
+      },
+      {
+        "rows": 2000,
+        "cpuMs": 39.111,
+        "wallMs": 39.203875,
+        "wireSha256": "eaec1ea30791a953821f2e10a458681009185e4f99b1f5bfd4adf3a4dc5c2c68",
+        "frameCount": 3,
+        "rowCount": 2000,
+        "pendingBytes": 0,
+        "cachedBytes": 0,
+        "pair": 0,
+        "label": "B",
+        "warmup": false,
+        "startedAtUnix": 1796330897.152152,
+        "endedAtUnix": 1796330897.401057
+      },
+      {
+        "rows": 2000,
+        "cpuMs": 36.973,
+        "wallMs": 37.047375,
+        "wireSha256": "eaec1ea30791a953821f2e10a458681009185e4f99b1f5bfd4adf3a4dc5c2c68",
+        "frameCount": 3,
+        "rowCount": 2000,
+        "pendingBytes": 0,
+        "cachedBytes": 0,
+        "pair": 1,
+        "label": "B",
+        "warmup": false,
+        "startedAtUnix": 1796330897.401288,
+        "endedAtUnix": 1796330897.6483352
+      },
+      {
+        "rows": 2000,
+        "cpuMs": 37.301,
+        "wallMs": 37.402542,
+        "wireSha256": "eaec1ea30791a953821f2e10a458681009185e4f99b1f5bfd4adf3a4dc5c2c68",
+        "frameCount": 3,
+        "rowCount": 2000,
+        "pendingBytes": 0,
+        "cachedBytes": 0,
+        "pair": 1,
+        "label": "A",
+        "warmup": false,
+        "startedAtUnix": 1796330897.648602,
+        "endedAtUnix": 1796330897.892051
+      },
+      {
+        "rows": 2000,
+        "cpuMs": 37.51,
+        "wallMs": 37.585292,
+        "wireSha256": "eaec1ea30791a953821f2e10a458681009185e4f99b1f5bfd4adf3a4dc5c2c68",
+        "frameCount": 3,
+        "rowCount": 2000,
+        "pendingBytes": 0,
+        "cachedBytes": 0,
+        "pair": 2,
+        "label": "A",
+        "warmup": false,
+        "startedAtUnix": 1796330897.8922932,
+        "endedAtUnix": 1796330898.163584
+      },
+      {
+        "rows": 2000,
+        "cpuMs": 37.735,
+        "wallMs": 37.803791,
+        "wireSha256": "eaec1ea30791a953821f2e10a458681009185e4f99b1f5bfd4adf3a4dc5c2c68",
+        "frameCount": 3,
+        "rowCount": 2000,
+        "pendingBytes": 0,
+        "cachedBytes": 0,
+        "pair": 2,
+        "label": "B",
+        "warmup": false,
+        "startedAtUnix": 1796330898.1638641,
+        "endedAtUnix": 1796330898.406572
+      },
+      {
+        "rows": 2000,
+        "cpuMs": 37.612,
+        "wallMs": 37.693666,
+        "wireSha256": "eaec1ea30791a953821f2e10a458681009185e4f99b1f5bfd4adf3a4dc5c2c68",
+        "frameCount": 3,
+        "rowCount": 2000,
+        "pendingBytes": 0,
+        "cachedBytes": 0,
+        "pair": 3,
+        "label": "B",
+        "warmup": false,
+        "startedAtUnix": 1796330898.406792,
+        "endedAtUnix": 1796330898.648843
+      },
+      {
+        "rows": 2000,
+        "cpuMs": 37.86,
+        "wallMs": 37.950416,
+        "wireSha256": "eaec1ea30791a953821f2e10a458681009185e4f99b1f5bfd4adf3a4dc5c2c68",
+        "frameCount": 3,
+        "rowCount": 2000,
+        "pendingBytes": 0,
+        "cachedBytes": 0,
+        "pair": 3,
+        "label": "A",
+        "warmup": false,
+        "startedAtUnix": 1796330898.6491,
+        "endedAtUnix": 1796330898.888866
+      },
+      {
+        "rows": 8000,
+        "cpuMs": 133.572,
+        "wallMs": 138.104,
+        "wireSha256": "21d3c40254aa5395573f9080c56e0ab721818eefcea5e31b6dbc2db87b285f14",
+        "frameCount": 4,
+        "rowCount": 8000,
+        "pendingBytes": 0,
+        "cachedBytes": 0,
+        "pair": -1,
+        "label": "B",
+        "warmup": true,
+        "startedAtUnix": 1796330898.889123,
+        "endedAtUnix": 1796330899.4565
+      },
+      {
+        "rows": 8000,
+        "cpuMs": 131.279,
+        "wallMs": 131.43475,
+        "wireSha256": "21d3c40254aa5395573f9080c56e0ab721818eefcea5e31b6dbc2db87b285f14",
+        "frameCount": 4,
+        "rowCount": 8000,
+        "pendingBytes": 0,
+        "cachedBytes": 0,
+        "pair": -1,
+        "label": "A",
+        "warmup": true,
+        "startedAtUnix": 1796330899.457004,
+        "endedAtUnix": 1796330900.011651
+      },
+      {
+        "rows": 8000,
+        "cpuMs": 131.524,
+        "wallMs": 131.675709,
+        "wireSha256": "21d3c40254aa5395573f9080c56e0ab721818eefcea5e31b6dbc2db87b285f14",
+        "frameCount": 4,
+        "rowCount": 8000,
+        "pendingBytes": 0,
+        "cachedBytes": 0,
+        "pair": 0,
+        "label": "A",
+        "warmup": false,
+        "startedAtUnix": 1796330900.011934,
+        "endedAtUnix": 1796330900.568939
+      },
+      {
+        "rows": 8000,
+        "cpuMs": 132.651,
+        "wallMs": 133.047959,
+        "wireSha256": "21d3c40254aa5395573f9080c56e0ab721818eefcea5e31b6dbc2db87b285f14",
+        "frameCount": 4,
+        "rowCount": 8000,
+        "pendingBytes": 0,
+        "cachedBytes": 0,
+        "pair": 0,
+        "label": "B",
+        "warmup": false,
+        "startedAtUnix": 1796330900.569226,
+        "endedAtUnix": 1796330901.123245
+      },
+      {
+        "rows": 8000,
+        "cpuMs": 147.225,
+        "wallMs": 150.097334,
+        "wireSha256": "21d3c40254aa5395573f9080c56e0ab721818eefcea5e31b6dbc2db87b285f14",
+        "frameCount": 4,
+        "rowCount": 8000,
+        "pendingBytes": 0,
+        "cachedBytes": 0,
+        "pair": 1,
+        "label": "B",
+        "warmup": false,
+        "startedAtUnix": 1796330901.123542,
+        "endedAtUnix": 1796330901.708389
+      },
+      {
+        "rows": 8000,
+        "cpuMs": 136.404,
+        "wallMs": 137.574583,
+        "wireSha256": "21d3c40254aa5395573f9080c56e0ab721818eefcea5e31b6dbc2db87b285f14",
+        "frameCount": 4,
+        "rowCount": 8000,
+        "pendingBytes": 0,
+        "cachedBytes": 0,
+        "pair": 1,
+        "label": "A",
+        "warmup": false,
+        "startedAtUnix": 1796330901.7086568,
+        "endedAtUnix": 1796330902.3160162
+      },
+      {
+        "rows": 8000,
+        "cpuMs": 131.716,
+        "wallMs": 131.89225,
+        "wireSha256": "21d3c40254aa5395573f9080c56e0ab721818eefcea5e31b6dbc2db87b285f14",
+        "frameCount": 4,
+        "rowCount": 8000,
+        "pendingBytes": 0,
+        "cachedBytes": 0,
+        "pair": 2,
+        "label": "A",
+        "warmup": false,
+        "startedAtUnix": 1796330902.31633,
+        "endedAtUnix": 1796330902.8658938
+      },
+      {
+        "rows": 8000,
+        "cpuMs": 131.155,
+        "wallMs": 131.311084,
+        "wireSha256": "21d3c40254aa5395573f9080c56e0ab721818eefcea5e31b6dbc2db87b285f14",
+        "frameCount": 4,
+        "rowCount": 8000,
+        "pendingBytes": 0,
+        "cachedBytes": 0,
+        "pair": 2,
+        "label": "B",
+        "warmup": false,
+        "startedAtUnix": 1796330902.866202,
+        "endedAtUnix": 1796330903.41935
+      },
+      {
+        "rows": 8000,
+        "cpuMs": 131.593,
+        "wallMs": 131.751583,
+        "wireSha256": "21d3c40254aa5395573f9080c56e0ab721818eefcea5e31b6dbc2db87b285f14",
+        "frameCount": 4,
+        "rowCount": 8000,
+        "pendingBytes": 0,
+        "cachedBytes": 0,
+        "pair": 3,
+        "label": "B",
+        "warmup": false,
+        "startedAtUnix": 1796330903.419699,
+        "endedAtUnix": 1796330903.972466
+      },
+      {
+        "rows": 8000,
+        "cpuMs": 132.054,
+        "wallMs": 132.342958,
+        "wireSha256": "21d3c40254aa5395573f9080c56e0ab721818eefcea5e31b6dbc2db87b285f14",
+        "frameCount": 4,
+        "rowCount": 8000,
+        "pendingBytes": 0,
+        "cachedBytes": 0,
+        "pair": 3,
+        "label": "A",
+        "warmup": false,
+        "startedAtUnix": 1796330903.972912,
+        "endedAtUnix": 1796330904.527672
+      }
+    ],
+    "complete": {
+      "complete": true,
+      "observations": 20,
+      "allWirePairsExact": true
+    }
+  },
+  "integration": {
+    "pass": true,
+    "subscribers": 8,
+    "rowsEach": 8000,
+    "coalescedSourceReads": 1,
+    "wireExactAcrossConnections": true,
+    "legacyFrameChecks": true,
+    "lateInvalidRowRejectedBeforeBudgetChange": true,
+    "nestedSubscriberAndSourceIsolation": true,
+    "pendingBytesAfterCleanup": 0,
+    "queuesExplicitlyDrainedByHarness": true
+  },
+  "runtimePackages": {
+    "pandas": "3.0.6",
+    "polars": "2.1.0",
+    "pykx": "4.1.0",
+    "numpy": "2.5.3",
+    "pytest": "9.2.0",
+    "ruff": "0.15.22"
+  },
+  "releaseLockSha256": {
+    "live-grid/requirements.lock": "6bc35eeba973fe7483870547b47c60709a7b364784b4eadc6df0336037fb5fa1",
+    "requirements.live-build.lock": "cd0797dcc99d386a8228b1019ad44fc1f0d0d0075afe4a7e1e4d080ba5f432c9"
+  },
+  "productAndTestSha256": [
+    {
+      "path": "live-grid/app/chart_stream.py",
+      "sha256": "d66bfdb51946d186f1ef8dcc85707dfdd4880c2d9ff58af903ac185a1d71483b"
+    },
+    {
+      "path": "live-grid/app/chart_stream_validation.py",
+      "sha256": "c9b9dffe76fcca65883bba4471ce41c121269261c30eb5f9f354e7e12e58cc93"
+    },
+    {
+      "path": "live-grid/app/chart_stream_pump.py",
+      "sha256": "ce1e77984fe5019e84d3e379a8c20bf81114cb1187b6499d7f5d2de52e0eb355"
+    },
+    {
+      "path": "live-grid/tests/test_outgoing_validation.py",
+      "sha256": "96c346b5f1a3a19c8bf5c995f53d591b97a6dabf69679d45dfe3d4e3d99161cc"
+    },
+    {
+      "path": "live-grid/tests/test_chart_stream.py",
+      "sha256": "03e8c49e2e23b1c0a143878ff11401ec067de45e38e4c790911bc51ecceb9078"
+    }
+  ],
+  "publishedHarnessSha256": {
+    "collect.py": "cfaf20f612c9dea94930201a60e533cb6ace7256460a16e067f863b732f3e7f3",
+    "audit.py": "51dedb44cb836892684d7a65c8e337be10e1097ee4631cc0763e781a8e3e823a",
+    "wire-admission.patch": "a9e0b2612ce66b6752b5c65eb5d461ce106143556f84dd6e4d1985e8c29fb566",
+    "integration-guard.py": "9d0a2955633dbbd64b8beba758f70482940d1a13f64c2f1de7965e15aebbc186",
+    "snapshot-worker.py": "b680d503003dcd72f2b05d9b91aa656f5fc4b590e3982ad3e5754f4dd4ebd3dc",
+    "factorial.py": "8d37f1f7638ddc929fbb8eb9dd361b13a76f02636ac5cbff82a3d0d7e3e8dcd2"
+  },
+  "validation": {
+    "liveGrid": "741 passed,14 network deselected, authenticated native q enabled including combined lifecycle",
+    "kdb": "198 passed,21 skipped",
+    "integration": "Eight in-process production connections,8000rows each,1source read, legacy frame validation,exact wire and independent nested containers;invalid final row rejects before budget change; zero pending bytes, cleanup and explicit harness queue drain",
+    "ruff": "all five product/test files pass",
+    "review": "Fresh independent combined source/harness/evidence review found no actionable issue; independently recomputed contrasts/counts/order and verified source manifests and retained control outlier.",
+    "exclusions": "No benchmark observations excluded; warmup blocks/pairs are marked and discarded as predeclared. No failed benchmark cohorts."
+  },
+  "localLogSha256": {
+    "live-grid.log": "f63bf3b0369656f9f89dbfffd482469149aad5ea503aa875cac35eb167bc9273",
+    "kdb.log": "8db70d15cff0c398326a294e83b37c7a3d3bdca4da7fab2483121b5f01c3448d",
+    "integration.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "factorial.log": "7a2db2ca35d65e57d0629c577fe7a11e7b94937c67169299dc52e187706dafb9",
+    "control.log": "e34ab5682f4aa104b5d8bb520a031cb0bf81e0b4bd99a09783c1fd6f2575eaff",
+    "host-samples.jsonl": "0f3f96308e9f271211cf352e8e7295822da084ca06903e179548d6fe25c2b79d"
+  },
+  "hostObserver": {
+    "samples": 67,
+    "samplesWithTestProcesses": 0,
+    "method": "2-second ps sampling for pytest/Vitest only; does not prove host isolation"
+  },
+  "summary": {
+    "2000": {
+      "medianCpuMs": {
+        "base": 53.4445,
+        "validator": 38.766,
+        "combined": 35.443,
+        "wire": 50.581500000000005
+      },
+      "combinedContrasts": {
+        "base": {
+          "medianPairedPercentChange": -33.78752530801452,
+          "combinedLower": 12,
+          "blocks": 12,
+          "minPairedPercentChange": -37.203415184222045,
+          "maxPairedPercentChange": -24.068774741260068,
+          "orderStrata": {
+            "0": -34.8477776979967,
+            "1": -32.56315522964685,
+            "2": -33.439740143369164,
+            "3": -34.135310472659874
+          }
+        },
+        "validator": {
+          "medianPairedPercentChange": -8.712692323580596,
+          "combinedLower": 12,
+          "blocks": 12,
+          "minPairedPercentChange": -12.467011216186485,
+          "maxPairedPercentChange": -5.517296391821114,
+          "orderStrata": {
+            "0": -8.937869672918442,
+            "1": -8.879623195120079,
+            "2": -8.848140495867774,
+            "3": -6.487987686542196
+          }
+        },
+        "wire": {
+          "medianPairedPercentChange": -29.67906315583801,
+          "combinedLower": 12,
+          "blocks": 12,
+          "minPairedPercentChange": -34.627161218166144,
+          "maxPairedPercentChange": -25.86216044142614,
+          "orderStrata": {
+            "0": -29.3302993448154,
+            "1": -30.027826966860616,
+            "2": -30.57004982541489,
+            "3": -26.694722944258775
+          }
+        }
+      },
+      "aaMedianPairedPercentChange": -0.027602429808110118
+    },
+    "8000": {
+      "medianCpuMs": {
+        "base": 181.252,
+        "validator": 118.3255,
+        "combined": 105.71000000000001,
+        "wire": 168.93099999999998
+      },
+      "combinedContrasts": {
+        "base": {
+          "medianPairedPercentChange": -41.086113090977776,
+          "combinedLower": 12,
+          "blocks": 12,
+          "minPairedPercentChange": -48.26064147325385,
+          "maxPairedPercentChange": -36.5840673700513,
+          "orderStrata": {
+            "0": -39.94224883719589,
+            "1": -40.51164643988358,
+            "2": -41.25907465597572,
+            "3": -41.826405341374105
+          }
+        },
+        "validator": {
+          "medianPairedPercentChange": -10.419854395780582,
+          "combinedLower": 12,
+          "blocks": 12,
+          "minPairedPercentChange": -25.78108781399212,
+          "maxPairedPercentChange": -3.9550566504010565,
+          "orderStrata": {
+            "0": -10.69117078825348,
+            "1": -9.46603184354682,
+            "2": -10.623144894408243,
+            "3": -10.21656389715292
+          }
+        },
+        "wire": {
+          "medianPairedPercentChange": -36.90106527291023,
+          "combinedLower": 12,
+          "blocks": 12,
+          "minPairedPercentChange": -40.39098809945604,
+          "maxPairedPercentChange": -32.71344102586674,
+          "orderStrata": {
+            "0": -33.83094962604225,
+            "1": -34.98449735903627,
+            "2": -37.012594692568655,
+            "3": -38.223113832869934
+          }
+        }
+      },
+      "aaMedianPairedPercentChange": 0.253889110708716
+    }
+  }
+}

@@ -287,7 +287,7 @@ def test_prune_resnapshot_advances_floor_without_permanent_reset(data_server):
         assert snapshot['items'] == []
         changes = chart_rpc(c, 'readChartChanges', snapshot['cursor'], view)
         assert changes['candles'] == []
-        assert changes['unavailable_buckets'][0]['bucket_start'] == '2026-11-22T12:00:00.000000000Z'
+        assert changes['unavailable_buckets'] == []
         late = ticks().iloc[:1].copy()
         rpc(w, 'writeTicks', late)
         changes = chart_rpc(c, 'readChartChanges', snapshot['cursor'], view)
@@ -299,6 +299,39 @@ def test_prune_resnapshot_advances_floor_without_permanent_reset(data_server):
         rpc(w, 'writeTicks', late)
         latest = chart_rpc(c, 'readChartChanges', changes['through_cursor'], view)
         assert latest['candles'][0]['volume'] == 2.
+
+
+def test_prune_of_delivered_history_does_not_reset_a_subscriber(data_server):
+    """The rolling-window prune runs every minute: it must not end a subscription that has
+    already been sent everything the prune removed."""
+    import pandas as pd
+    import pykx as kx
+    connect, _ = data_server
+    candles = chart_view('candles', interval='1m')
+    with connect() as w, connect('chart') as c:
+        rpc(w, 'writeTicks', ticks())
+        tick_cursor = chart_rpc(c, 'readChartSnapshot', chart_view())['cursor']
+        before = chart_rpc(c, 'readChartSnapshot', candles)
+        other = ticks().iloc[:1].copy()
+        other['sym'] = 'MSFT'
+        other['time'] = pd.to_datetime(['2026-11-22T12:00:40'])
+        rpc(w, 'writeTicks', other)  # any accepted tick puts every cursor behind the prune
+        rpc(w, 'pruneTicks', kx.TimestampAtom(pd.Timestamp('2026-11-22T12:00:30').to_datetime64()))
+        for view, cursor in ((chart_view(), tick_cursor), (candles, before['cursor'])):
+            assert 'reason' not in chart_rpc(c, 'readChartChanges', cursor, view)
+        assert chart_rpc(c, 'readChartChanges', before['cursor'], candles)['unavailable_buckets'] == []
+        fresh = ticks().iloc[:1].copy()
+        fresh['time'] = pd.to_datetime(['2026-11-22T12:01:10'])
+        rpc(w, 'writeTicks', fresh)
+        assert len(chart_rpc(c, 'readChartChanges', tick_cursor, chart_view())['batches'][0]['ticks']) == 1
+        moved = chart_rpc(c, 'readChartChanges', before['cursor'], candles)
+        assert [k['key']['bucket_start'] for k in moved['candles']] == ['2026-11-22T12:01:00.000000000Z']
+        assert moved['unavailable_buckets'] == []
+        # A late tick below the retained floor is outside a tick view and an unavailable candle bucket.
+        rpc(w, 'writeTicks', ticks().iloc[:1])
+        assert 'reason' not in chart_rpc(c, 'readChartChanges', tick_cursor, chart_view())
+        late = chart_rpc(c, 'readChartChanges', before['cursor'], candles)
+        assert late['unavailable_buckets'][0]['bucket_start'] == '2026-11-22T12:00:00.000000000Z'
 
 
 def test_every_implemented_operation_checks_role_before_arguments(data_server):
@@ -552,3 +585,37 @@ def test_bootstrap_discards_raw_runtime_and_license_output(data_server):
     with connect() as c:
         assert rpc(c,'writeTicks',ticks()).py()==2
     assert 'secret-license-output' not in (connect.root/'server.log').read_text()
+
+
+def test_native_tick_snapshot_bulk_conversion_matches_same_result(data_server):
+    import pandas as pd
+    import pykx as kx
+    from openbq_kdb.protocol import snapshot_py
+
+    connect, _ = data_server
+    rows = 2048
+    frame = pd.DataFrame({
+        'time': pd.date_range('2026-11-22T12:00:00', periods=rows, freq='ns'),
+        'sym': ['AAPL'] * rows, 'price': [10.] * rows, 'size': [2.] * rows,
+    })
+    with connect() as writer, connect('chart') as reader:
+        assert rpc(writer, 'writeTicks', frame).py() == rows
+        view = dict(chart_view(), max_items=rows)
+        result = rpc(reader, 'readChartSnapshot', q_value(view))
+        baseline = result.py()
+        converted = snapshot_py(result)
+        assert converted == baseline
+        assert len(converted['items']['tick_id']) == rows
+        assert converted['items']['tick_id'][-1]['seq'] == str(rows).encode()
+        assert type(converted['items']['price'][0]) is float
+
+        candle = rpc(reader, 'readChartSnapshot', q_value(chart_view('candles', interval='1m')))
+        assert snapshot_py(candle) == candle.py()
+
+        if kx.licensed:
+            # A peer with mixed epochs cannot use the shared epoch shortcut.
+            mixed = kx.q(
+                '{[s] t:s`items;i:t`tick_id;i[0]:`epoch`seq!("other";"00001");'
+                't[`tick_id]:i;@[s;`items;:;t]}', result,
+            )
+            assert snapshot_py(mixed) == mixed.py()

@@ -135,8 +135,8 @@ A browser hard reload may retain abandoned sessions until expiry and temporarily
 consume more capacity. Close unused dashboards, or wait for expiry before reopening
 when admission refuses. Do not increase one ceiling without reviewing the others.
 
-The combined main source pinned in `source.lock.json` has been built and checked
-from the reader recipe. Revision `2237170be3a777d0123a8d42db5f362f1f36e1e5`
+Earlier combined-main recipe qualification used revision
+`2237170be3a777d0123a8d42db5f362f1f36e1e5`, before the current V10 reconciliation. That revision
 produced the local ARM64 image
 `sha256:68572642b3b4fc419e17f3ba8b2d4c7dea812be47731d89d56f907078d08b6ba`.
 The frozen dependency install, native release build, ingestion bundle and license
@@ -151,6 +151,11 @@ workload, not a claim that a published image, AMD64 image, provider deployment,
 installer or full V11 platform has been qualified. The earlier failed build and
 host-backed checks remain historical evidence; they do not qualify these new
 image bytes. See `v11/qualification-main-v10-carry.json` for the combined scope.
+
+The current source pin carries V10 source exports together with main TemporalDB
+and symbol-source support. Its native table-service tests passed on macOS with
+the pinned ICU 78.3. The earlier ARM64 image receipt above does not qualify a new
+image built from this pin; rebuild and record its image identity before deployment.
 
 Before any local bring-up, validate operator env/settings and run:
 
