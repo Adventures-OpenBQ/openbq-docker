@@ -10,6 +10,9 @@ a candles `snapshot`, a studies `series` -- then changes. When live-grid asks fo
 its socket drops, a fresh subscription sends a fresh `snapshot`. A message over FINOS' 256,000
 characters goes as consecutive `chunk` messages whose `text` joins into it.
 
+While a socket with a candle view is open it holds a short live-grid lease on its symbol
+(ChartStream.lease), renewed each minute: a chart makes its own symbol tick, and stops when closed.
+
 Refused before accept (1013) when no live-grid is configured, or it refuses or cannot be
 reached: the card then polls through core:data:query. A card whose view chart-stream has no
 candles for (an interval or symbol outside its grammar) is accepted: its first candles message
@@ -46,6 +49,10 @@ RESUBSCRIBE_S = 1.0
 #: admission) before candles are given up for this socket: `unavailable`, the card polls them.
 EMPTY_SUBSCRIPTIONS = 3
 MAX_ITEMS = 2000
+#: The live-grid lease an open socket holds on its symbol, renewed every LEASE_RENEW_S: it lapses
+#: within LEASE_TTL_S of the card closing, so a closed chart stops holding a vendor subscription.
+LEASE_TTL_S = 120.0
+LEASE_RENEW_S = 60.0
 #: chart-stream-v1's view grammar (live-grid resources/chart-stream-v1.schema.json).
 INTERVALS = ("1s", "1m", "5m", "15m", "30m", "1h", "1d")
 SYMBOL = re.compile(r"[A-Z0-9][A-Z0-9._^=-]{0,63}")
@@ -120,6 +127,7 @@ def stream_router(study_feed, chart_stream: ChartStream | None, study_refusal=la
             unserved = str(exc)
         try:
             if chart_stream is not None and view is not None:
+                await chart_stream.lease(view["symbol"], LEASE_TTL_S)  # first, so ticks are on their way
                 upstream = await chart_stream.open()
         except Exception as exc:  # noqa: BLE001 - any refusal: the card polls instead
             log.warning("arts_chart_ws refused: %s", type(exc).__name__)
@@ -159,6 +167,11 @@ def stream_router(study_feed, chart_stream: ChartStream | None, study_refusal=la
                 with suppress(Exception):
                     await ws.close(code=1011, reason=reason)
 
+        async def lease() -> None:
+            while view is not None:
+                await asyncio.sleep(LEASE_RENEW_S)
+                await chart_stream.lease(view["symbol"], LEASE_TTL_S)
+
         async def studies() -> None:
             await study_feed(query, lambda frame: send({"kind": "studies", **frame}),
                              ws.close)
@@ -176,6 +189,7 @@ def stream_router(study_feed, chart_stream: ChartStream | None, study_refusal=la
                     group.cancel_scope.cancel()
                 for job in (candles, studies, listen):
                     group.start_soon(until, job)
+                group.start_soon(lease)  # cancelled with the socket
         finally:
             if upstream is not None:
                 with suppress(Exception):

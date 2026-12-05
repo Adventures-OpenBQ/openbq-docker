@@ -398,6 +398,7 @@ def router(bars: ComposedBars, calendar: ExchangeCalendar | None = None,
         previous_marks: tuple[str, ...] = ()
         previous_definition: str | None = None
         previous_frame = None
+        failed = False  # the last push said `bars unavailable`: the card dropped its studies
         rev = 0
         answer: object = None
         answers_versus: dict = {}
@@ -444,8 +445,10 @@ def router(bars: ComposedBars, calendar: ExchangeCalendar | None = None,
                         subtitle += f"  ·  bars unavailable: {brief(bars_error)}"
                     dates = [str(d) for d in frame["date"].to_list()] if frame.height else []
                     marks = tuple(sorted({a.column for a in annotations}))
+                    # After a failed push the card holds no studies to apply a delta to, so the
+                    # recovery is a whole series too.
                     if (rev == 0 or definition_changed or any_repaints(panes) or bars_error is not None
-                            or marks != previous_marks):
+                            or failed or marks != previous_marks):
                         payload = build_series_payload(
                             frame, panes, params.symbol, subtitle, annotations, params.source)
                         with measure_phase("socket_send", rev):
@@ -459,6 +462,7 @@ def router(bars: ComposedBars, calendar: ExchangeCalendar | None = None,
                         with measure_phase("socket_send", rev):
                             await send({"type": "delta", "rev": rev, **payload})
                     previous, previous_marks, rev = dates, marks, rev + 1
+                    failed = bars_error is not None
                     previous_definition, previous_frame = definition, frame
                 elapsed = asyncio.get_running_loop().time() - started
                 await asyncio.sleep(max(0.0, interval_s - elapsed))

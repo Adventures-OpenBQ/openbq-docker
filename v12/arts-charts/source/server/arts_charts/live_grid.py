@@ -148,9 +148,25 @@ class ChartStream:
     live-grid refuses this socket to anyone without it."""
 
     def __init__(self, base_url: str, authorization: Callable[[], str | None],
-                 connect: Callable = ws_connect):
-        self._url = "ws" + base_url.rstrip("/").removeprefix("http") + CHART_STREAM_PATH
-        self._authorization, self._connect = authorization, connect
+                 connect: Callable = ws_connect, transport: httpx.AsyncBaseTransport | None = None):
+        self._base = base_url.rstrip("/")
+        self._url = "ws" + self._base.removeprefix("http") + CHART_STREAM_PATH
+        self._authorization, self._connect, self._transport = authorization, connect, transport
+
+    async def lease(self, symbol: str, ttl: float) -> None:
+        """Ask live-grid to hold `symbol` at the vendor for `ttl` seconds (its POST /subscribe,
+        renewable). Without a lease or a pin live-grid has no ticks for the symbol, so its candle
+        stream stays empty. Best effort: a refusal (its subscription cap, a symbol its feed cannot
+        take) or a failure leaves the stream as it was, and the card polls."""
+        header = self._authorization()
+        try:
+            async with httpx.AsyncClient(timeout=TIMEOUT, transport=self._transport) as client:
+                response = await client.post(self._base + "/subscribe",
+                                             json={"symbols": [symbol], "ttl": ttl},
+                                             headers={"Authorization": header} if header else None)
+                response.raise_for_status()
+        except Exception as exc:  # noqa: BLE001 - never the socket's failure
+            log.warning("live-grid lease not taken (%s)", _brief(exc))
 
     async def open(self):
         """An open socket, or an exception: refused (403), unreachable, or timed out."""
