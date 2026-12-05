@@ -677,7 +677,7 @@ function ritaPrincipal(req) {
 const MCP_BODY_MAX = 1024 * 1024, MCP_REPLY_MAX = 8 * 1024 * 1024, MCP_MS = 120000, MCP_SESSIONS = 5000;
 // Art's Charts (v12). A snapshot may wait behind four renders of 20 s each (arts_charts
 // snapshots.QUEUE/TIMEOUT), so PNGs get 110 s; MCP tools can render too, so 120 s like /mcp.
-const CHARTS_BODY_MAX = 1048576, CHARTS_ACTION_BODY_MAX = 8192, CHARTS_JSON_MAX = 8 * 1048576, CHARTS_PNG_MAX = 16 * 1048576;
+const CHARTS_BODY_MAX = 1048576, CHARTS_ACTION_BODY_MAX = 8192, CHARTS_JSON_MAX = 8 * 1048576, CHARTS_PNG_MAX = 16 * 1048576, CHARTS_ZIP_MAX = 4 * 1048576;
 const CHARTS_PNG_MS = 110000, CHARTS_MCP_MS = 120000, CHARTS_MCP_PER_HOUR = 600;
 // An intraday study chart's first /ta_series_ws frame is far past MAX_SOCKET.
 const CHARTS_FRAME_MAX = 4 * 1048576;
@@ -927,7 +927,7 @@ export function createGateway(config, { requestJson = getJson, openNews = connec
     // Reading the body yields: re-check the slot and the hour.
     if (inflight >= config.maxConcurrent) return reply(res, 429);
     if (principal && !chartsMcpUse.charge(principal)) return reply(res, 429);
-    const headers = { Accept: route.kind === "png" ? "image/png, application/json"
+    const headers = { Accept: route.kind === "png" ? "image/png, application/json" : route.kind === "zip" ? "application/zip"
       : route.kind === "mcp" ? "application/json, text/event-stream" : "application/json" };
     if (credential) headers.Authorization = config.apiAuthorization;
     if (ifMatch !== undefined) headers["If-Match"] = ifMatch;
@@ -941,12 +941,16 @@ export function createGateway(config, { requestJson = getJson, openNews = connec
     res.once("close", disconnect);
     try {
       const answer = await sendCharts(req.method, route.path, body, headers, config, controller.signal,
-        route.kind === "png" ? CHARTS_PNG_MAX : CHARTS_JSON_MAX);
+        route.kind === "png" ? CHARTS_PNG_MAX : route.kind === "zip" ? CHARTS_ZIP_MAX : CHARTS_JSON_MAX);
       const status = chartsStatus(answer.status);
       if (status === 202 || status === 204) { res.writeHead(status, COMMON); return res.end(); }
       if (status === 200 && route.kind === "png" && answer.type === "image/png") {
         res.writeHead(200, { ...COMMON, "Content-Type": "image/png", "Content-Security-Policy": "sandbox; default-src 'none'",
           ...(/^[0-9]{1,9}$/.test(answer.revision ?? "") ? { "X-Chart-Revision": answer.revision } : {}) });
+        return res.end(answer.body);
+      }
+      if (status === 200 && route.kind === "zip" && answer.type === "application/zip") {
+        res.writeHead(200, { ...COMMON, "Content-Type": "application/zip" });
         return res.end(answer.body);
       }
       // A forged or expired push link: arts-charts answers 401 with an empty body. On a token-only route

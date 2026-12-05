@@ -36,6 +36,7 @@ test("every listed /charts route is admitted exactly, with its query keys", () =
     ["GET", "/inbox?limit=50&before=WyIyMDI2Il0", "json"], ["GET", `/inbox/${id}`, "json"], ["DELETE", `/inbox/${id}`, "json"],
     ["GET", `/inbox/${id}/snapshots/0.png`, "png"], ["POST", `/inbox/${id}/read`, "json"],
     ["GET", `/watches?chart_id=${id}`, "json"], ["GET", "/schedules", "json"],
+    ["GET", "/plugin/arts-charts.zip", "zip"],
   ]) {
     const route = chartsRoute(u(path), method);
     assert.equal(route?.kind, kind, `${method} ${path}`);
@@ -87,6 +88,7 @@ test("unlisted routes, methods, keys, values and path tricks are refused", () =>
     ["GET", "/ta_series_ws"], ["GET", "/charts/ws_ticket?target=/ta_series_ws"],
     ["GET", "/charts/widgets.json?x=1"], ["POST", "/charts/widgets.json"], ["GET", "/charts/widgets.json/"],
     ["GET", "/charts/widgets"], ["GET", "/charts/widgets/"], ["GET", "/charts/widgets/bars"], ["GET", "/charts/widgets/bars?symbol=AAPL&interval=1d"],
+    ["GET", "/plugin/arts-charts.zip?x=1"], ["POST", "/plugin/arts-charts.zip"], ["GET", "/plugin/arts-charts.zip/"],
     ["GET", "/charts/widgets/documents/"], ["GET", "/charts/widgets/Documents"],
     ["GET", "/charts/widgets/alerts.json"],
     ["GET", "/charts/widgets/documents?limit=5"], ["GET", "/charts/widgets/alerts?before=x"],
@@ -247,6 +249,17 @@ test("a PNG is relayed as image/png with its revision; a slow PNG outlives reque
   const png = await call(port, `/charts/${id}/snapshot.png?theme=dark`);
   assert.equal(png.status, 200); assert.equal(png.headers["content-type"], "image/png");
   assert.equal(png.headers["x-chart-revision"], "7"); assert.equal(png.body.length, 3 * 1024 * 1024);
+});
+
+test("the plugin ZIP is relayed as application/zip; an over-cap body is a 502, never a truncated ZIP", async t => {
+  let size = 1024 * 1024, type = "application/zip";
+  const { port, seen } = await stack(t, (req, res) => { res.writeHead(200, { "Content-Type": type }); res.end(Buffer.alloc(size, 1)); });
+  const ok = await call(port, "/plugin/arts-charts.zip");
+  assert.equal(ok.status, 200); assert.equal(ok.headers["content-type"], "application/zip"); assert.equal(ok.body.length, 1024 * 1024);
+  assert.equal(seen[0].headers.accept, "application/zip");
+  size = 4 * 1024 * 1024; assert.equal((await call(port, "/plugin/arts-charts.zip")).body.length, size);
+  size = 4 * 1024 * 1024 + 1; assert.equal((await call(port, "/plugin/arts-charts.zip")).status, 502);
+  size = 10; type = "text/html"; assert.equal((await call(port, "/plugin/arts-charts.zip")).status, 502);
 });
 
 test("the SSE feed is streamed, counts against maxSockets and frees its slot", async t => {

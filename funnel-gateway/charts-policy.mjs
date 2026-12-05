@@ -64,6 +64,7 @@ const ROUTES = [
   ["POST", exact(`/inbox/${ID}/read`), [], "json"],
   ["GET", /^\/watches$/, ["chart_id"], "json"],
   ["GET", /^\/schedules$/, [], "json"],
+  ["GET", /^\/plugin\/arts-charts\.zip$/, [], "zip"],
 ];
 const TOKEN_ROUTES = [
   ["GET", exact(`/inbox/${ID}`), ["t"], "json"],
