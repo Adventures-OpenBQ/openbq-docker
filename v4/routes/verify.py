@@ -34,7 +34,7 @@ for params in [{'exchange': 'XXXX', 'year': 2026}, {'exchange': 'XNYS', 'year': 
 
 year_end = {'AAPL': datetime(2025, 9, 27, tzinfo=timezone.utc).timestamp(),
             'HD': datetime(2026, 2, 1, tzinfo=timezone.utc).timestamp()}
-fundamentals.ticker = lambda symbol: type('T', (), {'info': {'lastFiscalYearEnd': year_end[symbol]} if symbol in year_end else {}})()
+fundamentals.Ticker = lambda symbol: type('T', (), {'info': {'lastFiscalYearEnd': year_end[symbol]} if symbol in year_end else {}})()
 for symbol, month in [('AAPL', 'September'), ('HD', 'January')]:
     r = client.get('/api/v1/fundamentals/fiscal_year_end', params={'symbol': symbol})
     assert r.status_code == 200 and r.json() == {'fiscalYearEnd': month}, r.text
