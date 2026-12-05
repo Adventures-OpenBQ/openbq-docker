@@ -4,15 +4,15 @@
 # scripts/verify-worker.sh [--postgres]: the openbq-worker widget path end to end on a throwaway
 # local project: worker-api + worker + ntfy + a fake openbq-api + a fake Rita. Fakes only: no real
 # openbq-api, no NAS, no tailnet, no Rita, no ntfy.sh, every secret fresh, no host port. Needs the
-# image openbq-worker:10.0.0 (built, never pulled: docs/worker-runbook.md). The only pull is the
+# image openbq-worker:6.0.0 (built, never pulled: docs/worker-runbook.md). The only pull is the
 # pinned postgres (with --postgres) and ntfy.
 set -eu
 export PATH=/opt/homebrew/bin:$HOME/.docker/bin:$PATH
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 cd "$ROOT"
-docker image inspect openbq-worker:10.0.0 >/dev/null 2>&1 || {
-  echo "verify-worker: image openbq-worker:10.0.0 is missing; build it first:" >&2
-  echo "  docker build -t openbq-worker:10.0.0 <your openbq-worker checkout>" >&2
+docker image inspect openbq-worker:6.0.0 >/dev/null 2>&1 || {
+  echo "verify-worker: image openbq-worker:6.0.0 is missing; build it first:" >&2
+  echo "  docker build -t openbq-worker:6.0.0 <your openbq-worker checkout>" >&2
   exit 1
 }
 P=${VERIFY_PROJECT:-owq2-verify}-$$
