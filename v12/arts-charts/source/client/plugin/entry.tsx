@@ -8,6 +8,7 @@ import { studySocketUrl } from "../src/lib/chartServer";
 import { literalDates } from "../src/host/literalDates";
 import { fromDate, getLocalTimeZone } from "@internationalized/date";
 import { wireDatetime } from "../src/lib/dates";
+import { addBusinessDays } from "../src/lib/tradingCalendar";
 import { bindChartFiles } from "./files";
 import { createChartStream } from "../src/lib/chartStream";
 import manifest from "./plugin.json";
@@ -38,13 +39,15 @@ const toHost = (p: Record<string,string>): Traits["params"] => ({...p, ...Object
   .map(key => [key, p[key].split(",").map(item => item.trim()).filter(Boolean)]))});
 const defaultState: ChartCardState = {};
 const rangeEnd: ArtsChartsHost["dates"]["resolveExpression"] = (value, now, zone, ctx) => {
-  const anchors: Record<string,Date | undefined> = { now, S: ctx?.start, E: ctx?.end, earliest: ctx?.bounds?.min, latest: ctx?.bounds?.max };
-  const match = /^(now|S|E|earliest|latest)(?:([+-])(\d+)(mo|d|h|min))?$/.exec(value);
+  // As in the host grammar: `T` is this instant, `m` a month like `mo`, and `bd` counts the card's trading days.
+  const anchors: Record<string,Date | undefined> = { now, T: now, S: ctx?.start, E: ctx?.end, earliest: ctx?.bounds?.min, latest: ctx?.bounds?.max };
+  const match = /^(now|T|S|E|earliest|latest)(?:([+-])(\d+)(mo|min|m|bd|d|h))?$/.exec(value);
   const anchor = match && anchors[match[1]];
   if (!anchor || !match) return null;
   const time = fromDate(anchor, zone || getLocalTimeZone());
   const amount = Number(match[3]) * (match[2] === "-" ? -1 : 1);
-  return !match[2] ? time : time.add({ [{ mo: "months", d: "days", h: "hours", min: "minutes" }[match[4]]!]: amount });
+  if (match[4] === "bd") return ctx?.calendar ? addBusinessDays(ctx.calendar, time, amount) : null;
+  return !match[2] ? time : time.add({ [{ mo: "months", m: "months", d: "days", h: "hours", min: "minutes" }[match[4]]!]: amount });
 };
 const dates: ArtsChartsHost["dates"] = {
   ...literalDates, resolveExpression: rangeEnd,
