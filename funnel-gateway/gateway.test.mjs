@@ -191,6 +191,16 @@ test("every route is locked before Host, Origin, method or route discovery", asy
   assert.equal(calls.length, 0);
 });
 
+test("provider MCP namespaces stay private", async t => {
+  const { port, calls } = await fixture(t);
+  for (const route of ["yfinance/mcp", "yfinance/mcp/tvchart/targets", "yfinance/mcp/rrg/targets", "other/mcp/tools"]) {
+    await t.test(route, async () => {
+      assert.equal((await http(port, "/api/api/v1/" + route)).status, 404);
+    });
+  }
+  assert.deepEqual(calls, []);
+});
+
 test("canonical Host/Origin, methods and exact path handling", async t => {
   const { port } = await fixture(t);
   assert.equal((await http(port, quote, { ...HEADERS, Host: "wrong.invalid", "X-Forwarded-Host": new URL(ORIGIN).host })).status, 421);
