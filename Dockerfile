@@ -85,8 +85,9 @@ RUN python -m pip install --no-deps -r /tmp/yfinance-extra.lock \
 COPY v3/yfinance/test_options_discovery.py /tmp/test-options-discovery.py
 COPY v3/yfinance/verify.py /tmp/verify-yfinance.py
 COPY v3/yfinance/test_news_transport.py /tmp/test-news-transport.py
-RUN python /tmp/test-options-discovery.py && rm /tmp/test-options-discovery.py && python /tmp/verify-yfinance.py && python /tmp/test-news-transport.py \
-    && rm /tmp/verify-yfinance.py /tmp/test-news-transport.py /tmp/openbq_yfinance_compat-1.0.2-py3-none-any.whl
+COPY v3/yfinance/verify_selected_chain.py /tmp/verify-selected-chain.py
+RUN python /tmp/test-options-discovery.py && rm /tmp/test-options-discovery.py && python /tmp/verify-yfinance.py && python /tmp/test-news-transport.py && python /tmp/verify-selected-chain.py \
+    && rm /tmp/verify-selected-chain.py /tmp/verify-yfinance.py /tmp/test-news-transport.py /tmp/openbq_yfinance_compat-1.0.2-py3-none-any.whl
 COPY v3/openbq_settings.py /usr/local/lib/python3.12/site-packages/openbq_settings.py
 # v4: BDOBB trading-calendar and fiscal-year-end routes (exchange_calendars is pinned in requirements.lock).
 COPY --from=yfinance-build /wheels/openbq_routes-4.0.0-py3-none-any.whl /tmp/openbq_routes-4.0.0-py3-none-any.whl
