@@ -29,10 +29,13 @@ const VALUES = {
   limit: /^(?:[1-9]|[1-9][0-9]|1[0-9]{2}|200)$/, before: /^[A-Za-z0-9_-]{1,512}$/,
   chart_id: exact(ID), t: /^[A-Za-z0-9_-]{1,2048}\.[A-Za-z0-9_-]{16,128}$/,
 };
+// The arts_chart card's params: its symbol box is a comma list of up to five tickers, each the single-ticker rule.
+const TICKER = VALUES.symbol.source.slice(1, -1);
+const CARD = { symbol: new RegExp(`^${TICKER}(?:,${TICKER}){0,4}$`) };
 const SERIES = ["symbol", "interval", "start", "end", "provider", "session"];
 // What /ta_series_ws reads (arts_charts router.ta_series_ws); /ta_snapshot adds `fresh`.
 const STUDY = [...SERIES, "source", "macro", "indicators", "anchor", "basis", "warmup"];
-// [methods, path, query keys, kind]
+// [methods, path, query keys, kind, value rules that replace VALUES on this row]
 const ROUTES = [
   ["GET|POST", /^\/charts$/, [], "json"],
   ["GET", /^\/charts\/events$/, [], "sse"],
@@ -51,7 +54,7 @@ const ROUTES = [
   ["GET", /^\/series$/, SERIES, "json"],
   // The arts_chart card's endpoint (FINOS core:data:query): its query is the card's params, its
   // body {op, args} is not read here -- arts-charts refuses an operation outside its closed set.
-  ["POST", /^\/series$/, [...SERIES, "indicators", "macro", "chart_id"], "json"],
+  ["POST", /^\/series$/, [...SERIES, "indicators", "macro", "chart_id"], "json", CARD],
   ["GET", /^\/ta_registry$/, [], "json"],
   ["GET", /^\/ta_macros$/, [], "json"],
   ["GET", /^\/ta_snapshot$/, [...STUDY, "fresh"], "json"],
@@ -76,7 +79,8 @@ function match(rules, url, method) {
   if (!rule) return null;
   const pairs = [...url.searchParams];
   if (new Set(pairs.map(([key]) => key)).size !== pairs.length) return null;
-  for (const [key, value] of pairs) if (!rule[2].includes(key) || !VALUES[key].test(value)) return null;
+  const values = { ...VALUES, ...rule[4] };
+  for (const [key, value] of pairs) if (!rule[2].includes(key) || !values[key].test(value)) return null;
   return { method, kind: rule[3], body: method === "PUT" || (method === "POST" && !NO_BODY.test(url.pathname)),
            path: url.pathname + (pairs.length ? "?" + url.searchParams.toString() : "") };
 }
@@ -94,7 +98,7 @@ export function chartsTokenRoute(url, method) {
 // combined stream (FINOS core:data:stream), whose query is the card's params -- the same keys
 // plus `chart_id`.
 const SOCKETS = [["GET", /^\/ta_series_ws$/, STUDY, "socket"],
-                 ["GET", /^\/arts_chart_ws$/, [...STUDY, "chart_id"], "socket"]];
+                 ["GET", /^\/arts_chart_ws$/, [...STUDY, "chart_id"], "socket", CARD]];
 
 /**
  * A chart socket, push-only, its query the whole subscription. Same contract as policy.mjs'

@@ -58,6 +58,21 @@ test("POST /series, the card's core:data:query endpoint, is admitted with the ca
     assert.equal(chartsRoute(u(path), "POST"), null, path);
 });
 
+test("the card rows take a symbol list of up to five tickers; other rows keep the single ticker", () => {
+  const five = "AAPL,MSFT,CL%3DF,%5EGSPC,BRK.B";
+  for (const symbol of ["AAPL", "AAPL%2CMSFT", "AAPL,MSFT", five]) {
+    assert.equal(chartsRoute(u(`/series?symbol=${symbol}&interval=1d`), "POST")?.kind, "json", symbol);
+    assert.ok(chartsSocketTarget(`/arts_chart_ws?symbol=${symbol}&interval=1d`, ORIGIN), symbol);
+  }
+  for (const symbol of [`${five},TSLA`, "AAPL,", ",AAPL", "AAPL,,MSFT", "AAPL,%20MSFT", "AAPL%3DY,MSFT"]) {
+    assert.equal(chartsRoute(u(`/series?symbol=${symbol}`), "POST"), null, symbol);
+    assert.equal(chartsSocketTarget(`/arts_chart_ws?symbol=${symbol}`, ORIGIN), null, symbol);
+  }
+  assert.equal(chartsRoute(u("/series?symbol=AAPL,MSFT"), "GET"), null);
+  assert.equal(chartsRoute(u("/ta_snapshot?symbol=AAPL,MSFT"), "GET"), null);
+  assert.equal(chartsSocketTarget("/ta_series_ws?symbol=AAPL,MSFT", ORIGIN), null);
+});
+
 test("unlisted routes, methods, keys, values and path tricks are refused", () => {
   for (const [method, path] of [
     ["GET", "/charts/"], ["GET", `/charts/${id}/`], ["GET", `/charts/${"abcdefab-abcd-4bcd-8bcd-abcdefabcdef".toUpperCase()}`], ["GET", "/charts/not-a-uuid"],
