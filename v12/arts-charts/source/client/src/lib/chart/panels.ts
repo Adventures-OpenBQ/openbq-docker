@@ -798,13 +798,14 @@ export const MIN_STUDY_PLOT_PX = 40;
 /**
  * A short card's panels, or any card where a pane as drawn would have under MIN_STUDY_PLOT_PX of
  * plot (layout defect, eight-card BDOBB dashboard): a full-width vertical stack
- * draws ONE time axis, under its bottom pane, instead of one per pane; then the lowest study panes
- * are hidden while any kept one would have under MIN_STUDY_PLOT_PX of plot or the top (price) pane
- * under half. The kept panes keep their proportions and share the body. A hidden pane keeps its
+ * draws ONE time axis, under its bottom pane, instead of one per pane. Each study pane gets its
+ * proportional share of the plot, raised to MIN_STUDY_PLOT_PX out of the price pane's share, and the
+ * lowest study panes are hidden while that would leave price under half the plot. The price pane is
+ * `main` (the candle's panel index) wherever it sits, else the top pane; it is never hidden. A hidden pane keeps its
  * chart and its data (`hidden`): it is not drawn, and comes back when the card grows.
  * Any other layout, or a card that is not short and has no such pane, is returned as it is.
  */
-export function fitPanels(panels: PanelDef[], bodyH: number, short: boolean): { defs: PanelDef[]; hidden: boolean[] } {
+export function fitPanels(panels: PanelDef[], bodyH: number, short: boolean, main?: number): { defs: PanelDef[]; hidden: boolean[] } {
   const same = { defs: panels, hidden: panels.map(() => false) };
   if (bodyH <= 0 || panels.length < 2) return same;
   // A card that is not short is left as drawn unless a pane would be an unreadable strip.
@@ -816,15 +817,28 @@ export function fitPanels(panels: PanelDef[], bodyH: number, short: boolean): { 
   if (!stacked) return same;
   const axis = panels.some((p) => p.xmargin > 0) ? TIME_AXIS_PX : 0;
   const xmargin = Math.max(...panels.map((p) => p.xmargin));
+  // The price pane: the candle's, wherever it sits; with no candle (or an index out of range), the top one.
+  const price = main !== undefined && panels[main] !== undefined ? main : order[0];
   const kept = [...order];
   const plot = bodyH - axis;
-  const share = (i: number): number => (panels[i].height / kept.reduce((sum, j) => sum + panels[j].height, 0)) * plot;
-  while (kept.length > 1 && (kept.slice(1).some((i) => share(i) < MIN_STUDY_PLOT_PX) || share(kept[0]) < plot / 2)) kept.pop();
+  // Each kept study pane gets its proportional share, topped up to the minimum out of price's share;
+  // the lowest study pane goes while that would leave price under half the plot. Price is never hidden.
+  const plots = (): number[] => {
+    const total = kept.reduce((sum, j) => sum + panels[j].height, 0);
+    const own = kept.map((i) => (i === price ? 0 : Math.max((panels[i].height / total) * plot, MIN_STUDY_PLOT_PX)));
+    const rest = plot - own.reduce((sum, h) => sum + h, 0);
+    return kept.map((i, k) => (i === price ? rest : own[k]));
+  };
+  while (kept.length > 1 && plots()[kept.indexOf(price)] < plot / 2) {
+    const lowest = kept[kept.length - 1] === price ? kept.length - 2 : kept.length - 1;
+    kept.splice(lowest, 1);
+  }
+  const heights = plots();
   const defs = [...panels];
   let y = 0;
   kept.forEach((i, k) => {
     const last = k === kept.length - 1;
-    const h = share(i) + (last ? axis : 0);
+    const h = heights[k] + (last ? axis : 0);
     defs[i] = { ...panels[i], top: (y / bodyH) * 100, height: (h / bodyH) * 100, xmargin: last ? xmargin : 0 };
     y += h;
   });

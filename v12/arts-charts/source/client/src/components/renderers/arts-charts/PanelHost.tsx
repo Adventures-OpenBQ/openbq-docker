@@ -95,6 +95,10 @@ export type PanelHostProps = {
   onDispose: () => void;
   /** A short card: one time axis under the stack, and a study pane too thin to read is hidden (fitPanels). */
   short?: boolean;
+  /** The candle series' panel index (0-based), the pane fitPanels never hides; undefined: the top pane. */
+  mainPanel?: number;
+  /** Per panel, whether fitPanels hid it; called whenever that changes. */
+  onHidden?: (hidden: boolean[]) => void;
   children?: never;
 };
 
@@ -147,10 +151,12 @@ export function PanelHost(props: PanelHostProps) {
   // Where each panel is DRAWN. Only positions and axis visibility follow it; the
   // charts are still one per panel (keyed on `key`), so a hidden pane keeps its
   // series and its place in panelSync, and comes back when the card grows.
-  const fit = useMemo(() => fitPanels(panels, body.h, props.short === true), [panels, body.h, props.short]);
+  const fit = useMemo(() => fitPanels(panels, body.h, props.short === true, props.mainPanel), [panels, body.h, props.short, props.mainPanel]);
   const fitRef = useRef(fit);
   fitRef.current = fit;
   const fitKey = useMemo(() => `${encodePanels(fit.defs)}#${fit.hidden.join(",")}`, [fit]);
+  const hiddenKey = fit.hidden.join(",");
+  useEffect(() => { latest.current.onHidden?.(fitRef.current.hidden); }, [hiddenKey]);
   const sidesKey = useMemo(
     () => sides.map((s) => `${s.left ? "L" : ""}${s.right ? "R" : ""}`).join("|"),
     [sides],
@@ -179,8 +185,12 @@ export function PanelHost(props: PanelHostProps) {
       // so the 1m chip loaded a month of 5m bars (~4,000 with extended hours)
       // and showed the last nineteen days of it. Small enough for a month of
       // 1m bars (~20,000); the library draws sub-pixel bars as a solid band.
+      // entireTextOnly (D5): a corner tick label half cut by its pane edge sat against the next
+      // pane's labels across the boundary ("100.00" over volume's tag); the library drops it instead.
       { ...born.chart, timeScale: { ...born.chart.timeScale, minBarSpacing: 0.01 },
-        layout: { ...born.chart.layout, attributionLogo: false } },
+        layout: { ...born.chart.layout, attributionLogo: false },
+        leftPriceScale: { ...born.chart.leftPriceScale, entireTextOnly: true },
+        rightPriceScale: { ...born.chart.rightPriceScale, entireTextOnly: true } },
     ) as IChartApi);
     charts.current = created;
 

@@ -1317,9 +1317,21 @@ function ChartCard({
     return out;
   }, [panes, studiesOn, source, wireResolver, seriesByExpr]);
   /** Every reason a chip is not drawing, performance and study alike. */
+  // A series on a panel PanelHost hid (fitPanels: the card is too small for it) says so on its chip;
+  // any other note on the same chip says more and wins.
+  const [hiddenPanels, setHiddenPanels] = useState<boolean[]>([]);
+  // The pane a short card never hides: the candles', wherever the layout puts them.
+  const candlePanel = series.find((s) => s.type === "candlestick")?.panel;
+  const mainPanel = candlePanel === undefined ? undefined : candlePanel - 1;
+  const onPanelsHidden = useCallback((next: boolean[]) => {
+    setHiddenPanels((prev) => (prev.join(",") === next.join(",") ? prev : next));
+  }, []);
   const seriesNotes = useMemo(
-    () => ({ ...performance.notes, ...studyNotes, ...versus.notes, ...feedNotes, ...engineNotes }),
-    [performance.notes, studyNotes, versus.notes, feedNotes, engineNotes],
+    () => ({
+      ...Object.fromEntries(series.filter((s) => hiddenPanels[s.panel - 1] === true).map((s) => [s.id, "hidden: card too small"])),
+      ...performance.notes, ...studyNotes, ...versus.notes, ...feedNotes, ...engineNotes,
+    }),
+    [series, hiddenPanels, performance.notes, studyNotes, versus.notes, feedNotes, engineNotes],
   );
 
   /**
@@ -4000,6 +4012,8 @@ function ChartCard({
                 back through onReady. */}
             <PanelHost
               short={short}
+              onHidden={onPanelsHidden}
+              mainPanel={mainPanel}
               panels={panelDefs}
               usedSides={usedSides}
               theme={t}
