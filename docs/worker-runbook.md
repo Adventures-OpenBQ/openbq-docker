@@ -25,7 +25,7 @@ which the worker presents to openbq-api). Set `OPENBQ_WORKER_SECRET`, `OPENBQ_WO
 `OPENBQ_WORKER_NTFY_TOKEN` (step 3) and `OPENBQ_WORKER_PUBLIC_URL`. The worker exits at start
 without the topic and the public URL, because the overlay always sets `NTFY_URL`.
 
-`credentials.env` must set `OPENBQ_API_AUTH=true` plus the username and password (the stack's
+`credentials.env` must set `OPENBB_API_AUTH=true` plus the username and password (the stack's
 Basic pair). `credentials.demo.env` carries no such pair, so without it the worker-api is open to
 every container on `openbq-internal`: other containers there can reach `openbq-worker-api:8000`
 directly, and Basic auth is the only thing that stops them.
