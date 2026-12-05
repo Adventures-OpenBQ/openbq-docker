@@ -15,7 +15,7 @@ For a stack without Rita, name `docker-compose.worker.yml` in place of the v3 an
 ## 1. Build
 
 The image `openbq-worker:9.0.0` is built locally from the openbq-worker source
-(`docker build -t openbq-worker:9.0.0 <path to the openbq-worker checkout>`) and is never pulled (`pull_policy: never`). Build it before step 4. Build from branch `claude/widget-provider` or later: an image built before the widget provider exits with "nothing to watch".
+(`docker build -t openbq-worker:9.0.0 <path to the openbq-worker checkout>`) and is never pulled (`pull_policy: never`). Build it before step 4. Build from `main` of https://github.com/Adventures-OpenBQ/openbq-worker: an image built before the widget provider exits with "nothing to watch".
 
 ## 2. Settings
 
