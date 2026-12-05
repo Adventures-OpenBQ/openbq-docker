@@ -1,0 +1,78 @@
+# openbq-worker runbook
+
+The worker (openbq-worker-api, openbq-worker, ntfy) is opt-in: nothing here changes the default
+stack. Run every command from the repository root. `scripts/verify-worker.sh` runs the whole
+path with fakes and is the reference for each step. In every command, `DC` is:
+
+```sh
+DC="docker compose -f docker-compose.yml -f docker-compose.worker.yml --profile worker"
+```
+
+## 1. Build
+
+The image `openbq-worker:10.0.0` is built locally from the openbq-worker source (Task 4 of the
+wiring plan) and is never pulled (`pull_policy: never`). Build it before step 4.
+
+## 2. Settings
+
+```sh
+cp worker.env.example worker.env && chmod 600 worker.env
+python3 -c 'import secrets; print(secrets.token_urlsafe(32))'   # paste as OPENBQ_WORKER_SECRET
+```
+
+`worker.env` is read after `credentials.demo.env` and `credentials.env` (the stack's Basic pair,
+which the worker presents to openbq-api). Set `OPENBQ_WORKER_SECRET`, `OPENBQ_WORKER_NTFY_TOPIC`,
+`OPENBQ_WORKER_NTFY_TOKEN` (step 3) and `OPENBQ_WORKER_PUBLIC_URL`.
+
+In the repository's `.env` (not `worker.env`), set the two ntfy values for iOS delivery:
+
+```
+NTFY_BASE_URL=<the one door the phone subscribes through>
+NTFY_UPSTREAM_BASE_URL=https://ntfy.sh
+```
+
+ntfy has one base URL, and iOS wakeups are keyed on it, so pick one door for the phone. Leave
+both empty for a stack that must never call out.
+
+Rita: the Rita/MCP overlay is not on release/v10. `OPENBQ_WORKER_RITA_URL` is optional; unset,
+every firing is a plain notice. Where an openbq-rita runs in the tailscale service's network
+namespace, it is not on `openbq-internal`, so the owner must supply an address the worker can
+reach or leave it unset.
+
+## 3. ntfy account and topic
+
+ntfy runs deny-all with one account and one topic. Start ntfy once so it creates its auth file,
+then:
+
+```sh
+TOPIC=<topic>   # the topic name chosen below
+read -rs NTFY_PASSWORD; export NTFY_PASSWORD
+$DC up -d ntfy
+$DC exec -T -e NTFY_PASSWORD ntfy ntfy user add worker
+$DC exec -T ntfy ntfy access worker "$TOPIC" rw
+$DC exec -T ntfy ntfy token add worker      # prints tk_...: OPENBQ_WORKER_NTFY_TOKEN
+```
+
+Use a topic name that is hard to guess, and set it as `OPENBQ_WORKER_NTFY_TOPIC`. Keep the
+password for the phone; the worker uses the token.
+
+## 4. Start
+
+```sh
+$DC up -d
+```
+
+## 5. Verify
+
+```sh
+scripts/verify-worker.sh
+```
+
+It uses a throwaway project and fakes, and does not touch a running stack's containers, volumes
+or networks.
+
+## 6. Deferred: gateway and tailnet exposure
+
+The worker-api has no host port and is not reachable from the phone or the gateway yet. Gateway
+routes and tailnet names for it, and for ntfy, are deferred; until then pushes work only where
+`OPENBQ_WORKER_PUBLIC_URL` and ntfy's base URL point at something the phone can reach.
