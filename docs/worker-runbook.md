@@ -11,7 +11,7 @@ DC="docker compose -f docker-compose.yml -f docker-compose.worker.yml --profile 
 ## 1. Build
 
 The image `openbq-worker:10.0.0` is built locally from the openbq-worker source
-(`docker build -t openbq-worker:10.0.0 <path to the openbq-worker checkout>`) and is never pulled (`pull_policy: never`). Build it before step 4.
+(`docker build -t openbq-worker:10.0.0 <path to the openbq-worker checkout>`) and is never pulled (`pull_policy: never`). Build it before step 4. Build from branch `claude/widget-provider` or later: an image built before the widget provider exits with "nothing to watch".
 
 ## 2. Settings
 
@@ -22,7 +22,17 @@ python3 -c 'import secrets; print(secrets.token_urlsafe(32))'   # paste as OPENB
 
 `worker.env` is read after `credentials.demo.env` and `credentials.env` (the stack's Basic pair,
 which the worker presents to openbq-api). Set `OPENBQ_WORKER_SECRET`, `OPENBQ_WORKER_NTFY_TOPIC`,
-`OPENBQ_WORKER_NTFY_TOKEN` (step 3) and `OPENBQ_WORKER_PUBLIC_URL`.
+`OPENBQ_WORKER_NTFY_TOKEN` (step 3) and `OPENBQ_WORKER_PUBLIC_URL`. The worker exits at start
+without the topic and the public URL, because the overlay always sets `NTFY_URL`.
+
+`credentials.env` must set `OPENBQ_API_AUTH=true` plus the username and password (the stack's
+Basic pair). `credentials.demo.env` carries no such pair, so without it the worker-api is open to
+every container on `openbq-internal`: other containers there can reach `openbq-worker-api:8000`
+directly, and Basic auth is the only thing that stops them.
+
+Optional: `OPENBQ_WORKER_ODP_URL`. Unset, every weekday counts as a session, so `sessions`
+schedules fire on exchange holidays. Set it to the openbq-api URL to use its exchange calendar
+only if that API serves one; compose does not wire it.
 
 In the repository's `.env` (not `worker.env`), set the two ntfy values for iOS delivery:
 
@@ -59,8 +69,10 @@ password for the phone; the worker uses the token.
 ## 4. Start
 
 ```sh
-$DC up -d
+$DC up -d openbq-worker-api openbq-worker ntfy
 ```
+
+`depends_on` brings up the stack's openbq-api if it is not running.
 
 ## 5. Verify
 
@@ -69,7 +81,7 @@ scripts/verify-worker.sh
 ```
 
 It uses a throwaway project and fakes, and does not touch a running stack's containers, volumes
-or networks.
+or networks. The smoke overlay needs Docker Compose >= 2.24 (`!override`).
 
 ## 6. Deferred: gateway and tailnet exposure
 
