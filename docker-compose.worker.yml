@@ -1,12 +1,12 @@
 # Copyright 2026 SecretoftheUniverse.com LLC. Licensed under the Apache License, Version 2.0.
 # SPDX-License-Identifier: Apache-2.0
-# openbq-worker (opt-in): `--profile worker`, after docker-compose.yml. Additive; the default
-# stack is unchanged. No host port: gateway and tailnet exposure of the worker-api is deferred
-# (docs/worker-runbook.md).
-#   docker compose -f docker-compose.yml -f docker-compose.worker.yml --profile worker up -d
+# openbq-worker (opt-in by naming this file), after docker-compose.yml. Additive; the default
+# stack is unchanged. docker-compose.v6.yml starts these same services alongside Rita, so name
+# this file only for a stack without her. No host port: gateway and tailnet exposure of the
+# worker-api is deferred (docs/worker-runbook.md).
+#   docker compose -f docker-compose.yml -f docker-compose.worker.yml up -d
 #   cp worker.env.example worker.env && chmod 600 worker.env
 x-worker: &worker
-  profiles: [worker]
   image: openbq-worker:10.0.0
   # Built locally (docs/worker-runbook.md), never pulled.
   pull_policy: never
@@ -44,7 +44,6 @@ services:
       OPENBQ_WORKER_NTFY_URL: http://ntfy:2586
     depends_on: [openbq-worker-api, openbq-api, ntfy]
   ntfy:
-    profiles: [worker]
     image: binwiederhier/ntfy:v2.34.0@sha256:901e14503d3f605f445be0e68f2ac71f0aa73391897ce6ceb599f8c48d8b3792
     command: [serve]
     restart: unless-stopped
