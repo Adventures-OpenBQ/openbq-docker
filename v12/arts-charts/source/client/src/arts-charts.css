@@ -311,7 +311,9 @@
 .chart-icon { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; vertical-align: middle; }
 .chart-body { display: flex; flex: 1; min-height: 0; }
 .chart-panels { z-index: 0; }
-.chart-rail { display: flex; flex-direction: column; align-items: center; width: 48px; padding: 8px 0; gap: 2px; border-right: 1px solid var(--line-soft); }
+/* The rail scrolls (thin bar where the engine has one) rather than spilling its tools over
+   the status bar when the body is shorter than they are; a card where they fit is unchanged. */
+.chart-rail { display: flex; flex-direction: column; align-items: center; width: 48px; padding: 8px 0; gap: 2px; border-right: 1px solid var(--line-soft); min-height: 0; overflow: hidden auto; scrollbar-width: thin; }
 .chart-rail button {
   display: grid;
   place-items: center;
@@ -823,6 +825,34 @@
 .arts-charts[data-narrow="true"] .chart-symbol-name { display: none; }
 .arts-charts[data-narrow="true"] .chart-chip-where { display: none; }
 .arts-charts[data-narrow="true"] .chart-legend-group > .chart-legend-label { display: none; }
+/* A narrow card has no room for three columns: the readings' squeezed middle column drew
+   under the price. Symbol and price share row 1 (the price pill wraps under the price);
+   the readings and the chips each take a full row. */
+.arts-charts[data-narrow="true"] .chart-top { grid-template-columns: auto minmax(0, 1fr); }
+.arts-charts[data-narrow="true"] .chart-top > .chart-hero { grid-column: 2; flex-wrap: wrap; justify-content: flex-end; min-width: 0; }
+.arts-charts[data-narrow="true"] .chart-top > .chart-legend-row { grid-column: 1 / -1; grid-row: 2; }
+.arts-charts[data-narrow="true"] .chart-top > .chart-studies { grid-column: 1 / -1; grid-row: 3; }
+/* A narrow or short card's status bar: one flex row instead of three grid thirds, whose
+   cells overflowed into each other once their text no longer fitted (text over text). The
+   diagnostics (route, last bar, session, counts) go; the state stays whole, a warning and
+   the parameter summary shrink and ellipsise, and the TradingView credit never shrinks. */
+.arts-charts:is([data-narrow="true"], [data-short="true"]) .chart-status { display: flex; gap: 0 8px; }
+.arts-charts:is([data-narrow="true"], [data-short="true"]) .chart-status > .chart-status-group:first-child > span:not(:first-child):not(.chart-status-warning),
+.arts-charts:is([data-narrow="true"], [data-short="true"]) .chart-status > .chart-status-group:last-child > span:not(.chart-status-credit) { display: none; }
+.arts-charts:is([data-narrow="true"], [data-short="true"]) .chart-status > .chart-status-group { flex-wrap: nowrap; min-width: 0; white-space: nowrap; }
+.arts-charts:is([data-narrow="true"], [data-short="true"]) .chart-status > .chart-status-group:first-child { flex: 0 1 auto; }
+.arts-charts:is([data-narrow="true"], [data-short="true"]) .chart-status-warning { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.arts-charts:is([data-narrow="true"], [data-short="true"]) .chart-status-summary { flex: 1 1 0; }
+.arts-charts:is([data-narrow="true"], [data-short="true"]) .chart-status > .chart-status-group:last-child { flex: none; margin-left: auto; }
+/* A short card (data-short, SHORT_HEIGHT): the plot keeps the height. The chips keep one row
+   that scrolls (their x is the only way to remove a series), the price pill goes, and the
+   readings, notes and summary keep one line each. */
+.arts-charts[data-short="true"] .chart-hero .chart-delta { display: none; }
+.arts-charts[data-short="true"] .chart-top > .chart-studies { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; }
+.arts-charts[data-short="true"] .chart-top > .chart-studies > * { flex: none; }
+.arts-charts[data-short="true"] :is(.chart-legend-readings, .chart-legend-studies) { flex-wrap: nowrap; overflow: hidden; }
+.arts-charts[data-short="true"] :is(.chart-range-note, .chart-live-note) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.arts-charts[data-short="true"] .chart-status-summary { white-space: nowrap; text-overflow: ellipsis; }
 
 /* The inbox (ArtsChartsInbox, step 3b): a button with an unread badge, and the panel it opens under itself. */
 .arts-inbox { position: relative; display: inline-block; }

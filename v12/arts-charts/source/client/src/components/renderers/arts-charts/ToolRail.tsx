@@ -78,12 +78,14 @@ export function ToolRail({
    * which the browser shows only after the pointer has rested about a second
    * and which the OS draws small and pale (owner, 2026-09-27: "never did the
    * tooltips over the chart tools icons" -- they were there, and hard to
-   * notice). `title` cannot stay beside the drawn hint: the browser would
-   * show both.
+   * notice). That drawn hint is the host's rule (bdobb-v2 styles.css); this
+   * package does not ship it, so in the plugin frame `title` (below) is the
+   * only sighted label. A host that draws `[data-tip]` shows both.
    */
   const tip = useId();
   const hint = (key: string, text: string) => ({
-    props: { "data-tip": text, "aria-describedby": `${tip}-${key}` },
+    // A scrolling rail (a short card) would clip a drawn hint too; the native tip is not clipped.
+    props: { "data-tip": text, title: text, "aria-describedby": `${tip}-${key}` },
     node: <span id={`${tip}-${key}`} className="chart-sr-only">{text}</span>,
   });
   const button = (entry: { tool: ChartTool; icon: ReactNode; title: string }) => {

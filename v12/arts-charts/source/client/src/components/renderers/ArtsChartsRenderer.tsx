@@ -106,6 +106,8 @@ const LIVE_POLL_MS = 5_000;
 
 /** Below this card width the range chips collapse and the legend drops Vol (spec §15 criterion 10). */
 const NARROW_WIDTH = 540;
+/** Below this card height the chrome gives way to the plot (arts-charts.css, data-short). */
+const SHORT_HEIGHT = 480;
 
 /** The layout a card with no `panels` parameter (and no readable one) draws in. */
 const DEFAULT_PANELS = parsePanels(DEFAULT_PANELS_TEXT).panels;
@@ -511,6 +513,9 @@ function ChartCard({
   // Measured by the same observer as `narrow`, for the same reason: only the
   // element knows its size, and container queries are off the table here.
   const [portrait, setPortrait] = useState(false);
+  // Too short for the whole chrome and three readable panels (an eight-card dashboard's
+  // 10 x 14 card): the CSS hides the lower-priority chrome so the plot keeps the height.
+  const [short, setShort] = useState(false);
 
   // spec 2026-09-25, F5: what the chart SHOWS. A group bound to `chart.interval`
   // or `chart.range` outranks the card's own facet, so the whole renderer --
@@ -1583,6 +1588,7 @@ function ChartCard({
       const height = entries[0]?.contentRect.height ?? root.clientHeight;
       setNarrow(width < NARROW_WIDTH);
       setPortrait(height > width);
+      setShort(height < SHORT_HEIGHT);
     });
     observer.observe(root);
     return () => observer.disconnect();
@@ -3858,6 +3864,7 @@ function ChartCard({
       className="arts-charts"
       data-narrow={narrow ? "true" : undefined}
       data-portrait={portrait ? "true" : undefined}
+      data-short={short ? "true" : undefined}
       onKeyDown={onKeyDown}
       tabIndex={-1}
     >
@@ -3918,11 +3925,11 @@ function ChartCard({
           activePreset={activePreset}
         />}
       </div>
-      {clippedTo === undefined ? null : <div className="chart-range-note" role="status">Range limited to {clippedTo} at this interval</div>}
-      {listTruncated ? <div className="chart-range-note" role="status">list truncated to {MAX_LIST}</div> : null}
-      {relayNote === null ? null : <div className="chart-range-note" role="status">{relayNote}</div>}
+      {clippedTo === undefined ? null : <div className="chart-range-note" role="status" title={`Range limited to ${clippedTo} at this interval`}>Range limited to {clippedTo} at this interval</div>}
+      {listTruncated ? <div className="chart-range-note" role="status" title={`list truncated to ${MAX_LIST}`}>list truncated to {MAX_LIST}</div> : null}
+      {relayNote === null ? null : <div className="chart-range-note" role="status" title={relayNote}>{relayNote}</div>}
       {/* Mounted on every live card, empty or not, so a screen reader announces the note that arrives in it. */}
-      {liveCard ? <div className="chart-live-note" role="status">{liveText}{volumeText === null ? null : <div>{volumeText}</div>}</div> : null}
+      {liveCard ? <div className="chart-live-note" role="status" title={[liveText, volumeText].filter(Boolean).join(" ") || undefined}>{liveText}{volumeText === null ? null : <div>{volumeText}</div>}</div> : null}
       {(state.levels ?? []).some((level) => level.origin !== undefined) && (
         <div role="group" aria-label="Proposed levels">
           {(state.levels ?? []).map((level, index) =>

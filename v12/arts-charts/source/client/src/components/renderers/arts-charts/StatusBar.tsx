@@ -134,7 +134,7 @@ export function StatusBar({
             ? BARS_SOURCE_LABEL[barsSource]
             : studySnapshot ? "/series + /ta_snapshot" : PLANE_LABEL[plane])}
         </span>
-        {warning === null || warning === "" ? null : <span className="chart-status-warning">{warning}</span>}
+        {warning === null || warning === "" ? null : <span className="chart-status-warning" title={warning}>{warning}</span>}
         {/* Only while the stream is live, and only on the tick plane: an
             EODHD chart polls a REST route and has no per-trade latency to
             report at all.
