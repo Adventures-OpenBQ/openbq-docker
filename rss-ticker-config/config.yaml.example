@@ -49,3 +49,7 @@ live_tv:
     handle: "@YahooFinance"
 # Channels can be off-air; an unavailable stream is reported, never replaced
 # with a recording or with another channel. Only configured handles are fetched.
+
+  - key: cnbc-television
+    label: YouTube - CNBC Television
+    handle: "@CNBCtelevision"

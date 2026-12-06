@@ -4,6 +4,7 @@
 import base64
 
 import httpx
+import pytest
 
 from rss_ticker import favicon as favicon_module
 from rss_ticker.favicon import MAX_FAVICON_BYTES, refresh_favicons, resolve_favicon
@@ -542,3 +543,30 @@ async def test_cnbc_known_original_icon_survives_a_homepage_without_icon_markup(
             return httpx.Response(200, content=body, headers={"Content-Type": "image/x-icon"})
         return httpx.Response(404)
     assert await call(handler, "https://search.cnbc.com/rs/search/view.xml") == CNBC_ORIGINAL_ICON
+
+
+@pytest.mark.parametrize("homepage", ["missing", "empty", "broken-icon"])
+@pytest.mark.parametrize("kind", ["inline", "linked", "oversized", "html", "http-error"])
+async def test_cnbc_fallback_preserves_icon_and_response_budgets(homepage, kind):
+    body = b"\x00\x00\x01\x00" + b"x" * (
+        200000 if kind == "oversized" else 20000 if kind == "linked" else 128)
+
+    def handler(request):
+        url = str(request.url)
+        if url == "https://cnbc.com/" and homepage != "missing":
+            markup = '<link rel="icon" href="/broken.ico">' if homepage == "broken-icon" else ""
+            return httpx.Response(200, text=f"<html><head>{markup}</head></html>")
+        if url == CNBC_ORIGINAL_ICON:
+            if kind == "html":
+                return httpx.Response(200, text="<html>denied</html>")
+            return httpx.Response(503 if kind == "http-error" else 200, content=body,
+                                  headers={"Content-Type": "image/x-icon"})
+        return httpx.Response(404)
+
+    icon = await call(handler, "https://search.cnbc.com/rss")
+    if kind == "inline":
+        _b64_roundtrip(icon, body, "image/x-icon")
+    elif kind == "linked":
+        assert icon == CNBC_ORIGINAL_ICON
+    else:
+        assert icon is None

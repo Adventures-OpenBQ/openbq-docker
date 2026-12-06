@@ -383,3 +383,13 @@ includes API/q, the permission jobs and the selected bucket jobs. Shared mutable
 one fresh project volume, so permission initializers and their stores see the same state.
 Use an isolated regression project that does not reuse existing service ports or
 volumes. Public/demo and registered-key checks remain separate.
+
+## V10 maintenance source reconciliation
+
+This candidate carries the general main-branch client compatibility and hardening
+while retaining V10's versioned images, SQLite Workspace/settings and table service.
+The optional gateway Rita and MCP doors default off; their contracts and fixed
+upstreams are documented in [the gateway guide](funnel-gateway/README.md).
+TemporalDB, PostgreSQL state deployment and Arts Charts are outside this release.
+The table source lock names the frozen maintenance client; its final image and
+release qualification must be recorded separately from source tests.

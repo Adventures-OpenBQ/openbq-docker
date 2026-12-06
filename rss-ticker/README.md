@@ -195,7 +195,7 @@ image.
 ## Building
 
 openbq-docker's compose builds this directory as the local image
-`openbq-rss-ticker:9.0.0`; nothing is pulled or pushed.
+`openbq-rss-ticker:10.0.0`; nothing is pulled or pushed.
 
 ## Development
 
@@ -222,3 +222,7 @@ reviewed dependency change, regenerate the install file with:
 The build also checks HTTPX's actual HTTPS trust store against the removed root
 CA fingerprints. The certifi floor is 2026.10.23; certificate and hostname
 verification stay enabled.
+
+The standalone image installs the exact hashed build-tool closure from
+`requirements-build.lock` before building source packages. Runtime and local
+project installs disable build isolation; the local project cannot query an index.

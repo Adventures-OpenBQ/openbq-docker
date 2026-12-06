@@ -1,7 +1,7 @@
 // Copyright 2026 SecretoftheUniverse.com LLC. SPDX-License-Identifier: Apache-2.0
 // SQLite supplies cross-process locking, atomic body+fence records and crash recovery.
 import {DatabaseSync} from 'node:sqlite';
-import {constants,lstatSync,existsSync,mkdirSync,openSync,closeSync,readFileSync,readdirSync,chmodSync} from 'node:fs';
+import {constants,lstatSync,existsSync,mkdirSync,openSync,closeSync,readFileSync,readdirSync,chmodSync,unlinkSync} from 'node:fs';
 import {join,dirname} from 'node:path';
 import {createHash} from 'node:crypto';
 import {stateFile} from './policy.mjs';
@@ -9,10 +9,18 @@ const DB='.state.sqlite', MAX_BYTES=2*1024*1024, MAX_FILES=200;
 const MAX_RECORDS=2000, MAX_WRITERS=256;
 function regular(path){const st=lstatSync(path);if(!st.isFile()||st.isSymbolicLink())throw Error('Unsafe state file');}
 function directory(path){const st=lstatSync(path);if(!st.isDirectory()||st.isSymbolicLink())throw Error('Unsafe state directory');}
+function sweepLegacyTemps(dir){
+  for(const name of readdirSync(dir)){
+    if(!name.startsWith('.tmp-'))continue;
+    const path=join(dir,name);
+    try{const st=lstatSync(path);if(!st.isDirectory()&&Date.now()-st.mtimeMs>60000)unlinkSync(path);}catch{/* Raced a legacy writer or cleanup. */}
+  }
+}
 function legacy(dir){
   const files={};
   if(!existsSync(dir))return files;
   directory(dirname(dir));directory(dir);
+  sweepLegacyTemps(dir);
   for(const stored of readdirSync(dir)){
     let name;try{name=decodeURIComponent(stored);}catch{continue;}
     if(!stateFile(name))continue;
@@ -53,6 +61,7 @@ function importLegacy(db,dir){
 }
 export function readState(dir){
   if(!existsSync(join(dir,DB)))return legacy(dir);
+  directory(dirname(dir));directory(dir);sweepLegacyTemps(dir);
   const db=connect(dir);
   try{
     db.exec('BEGIN IMMEDIATE');importLegacy(db,dir);

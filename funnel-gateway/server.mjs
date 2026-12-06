@@ -8,7 +8,6 @@
 // The socket door also serves the reference's /ref/live_grid_ws, which came down to v3/v4
 // with the reference backend.
 
-import {stateVersion, readState, commitState} from "./state-store.mjs";
 import { createServer, request as httpRequest } from "node:http";
 import { request as httpsRequest } from "node:https";
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
@@ -16,8 +15,14 @@ import { readdir, readFile, rm, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { gzip } from "node:zlib";
+import { once } from "node:events";
 import { WebSocket, WebSocketServer } from "ws";
+import { ritaRoute, ritaQuery, ritaAgents, ritaFeedback, RITA_FEEDBACK_MAX } from "./rita-policy.mjs";
+import { mcpRoute, mcpMessage, MCP_SESSION_RE, MCP_VERSION_RE } from "./mcp-policy.mjs";
 import { rasterType, LOGO_RESPONSE_BYTES, tableRoute, tableControlRoute, TABLE_CONTROL_CONCURRENCY, TABLE_RESPONSE_BYTES, upstreamPath, newsSubscription, liveGridSubscription, chartStreamControl, refSubscription, socketTarget, socketTicket, socketTicketNonce, stateFile } from "./policy.mjs";
+
+
+import {stateVersion, readState, commitState} from "./state-store.mjs";
 
 
 
@@ -348,6 +353,7 @@ export async function sendGrid(method, path, body, config, signal) {
   });
 }
 
+
 /** The page itself, as text: live-grid's /subscriptions, HTML only, at most 64 KiB. */
 export async function getGridPage(config, signal) {
   const url = new URL("/subscriptions", config.gridOrigin);
@@ -408,24 +414,10 @@ export function rewriteGridWidgets(spec, config) {
  * numeric id its session verified -- under the same machine token as every other
  * request; this side holds the shape:
  * digits for the user, an allow-listed file name (policy.mjs stateFile), JSON only,
- * 256 KiB a file, 2 MiB and 200 files a user. One private SQLite database per user; legacy percent-encoded flat files
- * are imported once. Names remain governed by the same allow-list.
+ * 256 KiB a file, 2 MiB and 200 files a user. One private SQLite database per user holds atomic bodies and writer fences;
+ * legacy percent-encoded names are imported without allowing arbitrary paths.
  */
 const STATE_FILE_MAX = 262144;
-async function stateFiles(dir) {
-  let names; try { names = await readdir(dir); } catch { return []; }
-  // A crash between the temp write and its rename leaves a .tmp- behind that no listing
-  // or quota counts. Swept once stale; a minute is far past any write still in flight.
-  for (const stored of names.filter(n => n.startsWith(".tmp-"))) {
-    const temp = join(dir, stored);
-    try { if (Date.now() - (await stat(temp)).mtimeMs > 60000) await rm(temp, { force: true }); } catch { /* raced a rename */ }
-  }
-  // A hand-copied file whose name is not valid percent-encoding must not take the whole
-  // user listing down with it: it is skipped, exactly like a name the allow-list refuses.
-  return names.map(stored => {
-    try { return { stored, name: decodeURIComponent(stored) }; } catch { return null; }
-  }).filter(f => f && stateFile(f.name));
-}
 /** A bounded JSON request body, or the status that refuses it. Parsed only to prove it parses. */
 async function jsonBody(req, max) {
   if (!req.headers["content-type"]?.startsWith("application/json")) return 415;
@@ -445,19 +437,22 @@ async function handleState(req, res, url, config) {
   const dir = join(config.stateDir, match[1]), name = match[2];
   if (name === undefined) {
     if (req.method !== "GET") return reply(res, 405);
-    await stateFiles(dir); // sweep only stale temporary legacy writes
-    return reply(res, 200, { files: readState(dir) });
+    return reply(res, 200, {files: readState(dir)});
   }
   if (!stateFile(name)) return reply(res, 404);
   if (req.method !== "PUT" && req.method !== "DELETE") return reply(res, 405);
   const version = stateVersion(req);
   if (version === false) return reply(res, 400);
-  const body = req.method === "DELETE" ? null : await jsonBody(req, STATE_FILE_MAX);
-  if (typeof body === "number") return reply(res, body);
-  const status = commitState(dir, name, body === null ? null : body.toString("utf8"), version);
+  let body = null;
+  if (req.method === "PUT") {
+    const raw = await jsonBody(req, STATE_FILE_MAX);
+    if (typeof raw === "number") return reply(res, raw);
+    body = raw.toString("utf8");
+  }
+  const status = commitState(dir, name, body, version);
   if (status === 204 && version) {
-    res.setHeader("X-BDOBB-State-Writer", version.writer);
-    res.setHeader("X-BDOBB-State-Sequence", version.raw);
+    res.setHeader("x-bdobb-state-writer", version.writer);
+    res.setHeader("x-bdobb-state-sequence", version.raw);
   }
   return reply(res, status);
 }
@@ -524,13 +519,219 @@ async function tableExchange(req, res, route, config) {
   } finally {clearTimeout(timer);res.off("close",disconnect);}
 }
 
-/** Test dependency injection is not exposed through environment variables. */
+/**
+ * Rita (rita-policy.mjs), the door's one streamed route. Her query is JSON in (1 MiB) and her
+ * event stream out and nothing else of hers, five minutes and 16 MiB a turn (the web layer's
+ * Vercel function stops at 300 s too). No header of the caller's goes upstream: she is sent
+ * the rewritten body alone. Ported from bdobb-dev/openbb-docker v8.0.3 (775354f) handleQuery,
+ * now over the bridge to openbq-rita-door rather than the tailnet.
+ */
+const RITA_QUERY_MAX = 1024 * 1024, RITA_STREAM_MAX = 16 * 1024 * 1024, RITA_STREAM_MS = 300000;
+const RITA_AGENTS_MAX = 65536, RITA_HOUR_MS = 3600000;
+// The Spark's vLLM runs four sequences at most; two turns leave room for the desktop's own Rita.
+const RITA_CONCURRENT = 2;
+export function getRitaAgents(config, signal) {
+  return new Promise((resolve, rejectPromise) => {
+    const request = httpRequest(new URL("/agents.json", config.ritaUpstream), { method: "GET", signal,
+      headers: { Accept: "application/json" } }, response => {
+      if (response.statusCode !== 200 || !/^application\/json(?:\s*;|$)/i.test(response.headers["content-type"] ?? "")) {
+        response.destroy(); return rejectPromise(new Error("Rita refused"));
+      }
+      const parts = []; let size = 0;
+      response.on("data", chunk => { size += chunk.length; if (size > RITA_AGENTS_MAX) response.destroy(new Error("Body limit")); else parts.push(chunk); });
+      response.on("error", rejectPromise);
+      response.on("end", () => { try { resolve(JSON.parse(Buffer.concat(parts).toString("utf8"))); } catch (e) { rejectPromise(e); } });
+    });
+    request.once("error", rejectPromise);
+    request.end();
+  });
+}
+/** Rita's one POST. The caller checks the status and the content type, and owns the stream. */
+export function postRita(body, config, signal) {
+  return new Promise((resolve, rejectPromise) => {
+    const request = httpRequest(new URL("/v1/query", config.ritaUpstream), { method: "POST", signal,
+      headers: { "Content-Type": "application/json", Accept: "text/event-stream", "Content-Length": body.length } }, resolve);
+    request.once("error", rejectPromise);
+    request.end(body);
+  });
+}
+/** Her feedback POST, charged to `principal`: a web user's github:<id> goes with it; the desktop's bucket sends none. */
+export function postRitaFeedback(body, principal, config, signal) {
+  return new Promise((resolve, rejectPromise) => {
+    const headers = { "Content-Type": "application/json", "Content-Length": body.length,
+      ...(principal.startsWith("github:") ? { "X-Rita-Principal": principal } : {}) };
+    const request = httpRequest(new URL("/v1/feedback", config.ritaUpstream), { method: "POST", signal, headers }, resolve);
+    request.once("error", rejectPromise);
+    request.end(body);
+  });
+}
+/**
+ * Who a query is charged to: the web layer's verified GitHub id, sent once as X-Rita-Principal
+ * (github:<id>), or the desktop's one shared bucket when absent. Behind the Bearer lock, so only
+ * a token holder can name one -- enough for a rate limit, which is all it decides here.
+ */
+function ritaPrincipal(req) {
+  const count = req.rawHeaders.filter((v, i) => i % 2 === 0 && v.toLowerCase() === "x-rita-principal").length;
+  if (count === 0) return "desktop";
+  const value = req.headers["x-rita-principal"];
+  return count === 1 && /^github:[1-9][0-9]{0,19}$/.test(value ?? "") ? value : null;
+}
+
+/**
+ * openbq-mcp (mcp-policy.mjs): one JSON-RPC message in (1 MiB), its JSON or event-stream answer
+ * out (8 MiB, two minutes: call_tool runs an OpenBB endpoint). Only the protocol's own headers
+ * travel, both ways, and a session id only to the principal whose initialize opened it.
+ */
+const MCP_BODY_MAX = 1024 * 1024, MCP_REPLY_MAX = 8 * 1024 * 1024, MCP_MS = 120000, MCP_SESSIONS = 5000;
+/** Who an MCP message is charged to: X-Preview-Principal github:<id> once, or the desktop's bucket. */
+function previewPrincipal(req) {
+  const count = req.rawHeaders.filter((v, i) => i % 2 === 0 && v.toLowerCase() === "x-preview-principal").length;
+  if (count === 0) return "desktop";
+  const value = req.headers["x-preview-principal"];
+  return count === 1 && /^github:[1-9][0-9]{0,19}$/.test(value ?? "") ? value : null;
+}
+
 /** Test dependency injection is not exposed through environment variables. */
 export function createGateway(config, { requestJson = getJson, openNews = connectNews,
   openGrid = connectGrid, openRef = connectRef, sendSubscription = sendGrid, fetchPage = getGridPage,
-  now = Date.now, pingMs = 30000, firstFrameMs = 10000, requestMs } = {}) {
+  postQuery = postRita, now = Date.now, pingMs = 30000, firstFrameMs = 10000, requestMs } = {}) {
   let inflight = 0, controlInflight = 0, sockets = 0;
+  // Rita's limits: turns open now (all, and whose), and each principal's query times this hour.
+  // ponytail: in memory, so a restart forgets the hour; persist it if the cap ever has to survive one.
+  // MCP sessions: id -> the principal whose initialize opened it (oldest dropped past MCP_SESSIONS),
+  // and each principal's message times this hour. ponytail: in memory, like Rita's.
+  const mcpSessions = new Map(), mcpUse = new Map();
+  async function handleMcp(req, res, url) {
+    if (!mcpRoute(url, req.method)) return reply(res, 404);
+    const principal = previewPrincipal(req);
+    if (!principal) return reply(res, 400);
+    const session = req.headers["mcp-session-id"], version = req.headers["mcp-protocol-version"];
+    if ((session !== undefined && !MCP_SESSION_RE.test(session)) || (version !== undefined && !MCP_VERSION_RE.test(version))) return reply(res, 400);
+    // An id this door never saw opened, or one another principal opened: MCP's own answer for a
+    // session the server does not know, so the client re-initializes.
+    if (session !== undefined && mcpSessions.get(session) !== principal) return reply(res, 404);
+    if (inflight >= config.maxConcurrent) return reply(res, 429);
+    if (mcpUse.size > 1000) for (const [who, times] of mcpUse) if (!times.some(at => now() - at < RITA_HOUR_MS)) mcpUse.delete(who);
+    const recent = (mcpUse.get(principal) ?? []).filter(at => now() - at < RITA_HOUR_MS);
+    if (recent.length >= config.mcpPerHour) { mcpUse.set(principal, recent); return reply(res, 429); }
+    const raw = await jsonBody(req, MCP_BODY_MAX);
+    if (typeof raw === "number") { if (raw === 413) res.setHeader("Connection", "close"); return reply(res, raw); }
+    const message = mcpMessage(raw);
+    if (message.error) return reply(res, 400);
+    // Reading the body yields; another request may have taken the slot.
+    if (inflight >= config.maxConcurrent) return reply(res, 429);
+    // Re-read the hour: a parallel message from the same user may have been charged while this body was read.
+    const charged = (mcpUse.get(principal) ?? []).filter(at => now() - at < RITA_HOUR_MS);
+    if (charged.length >= config.mcpPerHour) { mcpUse.set(principal, charged); return reply(res, 429); }
+    mcpUse.set(principal, [...charged, now()]);
+    inflight++;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), MCP_MS);
+    const disconnect = () => { if (!res.writableEnded) controller.abort(); };
+    res.once("close", disconnect);
+    try {
+      const headers = { "Content-Type": "application/json", Accept: "application/json, text/event-stream",
+        ...(version ? { "MCP-Protocol-Version": version } : {}), ...(session ? { "Mcp-Session-Id": session } : {}) };
+      const response = await fetch(new URL("/mcp", config.mcpUpstream), { method: "POST", headers, body: message.body,
+        redirect: "error", signal: controller.signal });
+      if (response.status === 202) { await response.body?.cancel(); res.writeHead(202, COMMON); return res.end(); }
+      const type = response.headers.get("content-type") ?? "";
+      const stream = /^text\/event-stream(?:\s*;|$)/i.test(type);
+      if (![200, 400, 404].includes(response.status) || !(stream || /^application\/json(?:\s*;|$)/i.test(type))) {
+        await response.body?.cancel(); return reply(res, 502);
+      }
+      const opened = response.headers.get("mcp-session-id");
+      if (message.method === "initialize" && opened && MCP_SESSION_RE.test(opened)) {
+        if (mcpSessions.size >= MCP_SESSIONS) mcpSessions.delete(mcpSessions.keys().next().value);
+        mcpSessions.set(opened, principal);
+      }
+      if (response.status === 404 && session) mcpSessions.delete(session);
+      res.writeHead(response.status, { ...COMMON, "Content-Type": stream ? "text/event-stream; charset=utf-8" : "application/json",
+        ...(opened && MCP_SESSION_RE.test(opened) ? { "Mcp-Session-Id": opened } : {}), ...(stream ? { "X-Accel-Buffering": "no" } : {}) });
+      const aborted = once(controller.signal, "abort").catch(() => {});
+      let size = 0;
+      for await (const chunk of response.body ?? []) {
+        size += chunk.length; if (size > MCP_REPLY_MAX) return res.destroy();
+        if (!res.write(chunk) && !controller.signal.aborted) await Promise.race([once(res, "drain"), aborted]);
+        if (controller.signal.aborted) return res.destroy();
+      }
+      res.end();
+    } finally { clearTimeout(timer); res.off("close", disconnect); controller.abort(); inflight--; }
+  }
+  let ritaInflight = 0;
+  const ritaBusy = new Set(), ritaUse = new Map();
+  async function handleRita(req, res, url) {
+    const route = ritaRoute(url, req.method);
+    if (!route) return reply(res, 404);
+    const principal = ritaPrincipal(req);
+    if (!principal) return reply(res, 400);
+    if (route === "agents") {
+      if (req.headers["transfer-encoding"] || (req.headers["content-length"] && req.headers["content-length"] !== "0")) return reply(res, 405);
+      const doc = ritaAgents(await getRitaAgents(config, AbortSignal.timeout(requestMs ?? 12000)), config.ritaModel);
+      return doc ? reply(res, 200, doc) : reply(res, 502);
+    }
+    // Only a token holder can name a principal, but it can name many: past 1000, sweep the hour.
+    if (ritaUse.size > 1000) for (const [who, times] of ritaUse) if (!times.some(at => now() - at < RITA_HOUR_MS)) ritaUse.delete(who);
+    const recent = (ritaUse.get(principal) ?? []).filter(at => now() - at < RITA_HOUR_MS);
+    if (recent.length) ritaUse.set(principal, recent); else ritaUse.delete(principal);
+    if (route === "feedback") {
+      // Charged to the hour like a query, but no turn slot: one small POST, not a stream.
+      if (recent.length >= config.ritaPerHour) return reply(res, 429);
+      const raw = await jsonBody(req, RITA_FEEDBACK_MAX);
+      if (typeof raw === "number") { if (raw === 413) res.setHeader("Connection", "close"); return reply(res, raw); }
+      const body = ritaFeedback(raw);
+      if (!body) return reply(res, 400);
+      // The body may have arrived late: other votes may have been charged meanwhile, so re-read the hour.
+      const current = (ritaUse.get(principal) ?? []).filter(at => now() - at < RITA_HOUR_MS);
+      if (current.length >= config.ritaPerHour) return reply(res, 429);
+      ritaUse.set(principal, [...current, now()]);
+      const upstream = await postRitaFeedback(Buffer.from(JSON.stringify(body)), principal, config, AbortSignal.timeout(requestMs ?? 12000));
+      upstream.resume();
+      if (upstream.statusCode !== 204) return reply(res, 502);
+      res.writeHead(204, COMMON);
+      return res.end();
+    }
+    if (ritaInflight >= RITA_CONCURRENT || ritaBusy.has(principal)) return reply(res, 429);
+    if (recent.length >= config.ritaPerHour) return reply(res, 429);
+    ritaInflight++; ritaBusy.add(principal);
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), RITA_STREAM_MS);
+    const disconnect = () => controller.abort();
+    res.once("close", disconnect);
+    try {
+      const raw = await jsonBody(req, RITA_QUERY_MAX);
+      if (typeof raw === "number") { if (raw === 413) res.setHeader("Connection", "close"); return reply(res, raw); }
+      const body = ritaQuery(raw, config.ritaModel);
+      if (!body) return reply(res, 400);
+      // Charged once the body is one she could be sent: a refused body costs nothing.
+      // The body may have arrived late: votes may have been charged meanwhile, so re-read the hour.
+      const current = (ritaUse.get(principal) ?? []).filter(at => now() - at < RITA_HOUR_MS);
+      if (current.length >= config.ritaPerHour) return reply(res, 429);
+      ritaUse.set(principal, [...current, now()]);
+      const upstream = await postQuery(Buffer.from(JSON.stringify(body)), config, controller.signal);
+      if (upstream.statusCode !== 200 || !/^text\/event-stream(?:\s*;|$)/i.test(upstream.headers["content-type"] ?? "")) {
+        upstream.destroy(); return reply(res, 502);
+      }
+      res.writeHead(200, { ...COMMON, "Content-Type": "text/event-stream; charset=utf-8", "X-Accel-Buffering": "no" });
+      // One abort listener for the whole turn, not one per drain wait.
+      const aborted = once(controller.signal, "abort").catch(() => {});
+      let size = 0;
+      for await (const chunk of upstream) {
+        // Past the cap the stream is CUT, so the client cannot read a truncated turn as a whole one.
+        size += chunk.length; if (size > RITA_STREAM_MAX) return res.destroy();
+        // A slow client must not let her chunks pile up in this process: wait for the drain,
+        // or for the abort (disconnect or the five-minute cap), whichever comes first.
+        if (!res.write(chunk) && !controller.signal.aborted) await Promise.race([once(res, "drain"), aborted]);
+        if (controller.signal.aborted) return res.destroy();
+      }
+      res.end();
+    } finally {
+      clearTimeout(timer); res.off("close", disconnect); controller.abort();
+      ritaInflight--; ritaBusy.delete(principal);
+    }
+  }
   const approvedIds = new Set(Object.values(config.feeds));
+  const stateCalls = new Set();
   // Ticket nonces already admitted, until each ticket's own expiry: single use.
   const admitted = new Map();
   // The Subscriptions page, fetched from live-grid once and kept: it is the one route served
@@ -612,6 +813,11 @@ export function createGateway(config, { requestJson = getJson, openNews = connec
         try { return await tableExchange(req,res,table,config); }
         finally { if (control) controlInflight--; else inflight--; }
       }
+
+      // Off ("rita" unset), /ai is what it always was here: unmatched, its POST a 405.
+      if (config.ritaUpstream && url.pathname.startsWith("/ai/")) return await handleRita(req, res, url);
+      // Off ("mcp" unset), /mcp is unmatched, its POST a 405, as at every earlier tag.
+      if (config.mcpUpstream && (url.pathname === "/mcp" || url.pathname.startsWith("/mcp/"))) return await handleMcp(req, res, url);
       if (req.method !== "GET" || req.headers["transfer-encoding"] ||
           (req.headers["content-length"] && req.headers["content-length"] !== "0")) return reply(res, 405);
       if (url.pathname === "/_gateway/health" && !url.search) return reply(res, 200, { ok: true });
@@ -765,7 +971,7 @@ export function createGateway(config, { requestJson = getJson, openNews = connec
             let out;
             try { out = JSON.parse(message.toString()); } catch { return close(); }
             const feedReply = out && Object.keys(out).join() === "feeds";
-            if (!feedReply && message.length > MAX_SOCKET) return close();
+            if (!feedReply && (message.length > MAX_SOCKET || client.bufferedAmount > 262144)) return close();
             if (!(feedReply || approvedIds.has(out?.feed_id))) return;
           }
           client.send(message, { binary: false });
@@ -836,6 +1042,7 @@ export function createGateway(config, { requestJson = getJson, openNews = connec
     });
   });
   server.closeGateway = () => {
+    for (const controller of stateCalls) controller.abort();
     for (const client of wss.clients) client.terminate();
     server.closeAllConnections();
     return new Promise(resolve => server.close(resolve));

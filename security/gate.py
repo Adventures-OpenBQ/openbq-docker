@@ -30,7 +30,9 @@ MAX_DEPTH = 8
 HOST = re.compile(r'(?i)\.ts\.net\b')
 IP = re.compile(r'(?<![\w.])(?:\d{1,3}\.){3}\d{1,3}(?![\w.])')
 V6 = re.compile(r'(?i)\bfd7a:115c:a1e0:[0-9a-f:]+')
-PRIVATE_NETS=tuple(ipaddress.ip_network(n) for n in ['10.0.0.0/8','172.16.0.0/12','192.168.0.0/16','100.64.0.0/10'])
+PRIVATE_NETS = tuple(ipaddress.ip_network('.'.join(map(str, octets)) + f'/{prefix}')
+                     for octets, prefix in [((10, 0, 0, 0), 8), ((172, 16, 0, 0), 12),
+                                            ((192, 168, 0, 0), 16), ((100, 64, 0, 0), 10)])
 SAFE_TAILNETS = {'your-tailnet', 'example', 'example-tailnet', 'tailnet-name'}
 BLOCKED_NAMES = {'.env', 'credentials.env', 'api-auth.env', 'ts.env', 'kc.lic', 'k4.lic', 'kx.lic'}
 

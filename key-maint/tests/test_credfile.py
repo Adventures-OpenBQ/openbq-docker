@@ -102,7 +102,7 @@ class TestSetValue:
         set_value(str(p), "FMP_API_KEY", "")
         assert parse_text(p.read_text())["FMP_API_KEY"] == ""
 
-    @pytest.mark.parametrize("value", ["", "rotated"])
+    @pytest.mark.parametrize("value", ["", "EXAMPLE_ROTATED"])
     def test_duplicate_key_update_replaces_the_effective_value(self, tmp_path, value):
         p = tmp_path / "credentials.env"
         p.write_text("FRED_API_KEY=old-first\n# keep this\nFRED_API_KEY=old-last\nA=1\n")
@@ -119,10 +119,10 @@ class TestSetValue:
         if duplicate:
             text += "FRED_API_KEY=old-last\n"
         p.write_text(text, encoding="utf-8")
-        set_value(str(p), "FRED_API_KEY", "rotated")
-        assert load(str(p)) == {"FRED_API_KEY": "rotated", "A": "1"}
+        set_value(str(p), "FRED_API_KEY", "EXAMPLE_ROTATED")
+        assert load(str(p)) == {"FRED_API_KEY": "EXAMPLE_ROTATED", "A": "1"}
         text = p.read_text(encoding="utf-8")
-        assert text.startswith("\ufeffFRED_API_KEY=rotated\n# keep this\n")
+        assert text.startswith("\ufeffFRED_API_KEY=EXAMPLE_ROTATED\n# keep this\n")
         assert "old-first" not in text
         assert "old-last" not in text
 
@@ -133,8 +133,8 @@ class TestSetValue:
             "FRED_API_KEY = 'old first line\nold second line'\n"
             "export FRED_API_KEY=old last\n"
         )
-        set_value(str(p), "FRED_API_KEY", "rotated")
-        assert load(str(p)) == {"A": "keep this\nFRED_API_KEY=still part of A", "FRED_API_KEY": "rotated"}
+        set_value(str(p), "FRED_API_KEY", "EXAMPLE_ROTATED")
+        assert load(str(p)) == {"A": "keep this\nFRED_API_KEY=still part of A", "FRED_API_KEY": "EXAMPLE_ROTATED"}
         assert "old second line" not in p.read_text()
         assert "old last" not in p.read_text()
 

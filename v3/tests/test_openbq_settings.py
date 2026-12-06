@@ -374,3 +374,12 @@ def test_a_delete_without_one_integer_revision_answers_400_and_keeps_the_docks(a
     put_docks(client, docks(3))
     assert client.delete(DOCKS + query, headers=AUTH).status_code == 400
     assert client.get(DOCKS, headers=AUTH).json()["dashboard"]["revision"] == 3
+
+
+def test_duplicate_authorization_cannot_write_or_read_owned_settings(api):
+    client, module = api
+    duplicate = [("Authorization", AUTH["Authorization"]), ("Authorization", AUTH["Authorization"])]
+    assert client.post("/pro/dash/sync", json={"items": {DASH: dash()}}, headers=duplicate).status_code == 401
+    assert client.get("/pro/dash/sync/owned", headers=duplicate).status_code == 401
+    assert owned(client) == {"owned": {}}
+    assert not list(module.STORE.glob("*"))

@@ -48,6 +48,8 @@ def _credential(request) -> str | None:
     from openbb_core.env import Env
 
     env = Env()
+    if len(request.headers.getlist("authorization")) != 1:
+        return None
     scheme, _, value = request.headers.get("authorization", "").partition(" ")
     if scheme.lower() != "basic":
         return None

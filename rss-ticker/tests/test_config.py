@@ -166,7 +166,7 @@ def test_live_tv_must_be_a_list(tmp_path):
         load_config(write(tmp_path, "live_tv: not-a-list\n"), {})
 
 
-def test_published_recipe_exposes_three_youtube_sources_without_private_keys():
+def test_published_recipe_exposes_promised_and_additional_youtube_sources_without_private_keys():
     """Copying the recipe must publish all three promised YouTube choices."""
     from pathlib import Path
 
@@ -175,6 +175,7 @@ def test_published_recipe_exposes_three_youtube_sources_without_private_keys():
         ("bloomberg-tv", "YouTube - Bloomberg Live", "@markets"),
         ("schwab-network", "YouTube - Schwab Network Live", "@SchwabNetwork"),
         ("yahoo-finance", "YouTube - Yahoo Finance 24/7 Stream", "@YahooFinance"),
+        ("cnbc-television", "YouTube - CNBC Television", "@CNBCtelevision"),
     ]
 
 

@@ -12,6 +12,8 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - name: Scan current files and reachable public-content history
+        run: python3 scripts/check-public.py --history HEAD
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -36,11 +38,11 @@ jobs:
           python-version: "3.12"
       - name: Test the key-mode settings, dashboard and app sync routes
         run: |
-          python3 -m pip install --quiet pytest starlette==1.7.0 httpx==0.28.1 anyio==4.15.1
+          python3 -m pip install --quiet pytest==9.0.2 starlette==1.7.0 httpx==0.28.1 anyio==4.15.1 opentelemetry-api==1.45.2
           python3 -m pytest v3/tests -q -p no:cacheprovider
       - name: Test the web profile's compose and Serve configs
         run: |
-          python3 -m pip install --quiet pyyaml
+          python3 -m pip install --quiet pyyaml==6.0.2 fastapi==0.142.2 pydantic==2.13.5
           python3 -m pytest tests -q -p no:cacheprovider
       - uses: actions/setup-node@v4
         with:

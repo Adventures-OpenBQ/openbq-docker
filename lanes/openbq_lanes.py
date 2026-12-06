@@ -814,18 +814,28 @@ class Lane:
             await self.lock.acquire()  # free: taken at once, so the caller never counts as queued
             return "ok"
         turn = asyncio.ensure_future(self.lock.acquire())
-        while not turn.done():
-            await asyncio.wait({turn}, timeout=max(0.0, min(1.0, until - time.monotonic())))
-            if turn.done():
-                break
-            why = "late" if time.monotonic() >= until else "gone" if await request.is_disconnected() else None
-            if why:
+        handed_off = False
+        try:
+            while not turn.done():
+                await asyncio.wait({turn}, timeout=max(0.0, min(1.0, until - time.monotonic())))
+                if turn.done():
+                    break
+                why = "late" if time.monotonic() >= until else "gone" if await request.is_disconnected() else None
+                if why:
+                    return why
+            await turn
+            handed_off = True
+            return "ok"
+        finally:
+            if not handed_off:
+                # Only this request's waiter is ours to cancel. If it acquired
+                # the lock before interruption, give that unused turn back.
                 turn.cancel()
                 try:
-                    await turn
+                    if await turn:
+                        self.lock.release()
                 except asyncio.CancelledError:
-                    return why
-        return "ok"  # also when the lock came just as the wait was cancelled: we hold it, so run
+                    pass
 
     async def _run(self, request, body, until):
         queued = time.monotonic() - (until - self.deadline)

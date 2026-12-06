@@ -54,7 +54,7 @@ key-maint is part of the Episode 3 overlay (`docker-compose.v3.yml`).
    docker compose -f docker-compose.yml -f docker-compose.v3.yml -f docker-compose.macos.yml up -d key-maint
    ```
 
-   These build `openbq-key-maint:9.0.0` the first time; add `--build` to
+   These build `openbq-key-maint:10.0.0` the first time; add `--build` to
    rebuild it after a change. On macOS, include all three files on every
    Compose command. Docker Desktop cannot chmod a Unix socket on a host
    bind mount, so the macOS override keeps `/config/admin` in a named Linux

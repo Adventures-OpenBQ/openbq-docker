@@ -8,13 +8,16 @@
 # on top of the openbq-api image that docker-compose.yml builds.
 services:
   tailscale:
-    # Begin path-MTU probes with a 1 KiB MSS so private model TLS can recover
-    # across Docker/Tailscale paths. Rita shares this service's namespace.
+    # V10 private model TLS path-MTU recovery.
     sysctls:
       net.ipv4.tcp_mtu_probing: 2
       net.ipv4.tcp_base_mss: 1024
     environment:
       TS_SERVE_CONFIG: /config/serve-v6.json
+    # openbq-rita-door shares this namespace, so the door reaches it by this alias (and port 7778).
+    networks:
+      openbq-internal:
+        aliases: [openbq-rita-door]
   openbq-rita:
     # Built beforehand by agent-rita-bdobb's scripts/build.sh; compose never pulls it.
     image: openbq-rita:6.0.0
@@ -30,6 +33,38 @@ services:
     volumes:
       - ./rita-resolv.conf:/etc/resolv.conf:ro
       - openbq-rita-data:/data
+  # The Funnel door's own Rita (funnel-gateway rita-policy.mjs, user ruling 2026-10-20): the same
+  # image, with a fixed model. The door forces the model on every query. Its dedicated
+  # env file must explicitly configure the approved OpenAI-compatible endpoint
+  # (rita-door.env.example); all other provider keys are blanked here. Same namespace as openbq-rita (it must
+  # resolve the tailnet model name), hence its own port; nothing serves it on the tailnet, and
+  # only the door (on openbq-internal, gateway-config "rita": true) is meant to call it.
+  openbq-rita-door:
+    profiles: [web]
+    image: openbq-rita:6.0.0
+    pull_policy: never
+    restart: unless-stopped
+    network_mode: "service:tailscale"
+    depends_on: [tailscale]
+    # Named live-grid/gateway operations do not use Rita. An explicit door start
+    # still fails its endpoint guard below if no private configuration is supplied.
+    env_file:
+      - path: ./rita-door.env
+        required: false
+    environment:
+      PORT: "7778"
+      ANTHROPIC_API_KEY: ""
+      ANTHROPIC_BASE_URL: ""
+      OPENROUTER_API_KEY: ""
+      GROQ_API_KEY: ""
+      OLLAMA_BASE_URL: ""
+      COMPANION_TOOLS_ENABLED: "false"
+    # Unset, "openai:" is OpenAI itself -- a paid model -- and so is agent-rita's own
+    # hard-coded openai:gpt-4o-mini (its enhance_prompt/create_table_from_text helper), which
+    # the door's forced model does not reach. Startup requires an explicit compatible endpoint.
+    command: ["sh", "-c", 'case "$$OPENAI_BASE_URL" in "" | *api.openai.com*) echo "openbq-rita-door: OPENAI_BASE_URL must explicitly name the approved compatible endpoint" >&2; exit 1;; esac; exec bun src/server.ts']
+    volumes:
+      - ./rita-resolv.conf:/etc/resolv.conf:ro
   openbq-mcp:
     build:
       context: ./mcp
@@ -60,6 +95,7 @@ services:
     volumes:
       - openbq-mcp-data:/root/.openbb_platform
     networks: [openbq-internal]
+
 volumes:
   openbq-mcp-data:
   openbq-rita-data:

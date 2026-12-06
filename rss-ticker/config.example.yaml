@@ -44,3 +44,7 @@ live_tv:
     handle: "@YahooFinance"
 # Picture in Picture grab is added to the picker automatically; do not configure
 # a YouTube handle for its reserved picture-in-picture key.
+
+  - key: cnbc-television
+    label: YouTube - CNBC Television
+    handle: "@CNBCtelevision"

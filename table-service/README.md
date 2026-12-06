@@ -1,20 +1,16 @@
 # Managed native tables (local build)
 
 The optional `table` profile adds a private native service. Source authority is
-`Adventures-OpenBQ/bdobb`; `source.lock.json` pins its exact commit, Git tree
-and Dockerfile hash. This local QA checkout pins cumulative V10 client commit
-`9ce29e31612fd47fc1a8cf7ae6cd27c723789fcf` and Git tree
-`f1038647af86bb16b7b0cc52d7cd8a96053c1694`. It includes completed cumulative currency,
-AG Grid and native PivotTable export fixes alongside the V10 product features.
-The pinned Dockerfile and qualified Rust/Node/ICU/xlsx versions are retained.
-Image and runtime qualification for this exact source remain pending.
+`Adventures-OpenBQ/bdobb`; `source.lock.json` pins the exact commit, Git tree
+and Dockerfile hash. This V10 maintenance candidate pins client runtime source
+`f4bcbaee1d63740b95ef3d24c6d78346b3c44dce` and tree `7a7a9670c467f34058b1392017d9671b0a3af74e`.
+The Rust service and worker sources retain the released V10 implementation;
+shared ingestion helpers retain declared empty columns and original fiscal
+snapshot evidence. Image and runtime qualification for this new source is pending.
+Earlier receipts retain their original source and image identities.
 
-This canonical commit is local and unpublished. Use the existing cumulative V10
-qualification checkout with the wrapper below; an anonymous public fetch of this
-commit is not expected to work before publication. Reader-recipe qualification
-and publication remain separate gates. Public base images and package registries
-are still required for a new build. Earlier cached images retain their original
-source identities.
+This source is currently local. Reader publication requires the exact commit to
+be available on the public repository and the final image gates to pass.
 
 Then prepare a new context and build with the documented wrapper (use your actual
 absolute paths below). `prepare-source.mjs` reads the pin itself; the checkout's

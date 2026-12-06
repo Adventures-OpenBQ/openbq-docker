@@ -263,6 +263,45 @@ class LaneTest(unittest.IsolatedAsyncioTestCase):
         status = (await self.client.get("/openbq/lanes")).json()
         self.assertEqual(status["heavy"]["pid"], pid)
 
+    async def test_cancelled_queue_request_preserves_active_and_other_waiters(self):
+        self.make(queue_max=3)
+        pid = (await self.client.get("/api/v1/cftc/echo")).json()["pid"]
+        requests = []
+
+        async def queued(count):
+            async with asyncio.timeout(1):
+                while self.lane.waiting != count:
+                    await asyncio.sleep(0)
+
+        try:
+            active = asyncio.create_task(self.client.get("/api/v1/cftc/sleep?seconds=0.2"))
+            requests.append(active)
+            async with asyncio.timeout(1):
+                while not self.lane.lock.locked():
+                    await asyncio.sleep(0)
+            abandoned = asyncio.create_task(self.client.get("/api/v1/cftc/echo?abandoned=1"))
+            requests.append(abandoned)
+            await queued(1)
+            survivor = asyncio.create_task(self.client.get("/api/v1/cftc/echo?survivor=1"))
+            requests.append(survivor)
+            await queued(2)
+            abandoned.cancel()
+            with self.assertRaises(asyncio.CancelledError):
+                await abandoned
+            self.assertEqual(self.lane.waiting, 1)
+            self.assertEqual((await active).status_code, 200)
+            response = await asyncio.wait_for(survivor, 1)
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.json()["query"], "survivor=1")
+            self.assertEqual(response.json()["pid"], pid)
+            self.assertEqual(self.lane.restarts, 0)
+        finally:
+            # These are only this test's requests; the running worker owns its work.
+            for request in requests:
+                if not request.done():
+                    request.cancel()
+            await asyncio.gather(*requests, return_exceptions=True)
+
 
 class NoLaneTest(unittest.IsolatedAsyncioTestCase):
     """With OPENBQ_ISOLATE empty there is no lane, but the catalogs keep their cache, extras and CORS."""
@@ -333,6 +372,40 @@ class NoLaneTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((anon.status_code, wrong.status_code), (401, 401))
         self.assertEqual(anon.headers.get("www-authenticate"), "Basic")
 
+    async def test_both_cold_catalogues_require_the_callers_pair_before_cache_build(self):
+        # V10 privacy floor: both catalogue routes and their caches follow Basic auth.
+        openbq_lanes._CATALOG_CACHE.clear()
+        self.addCleanup(openbq_lanes._CATALOG_CACHE.clear)
+        app = FastAPI()
+        seen = []
+
+        @app.get("/widgets.json")
+        async def widgets(request: Request):
+            seen.append(request.headers.get("authorization"))
+            if request.headers.get("authorization") != "Basic dTpw":  # the API's Basic auth dependency
+                return JSONResponse({"detail": "Unauthorized"}, 401)
+            return {"w": {"name": "x"}}
+
+        @app.get("/apps.json")
+        async def apps(request: Request):
+            seen.append(request.headers.get("authorization"))
+            if request.headers.get("authorization") != "Basic dTpw":
+                return JSONResponse({"detail": "Unauthorized"}, 401)
+            return []
+
+        app.middleware("http")(openbq_lanes.middleware)
+        with mock.patch.dict(os.environ, OPENBB_API_AUTH="true", OPENBB_API_USERNAME="u", OPENBB_API_PASSWORD="p"):
+            async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://api") as client:
+                wrong = await client.get("/widgets.json", auth=("u", "x"))  # the miss: its header is replaced
+                anon = await client.get("/widgets.json")
+                apps_anon = await client.get("/apps.json")
+                good_widgets = await client.get("/widgets.json", auth=("u", "p"))
+                good_apps = await client.get("/apps.json", auth=("u", "p"))
+        self.assertEqual((anon.status_code, wrong.status_code, apps_anon.status_code), (401, 401, 401))
+        self.assertEqual((good_widgets.status_code, good_apps.status_code), (200, 200))
+        self.assertEqual(good_widgets.json(), {"w": {"name": "x"}})
+        self.assertEqual(seen, ["Basic dTpw", "Basic dTpw"])  # one build each, with the stack's pair
+
 
 class SsrmCatalogTest(unittest.IsolatedAsyncioTestCase):
     """Listed widgets become ssrm_table pointing at <route>/ssrm; everything else is byte-identical."""
@@ -346,11 +419,13 @@ class SsrmCatalogTest(unittest.IsolatedAsyncioTestCase):
             "/api/v1/absent/route": "absent_widget_obb",  # listed but not in widgets.json: skipped
         }
 
-    async def serve(self):
+    async def serve(self, widgets=None):
         app = FastAPI()
 
         @app.get("/widgets.json")
         async def widgets_json():
+            if widgets is not None:
+                return widgets
             return {
                 "cftc_swap_trades_cftc_obb": {
                     "name": "Swap trades", "type": "table",
@@ -384,6 +459,64 @@ class SsrmCatalogTest(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(all(r.startswith("/api/v1/") for r in routes))
         self.assertEqual(routes["/api/v1/fixedincome/corporate/bond_prices"],
                          ("fixedincome_corporate_bond_prices_tmx_obb", "fixedincome_corporate_bond_prices_finra_obb"))
+
+    def test_committed_legacy_ssrm_routes_remain_available(self):
+        routes = openbq_lanes._load_ssrm_widgets(Path(__file__).parent.parent / "ssrm_widgets.json")
+        self.assertEqual(routes["/api/v1/cftc/swap_trades"], ("cftc_swap_trades_cftc_obb",))
+        self.assertEqual(routes["/api/v1/finra/fixedincome/bonds"], ("finra_fixedincome_bonds_finra_obb",))
+        self.assertEqual(routes["/api/v1/federal_reserve/ffiec/institution_structure"],
+                         ("ffiec_institution_structure_federal_reserve_obb",))
+        # Standard routes with openbb-fixedincome installed: one route, one widget per provider.
+        self.assertEqual(routes["/api/v1/fixedincome/corporate/bond_prices"],
+                         ("fixedincome_corporate_bond_prices_tmx_obb", "fixedincome_corporate_bond_prices_finra_obb"))
+        self.assertEqual(routes["/api/v1/economy/shipping/chokepoint_volume"],
+                         ("economy_shipping_chokepoint_volume_imf_obb",))
+
+    async def test_eia_paging_widgets_use_the_committed_ssrm_routes(self):
+        openbq_lanes.SSRM_ROUTES = openbq_lanes._load_ssrm_widgets(
+            Path(__file__).parent.parent / "ssrm_widgets.json")
+        expected = {
+            'eia_petroleum_imports_exports_and_movements_movements_of_crude_oil_and_selected_products_by_rail_eia_obb': '/api/v1/eia/petroleum/imports_exports_and_movements/movements_of_crude_oil_and_selected_products_by_rail',
+            'eia_petroleum_refining_and_processing_refinery_net_input_eia_obb': '/api/v1/eia/petroleum/refining_and_processing/refinery_net_input',
+            'eia_natural_gas_consumption_end_use_natural_gas_consumption_by_end_use_eia_obb': '/api/v1/eia/natural_gas/consumption_end_use/natural_gas_consumption_by_end_use',
+            'eia_coal_by_mine_by_plant_eia_obb': '/api/v1/eia/coal/by_mine_by_plant',
+            'eia_petroleum_refining_and_processing_refinery_blender_net_input_eia_obb': '/api/v1/eia/petroleum/refining_and_processing/refinery_blender_net_input',
+            'eia_petroleum_refining_and_processing_refinery_net_production_eia_obb': '/api/v1/eia/petroleum/refining_and_processing/refinery_net_production',
+            'eia_petroleum_refining_and_processing_natural_gas_plant_field_production_eia_obb': '/api/v1/eia/petroleum/refining_and_processing/natural_gas_plant_field_production',
+            'eia_petroleum_imports_exports_and_movements_movements_by_tanker_and_barge_between_pad_districts_eia_obb': '/api/v1/eia/petroleum/imports_exports_and_movements/movements_by_tanker_and_barge_between_pad_districts',
+            'eia_natural_gas_prices_natural_gas_prices_eia_obb': '/api/v1/eia/natural_gas/prices/natural_gas_prices',
+            'eia_petroleum_prices_weekly_retail_gasoline_and_diesel_prices_eia_obb': '/api/v1/eia/petroleum/prices/weekly_retail_gasoline_and_diesel_prices',
+            'commodity_petroleum_status_report_eia_obb': '/api/v1/commodity/petroleum_status_report',
+            'eia_natural_gas_summary_natural_gas_summary_eia_obb': '/api/v1/eia/natural_gas/summary/natural_gas_summary',
+            'eia_electricity_electric_power_operations_eia_obb': '/api/v1/eia/electricity/electric_power_operations',
+            'eia_natural_gas_production_natural_gas_gross_withdrawals_and_production_eia_obb': '/api/v1/eia/natural_gas/production/natural_gas_gross_withdrawals_and_production',
+            'eia_petroleum_consumption_sales_product_supplied_eia_obb': '/api/v1/eia/petroleum/consumption_sales/product_supplied',
+            'eia_petroleum_imports_exports_and_movements_exports_eia_obb': '/api/v1/eia/petroleum/imports_exports_and_movements/exports',
+            'eia_petroleum_imports_exports_and_movements_imports_by_area_of_entry_eia_obb': '/api/v1/eia/petroleum/imports_exports_and_movements/imports_by_area_of_entry',
+            'eia_petroleum_imports_exports_and_movements_movements_between_pad_districts_eia_obb': '/api/v1/eia/petroleum/imports_exports_and_movements/movements_between_pad_districts',
+            'eia_petroleum_imports_exports_and_movements_net_receipts_between_pad_districts_eia_obb': '/api/v1/eia/petroleum/imports_exports_and_movements/net_receipts_between_pad_districts',
+            'eia_petroleum_imports_exports_and_movements_us_imports_by_country_of_origin_eia_obb': '/api/v1/eia/petroleum/imports_exports_and_movements/us_imports_by_country_of_origin',
+            'eia_petroleum_imports_exports_and_movements_weekly_imports_exports_eia_obb': '/api/v1/eia/petroleum/imports_exports_and_movements/weekly_imports_exports',
+            'eia_petroleum_prices_no2_distillate_prices_by_sales_type_eia_obb': '/api/v1/eia/petroleum/prices/no2_distillate_prices_by_sales_type',
+            'eia_petroleum_prices_refiner_gasoline_prices_by_grade_and_sales_type_eia_obb': '/api/v1/eia/petroleum/prices/refiner_gasoline_prices_by_grade_and_sales_type',
+            'eia_petroleum_prices_residual_fuel_oil_prices_by_sales_type_eia_obb': '/api/v1/eia/petroleum/prices/residual_fuel_oil_prices_by_sales_type',
+            'eia_petroleum_refining_and_processing_blender_net_input_eia_obb': '/api/v1/eia/petroleum/refining_and_processing/blender_net_input',
+            'eia_petroleum_refining_and_processing_blender_net_production_eia_obb': '/api/v1/eia/petroleum/refining_and_processing/blender_net_production',
+            'eia_petroleum_refining_and_processing_weekly_refiner_blender_net_production_eia_obb': '/api/v1/eia/petroleum/refining_and_processing/weekly_refiner_blender_net_production',
+            'eia_petroleum_stocks_refinery_bulk_terminal_and_natural_gas_plant_stocks_by_state_eia_obb': '/api/v1/eia/petroleum/stocks/refinery_bulk_terminal_and_natural_gas_plant_stocks_by_state',
+            'eia_petroleum_stocks_refinery_stocks_eia_obb': '/api/v1/eia/petroleum/stocks/refinery_stocks',
+            'eia_petroleum_stocks_weekly_stocks_eia_obb': '/api/v1/eia/petroleum/stocks/weekly_stocks',
+        }
+        widgets = {key: {"name": key, "type": "table", "endpoint": route}
+                   for key, route in expected.items()}
+        widgets["unlisted"] = {"type": "table", "endpoint": "/api/v1/new/main-only"}
+        body = await self.serve(widgets)
+        for key, route in expected.items():
+            with self.subTest(widget=key):
+                self.assertEqual(body[key]["type"], "ssrm_table")
+                self.assertEqual(body[key]["endpoint"], route + "/ssrm")
+                self.assertEqual(body[key]["ssrm"], {"sorting": True, "filtering": ["text", "number"]})
+        self.assertEqual(body["unlisted"], widgets["unlisted"])
 
 
 class SsrmLaneTest(unittest.IsolatedAsyncioTestCase):
@@ -1422,3 +1555,28 @@ class SsrmSharedRouteTest(unittest.TestCase):
             out = json.loads(openbq_lanes._rewrite_widgets(body.encode()))
         for w in ("p_tmx_obb", "p_finra_obb"):
             self.assertEqual((out[w]["type"], out[w]["endpoint"]), ("ssrm_table", "/api/v1/x/ssrm"))
+
+
+class QueueWaiterOwnershipTest(unittest.IsolatedAsyncioTestCase):
+    async def test_cancellation_at_lock_handoff_releases_only_the_owned_turn(self):
+        lane = openbq_lanes.Lane([], "/unused/task-owned.sock", prefixes=["/api/v1/cftc/"])
+        await lane.lock.acquire()
+        waiting = asyncio.Event()
+        real_wait = asyncio.wait
+
+        async def cancel_after_acquisition(tasks, **kwargs):
+            waiting.set()
+            result = await real_wait(tasks, **kwargs)
+            # Deliver cancellation after the real acquire finishes, before handoff.
+            asyncio.current_task().cancel()
+            await asyncio.sleep(0)
+            return result
+
+        with mock.patch.object(openbq_lanes.asyncio, "wait", cancel_after_acquisition):
+            request = asyncio.create_task(lane._wait_turn(
+                Request({"type": "http"}), time.monotonic() + 5))
+            await waiting.wait()
+            lane.lock.release()
+            with self.assertRaises(asyncio.CancelledError):
+                await request
+        self.assertFalse(lane.lock.locked())

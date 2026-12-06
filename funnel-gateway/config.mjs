@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { validSsrmRoutes } from "./policy.mjs";
+import { RITA_MODEL_RE } from "./rita-policy.mjs";
 import { readFileSync } from "node:fs";
 import { isIP } from "node:net";
 import { isAbsolute, normalize } from "node:path";
@@ -30,15 +31,16 @@ function tailnetAddress(value) {
   return isIP(value ?? "") === 4 && parts[0] === 100 && parts[1] >= 64 && parts[1] <= 127;
 }
 
-// Every key a settings file may carry at this tag. A key from a later line (gridOrigin,
-// tickUrl...) is refused rather than ignored: a stack at this tag has no such upstream, and
-// a silently ignored setting is how an operator believes a door is configured when it is not.
-// openbq-docker serves no /ai (Rita), so ritaOrigin, ritaAddress and socksProxy are refused too.
-const SETTINGS_KEYS = new Set(["origin", "previewOrigin", "stateDir",
-  "maxConcurrent", "maxSockets", "rssOrigin", "rssAddress", "feeds", "liveGrid", "tableService", "tableDesktopPrincipal", "ssrmRoutes", "tableTimeoutMs", "ssrmTimeoutMs", "apiTimeoutMs"]);
-// The daily vendor cap and the per-minute request budget were removed (user ruling 2026-10-17).
-// A settings file that still names them is refused by name, so the operator deletes them knowingly.
-const REMOVED_KEYS = new Set(["quoteDailyLimit", "requestsPerMinute"]);
+// Every key a settings file may carry at this tag. A key from a later line (tickUrl...) is
+// refused rather than ignored: a stack at this tag has no such upstream, and a silently
+// ignored setting is how an operator believes a door is configured when it is not.
+// Rita's old tailnet settings (ritaOrigin, ritaAddress, socksProxy) are refused: since
+// 2026-10-20 the door's Rita is the openbq-rita-door compose service, switched on by "rita".
+// `gridOrigin` is deliberately NOT a key: like apiOrigin it is a fixed compose service name
+// (see the bottom of validateConfig), never a setting. `liveGrid` (openbq-docker v10) is the
+// one switch: live-grid is the opt-in `live` compose profile here, so the door must be told
+// it runs, and /grid answers 503 until it is.
+const SETTINGS_KEYS = new Set(["origin", "previewOrigin", "stateDir", "maxConcurrent", "maxSockets", "rssOrigin", "rssAddress", "feeds", "liveGrid", "tableService", "tableDesktopPrincipal", "ssrmRoutes", "tableTimeoutMs", "ssrmTimeoutMs", "rita", "ritaModel", "ritaPerHour", "mcp", "mcpPerHour", "apiTimeoutMs"]);
 
 // lanes/ssrm_widgets.json as door paths: the image copies it to /lanes beside /app (Dockerfile).
 // One path per route: a standard route can list one widget per provider (od picks by `provider`).
@@ -49,6 +51,10 @@ function bounded(value, label) {
   if (!Number.isInteger(value) || value < 1 || value > 32) throw new Error(`${label} must be between 1 and 32`);
   return value;
 }
+
+// The daily vendor cap and the per-minute request budget were removed (user ruling 2026-10-17).
+// A settings file that still names them is refused by name, so the operator deletes them knowingly.
+const REMOVED_KEYS = new Set(["quoteDailyLimit", "requestsPerMinute"]);
 
 export function validateConfig(settings, secrets) {
   for (const key of Object.keys(settings)) {
@@ -110,8 +116,31 @@ export function validateConfig(settings, secrets) {
   // Approved feeds with nowhere to send them is a misconfiguration, not a degraded mode:
   // refuse at startup rather than 404/502 per request once the door is already open.
   if (Object.keys(feeds).length && !rssOrigin) throw new Error("Approved feeds need an RSS origin and address");
+  // live-grid (the `live` profile) is on only when the operator says it runs. A boolean and
+  // nothing else: its origin is never a setting (gridOrigin below).
   const liveGrid = settings.liveGrid === undefined ? false : settings.liveGrid;
   if (typeof liveGrid !== "boolean") throw new Error("liveGrid must be true or false");
+
+
+
+
+
+
+
+  // Rita (rita-policy.mjs): off unless "rita" is true, and then only with the model the
+  // door forces on every query. ritaPerHour bounds each user's queries (one per tool round).
+  const rita = settings.rita ?? false;
+  if (typeof rita !== "boolean") throw new Error("rita must be true or false");
+  if (!rita && (settings.ritaModel !== undefined || settings.ritaPerHour !== undefined)) throw new Error("Rita settings need rita: true");
+  if (rita && !RITA_MODEL_RE.test(settings.ritaModel ?? "")) throw new Error("ritaModel must name an openai: model");
+  const ritaPerHour = settings.ritaPerHour ?? 120;
+  if (!Number.isInteger(ritaPerHour) || ritaPerHour < 1 || ritaPerHour > 10000) throw new Error("Invalid ritaPerHour");
+  // openbq-mcp (mcp-policy.mjs): off unless "mcp" is true. mcpPerHour bounds each user's messages.
+  const mcp = settings.mcp ?? false;
+  if (typeof mcp !== "boolean") throw new Error("mcp must be true or false");
+  if (!mcp && settings.mcpPerHour !== undefined) throw new Error("MCP settings need mcp: true");
+  const mcpPerHour = settings.mcpPerHour ?? 600;
+  if (!Number.isInteger(mcpPerHour) || mcpPerHour < 1 || mcpPerHour > 100000) throw new Error("Invalid mcpPerHour");
   const tableTimeoutMs = settings.tableTimeoutMs ?? 65000;
   if (!Number.isInteger(tableTimeoutMs) || tableTimeoutMs < 1000 || tableTimeoutMs > 65000) throw new Error("Invalid table timeout");
   // An SSRM first page acquires the widget's whole result (od's lane deadline 165 s, its
@@ -127,6 +156,8 @@ export function validateConfig(settings, secrets) {
   const credential = value => typeof value === "string" && /^[A-Za-z0-9_-]{32,256}$/.test(value);
   if (tableService && !credential(secrets.tableGatewayToken)) throw new Error("Table gateway credential required");
   if (secrets.tableRelayToken !== undefined && !credential(secrets.tableRelayToken)) throw new Error("Invalid table relay credential");
+
+
   const privateTokens = [secrets.token, secrets.tableGatewayToken, secrets.tableRelayToken].filter(Boolean);
   if (new Set(privateTokens).size !== privateTokens.length) throw new Error("Table credentials must be distinct");
   return {
@@ -139,11 +170,24 @@ export function validateConfig(settings, secrets) {
     apiAuthorization: "Basic " + Buffer.from(`${secrets.apiUsername}:${secrets.apiPassword}`).toString("base64"),
     // Never accept a caller-supplied upstream or a configurable generic proxy.
     apiOrigin: "http://openbq-api:6900",
+    // live-grid (v10; ported from bdobb-dev/openbb-docker e8c1239): a sibling on the same
+    // openbq-internal bridge, so a fixed service name for the same reason apiOrigin is --
+    // not something a setting or a caller can point elsewhere. It sits behind the same Basic
+    // pair as openbq-api (apiAuthorization above). Admission from the OUTSIDE is unchanged --
+    // this gateway's Bearer token plus the reviewed /grid/ route set in policy.mjs; the pair
+    // is only what the gateway then presents on the bridge. The compose SERVICE name
+    // (live-grid), since this compose file sets no container_name. null = the `live` profile
+    // is not running ("liveGrid" unset or false): every /grid route and socket answers 503.
     gridOrigin: liveGrid ? "http://live-grid:6903" : null,
     // The Episode 3 reference (the episode3-demo service, network alias openbq-reference):
     // a keyless local fixture on the same bridge, so a fixed service name like apiOrigin,
     // never a setting, and NO credential is presented on the bridge.
     refOrigin: "http://openbq-reference:17783",
+    // The door's own Rita: a fixed compose service holding no paid provider key. null = off.
+    ritaUpstream: rita ? "http://openbq-rita-door:7778" : null,
+    ritaModel: rita ? settings.ritaModel : null, ritaPerHour,
+    // The stack's openbq-mcp, on openbq-internal (docker-compose.v6.yml). null = off.
+    mcpUpstream: mcp ? "http://openbq-mcp:6901" : null, mcpPerHour,
   };
 }
 
@@ -154,6 +198,8 @@ export function validateConfig(settings, secrets) {
  * the gateway never loads the provider keys credentials.env also holds.
  */
 export function readConfig(directory = "/run/bdobb", env = process.env) {
+
+
   return validateConfig(
     JSON.parse(readFileSync(`${directory}/settings.json`, "utf8")),
     { token: env.GATEWAY_TOKEN, apiUsername: env.OPENBB_API_USERNAME, apiPassword: env.OPENBB_API_PASSWORD,

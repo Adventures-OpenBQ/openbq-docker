@@ -94,3 +94,11 @@ minio-data/
 
 # Local deployment image overrides
 .openbq/
+
+*.lic
+
+*.license
+
+*.egg-info/
+
+.pytest_cache/

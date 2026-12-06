@@ -314,3 +314,11 @@ and target port names and IDs. Both builders also accept the underlying ArcGIS
 field names. The installed source comes from the pinned Apache-2.0 OpenBB IMF
 provider. The overlay inventory verifies the original chart module before
 replacement. The offline regression is in `tests/test_imf_portwatch_views.py`.
+
+## Embedded viewer hardening
+
+Congress biography and EIA document/RSS viewers escape text and attributes and
+validate destination schemes before navigation. Same-origin HTTP proxy URLs remain
+usable; external frame URLs require HTTPS. Rich RSS formatting retains its safe
+headings, tables and emphasis while dropping active elements and attributes.
+`tests/viewer_security.test.mjs` exercises the rendered browser boundary.

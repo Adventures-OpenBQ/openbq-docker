@@ -39,7 +39,7 @@ ARG TARGETARCH
 ARG KX_VERSION
 
 RUN set -eux; \
-    test -n "$KX_VERSION"; \
+    test -n "$KX_VERSION" || { echo "Set an exact KX_VERSION before building" >&2; exit 1; }; \
     apt-get update; \
     apt-get install -y --no-install-recommends \
         ca-certificates curl unzip tini libssl3 libcurl4; \

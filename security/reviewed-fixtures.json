@@ -150,6 +150,36 @@
     "reason": "Fresh whole-file review against root-approved46fb0557: exactly one disk-layout assertion changes from percent-encoded JSON file to .state.sqlite; every other byte, including official RFC6455 section1.3 sample handshake nonce context, identical. Nonce base64 independently decodes to public the sample nonce. Exact normalized full file only; historical rows retained; no detector or known-key changes."
   },
   {
+    "path": "funnel-gateway/gateway.test.mjs",
+    "rule": "generic-api-key",
+    "content_sha256": "3f91e7b454922682dbc6ca9267c0a1b25999af529877a845ca86cd0afe4bb5eb",
+    "reason": "Whole-file review: the flagged Sec-WebSocket-Key is the RFC6455 public sample nonce, not a credential; used only by offline upgrade-rejection fixture."
+  },
+  {
+    "path": "workspace/tests/postgres/test_config.py",
+    "rule": "generic-api-key",
+    "content_sha256": "67dbc50bc82c12ca22f07bf88823a7d2cb586ba494440d574d2a85268651f990",
+    "reason": "Whole-file review: JWT_SECRET is generated as fixture repeated 12 times in isolated PostgreSQL configuration tests; no operator environment or credential values."
+  },
+  {
+    "path": "funnel-gateway/gateway.test.mjs",
+    "rule": "generic-api-key",
+    "content_sha256": "c99237d67e819a8b2ebbf95f2c0250c6c4c72047e14d489c283821da829f04cf",
+    "reason": "Historical gateway handshake regression fixture contains the fixed public example WebSocket nonce (decoded text: the sample nonce), not an application credential. Exact complete normalized historical file bytes are bound; future file changes cannot inherit this admission."
+  },
+  {
+    "path": "funnel-gateway/gateway.test.mjs",
+    "rule": "generic-api-key",
+    "content_sha256": "d51d241e089719a5bc33d70d1a0bcb391b221fc36d3d73510dc74208bb6fda68",
+    "reason": "Historical gateway handshake regression fixture contains the fixed public example WebSocket nonce (decoded text: the sample nonce), not an application credential. Exact complete normalized historical file bytes are bound; future file changes cannot inherit this admission."
+  },
+  {
+    "path": "funnel-gateway/gateway.test.mjs",
+    "rule": "generic-api-key",
+    "content_sha256": "a5e6e56ffd6993387ba2063e35f95b9605b4b640ca1debdbfb1fc9cf3a9380ad",
+    "reason": "Historical gateway handshake regression fixture contains the fixed public example WebSocket nonce (decoded text: the sample nonce), not an application credential. Exact complete normalized historical file bytes are bound; future file changes cannot inherit this admission."
+  },
+  {
     "path": "provider-fixes/original-sha256.json",
     "rule": "generic-api-key",
     "content_sha256": "d46103de0087cb8af88845784225f1b7502cc8793f8adce6bac1e8437ea321b0",
@@ -1636,5 +1666,17 @@
     "rule": "generic-api-key",
     "content_sha256": "efa8e853fc0c83a574821e8eb631d58390c448fe654a876b459e16caf81821ee",
     "reason": "All prior package source digests preserved. Only new value is the upstream IMF dispatcher SHA256 verified in V3; the flagged OpenAPI source digest is unchanged."
+  },
+  {
+    "path": "funnel-gateway/gateway.test.mjs",
+    "rule": "generic-api-key",
+    "content_sha256": "38d4b5425c1a770fc87c2c990acf81445d65fd5f75633af1d0a8c6f889d38e0e",
+    "reason": "Exact merged gateway test source: decoded WebSocket nonce is public text the sample nonce, used for an upgrade assertion. Existing fixture preserved and no provider credentials used."
+  },
+  {
+    "path": "provider-fixes/original-sha256.json",
+    "rule": "generic-api-key",
+    "content_sha256": "3417686021cd34fbfb9a7cd6e3761fc78965b2653825c98c7ca3f75396ea83c4",
+    "reason": "Exact union of both public provider preimage manifests. Every value is null for a new module or a64-digit SHA256 of a source file; values exactly match public main/V10 records. Not API credentials."
   }
 ]
