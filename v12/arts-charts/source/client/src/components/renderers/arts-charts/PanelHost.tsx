@@ -190,7 +190,9 @@ export function PanelHost(props: PanelHostProps) {
       // pane's labels across the boundary ("100.00" over volume's tag); the library drops it instead.
       // lockVisibleTimeRangeOnResize (ON-3 T4): a plot narrowed by its price axis keeps its bars, not its bar
       // spacing -- a returning pane's axis widened by the alignment pass moved its range, and panel sync copied it.
-      { ...born.chart, timeScale: { ...born.chart.timeScale, minBarSpacing: 0.01, lockVisibleTimeRangeOnResize: true },
+      // maxBarSpacing (ON-16): the library's default cap, half the plot, drew a range of one bar as two -- the view
+      // kept a slot for the bar before. 4096 lets one bar fill any card's plot, and is how far a wheel zoom goes in.
+      { ...born.chart, timeScale: { ...born.chart.timeScale, minBarSpacing: 0.01, maxBarSpacing: 4096, lockVisibleTimeRangeOnResize: true },
         layout: { ...born.chart.layout, attributionLogo: false },
         leftPriceScale: { ...born.chart.leftPriceScale, entireTextOnly: true },
         rightPriceScale: { ...born.chart.rightPriceScale, entireTextOnly: true } },

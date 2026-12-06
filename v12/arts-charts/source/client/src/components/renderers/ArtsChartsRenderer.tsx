@@ -1715,6 +1715,9 @@ function ChartCard({
     // yet. (The mark is a DOM element now and owns no pane.)
     for (const held of bandFills.current.values()) held.fill.detach();
     drawn.current.clear();
+    // The axis labels go with the series the charts take: kept, label() read each as attached and the series drawn
+    // on the new panels never got one (ON-16, live run 8: volume and Performance tags gone after a rebuild).
+    labels.current.clear();
     guideLines.current.clear();
     avwapLines.current.clear();
     bandFills.current.clear();
@@ -1812,7 +1815,8 @@ function ChartCard({
     const held = drawn.current.get(key);
     let line: ISeriesApi<PlotSeriesType>;
     if (held === undefined || held.panel !== api.index || held.kind !== kind) {
-      if (held !== undefined) held.chart.removeSeries(held.api);
+      // The old series' label goes with it (removeSeries takes its primitives), so the new one is given its own.
+      if (held !== undefined) { held.chart.removeSeries(held.api); labels.current.delete(key); }
       line = api.chart.addSeries(definition, options as never);
       const write = createSeriesUpdater(
         data => line.setData(data as never), point => line.update(point as never),
@@ -2054,6 +2058,8 @@ function ChartCard({
           color: colour, lineWidth: widthOf(s), lineStyle: penOf(s),
           // Percent of the rebase, not a price: the axis says so.
           priceFormat: { type: "percent" },
+          // A line of one point (its base is the newest bar) draws as a few-pixel dash: show the point (ON-16).
+          pointMarkersVisible: data.length === 1,
           ...onScale(s.side), ...annotation(),
         }, data);
       }
@@ -2425,10 +2431,11 @@ function ChartCard({
   const zoomTo = (chart: IChartApi, asked: { from: number; to: number }) => {
     const chip = presetFor(live.current.state.range);
     const bars = live.current.candles;
-    const custom = chip === null || chip === "Custom";
-    // On bars of a day or longer a Custom end inside a bar means that bar, not the next one (ON-15b).
-    const resolved = custom ? snapToBars(asked, bars, live.current.intervalSeconds, live.current.calendar?.timezone) : asked;
-    const base = custom ? resolved.from
+    // On bars of a day or longer an end inside a bar means that bar, not the next one (ON-15b) -- a chip's too: read on
+    // the exchange clock a daily bar stamped 00:00 UTC is the evening before, so 1m skipped its first day (ON-16).
+    // Intraday ranges come back as they were, and a chip's then opens on the first bar of its first day.
+    const resolved = snapToBars(asked, bars, live.current.intervalSeconds, live.current.calendar?.timezone);
+    const base = chip === null || chip === "Custom" || live.current.intervalSeconds >= 86_400 ? resolved.from
       : wholeDayFrom(resolved.from, bars.map((c) => c.time), live.current.calendar?.timezone);
     // A range clipped to the bar budget starts its zoom at the first bar fetched.
     const first = live.current.clippedTo === undefined ? undefined : bars[0]?.time;
