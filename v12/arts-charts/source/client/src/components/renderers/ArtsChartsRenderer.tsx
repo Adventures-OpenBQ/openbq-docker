@@ -109,9 +109,6 @@ const LIVE_POLL_MS = 5_000;
 /** When a US symbol's answer came without the stack's calendar, the one more ask for it (ON-13 m2): the server's
  * calendar fetch outlives its 2 s answer deadline and is cached when it lands. */
 const CALENDAR_REASK_MS = 10_000;
-/** The other view that frees an armed fixed edge before the newest-bar view arrives (ON-17 re-review 2): the clamp
- * of the old view is the first; a zoom not landed by the third is not coming. */
-const ARMED_EVENTS = 3;
 
 /** Below this card width the range chips collapse and the legend drops Vol (spec §15 criterion 10). */
 const NARROW_WIDTH = 540;
@@ -2432,37 +2429,76 @@ function ChartCard({
   // that hour, not that day. Read off `live`, so the three effects' dependency
   // lists stay what they were.
   /**
-   * The edge fixed for a view of the newest bar alone (ON-17): "armed" from the zoom until that view is first seen,
-   * then "on". Armed, other views do not free it -- on the next frame the library first clamps the OLD view to the
-   * fixed edge and reports that, and only then applies the zoom (re-review 2, I1) -- but only ARMED_EVENTS of them, so
-   * a zoom that never arrives cannot leave the edge fixed.
+   * The edge fixed for a view of the newest bar alone (ON-17): "armed" from the zoom until the frame after the zoom's
+   * own frame (5.0.8 applies a zoom on the next frame, first clamping the OLD view to the fixed edge and reporting
+   * that -- re-review 2, I1), then "on" if the view is the newest bar alone and free if not (ON-18). Read off the view
+   * itself, so a re-zoom to the same view, which fires no event, is "on" too. Once on, any other view frees it.
    */
-  const pinned = useRef<{ state: "off" | "armed" | "on"; skipped: number }>({ state: "off", skipped: 0 });
-  const pinEdge = (on: boolean) => {
-    pinned.current = { state: on ? "armed" : "off", skipped: 0 };
-    for (const p of panels.current) p.chart.timeScale().applyOptions({ fixRightEdge: on });
+  const pinned = useRef<"off" | "armed" | "on">("off");
+  const pinFrame = useRef(0);
+  /** Whether panel 1 shows the newest bar alone; whole bar indexes within a hundredth, for the library's float noise. */
+  const newestAlone = (r: { from: number; to: number } | null): boolean => {
+    const last = live.current.candles.at(-1);
+    const at = last === undefined ? null : panels.current[0]?.chart.timeScale().timeToIndex(last.time as never, false) ?? null;
+    return r !== null && at !== null && Math.abs(r.from - at) < 0.01 && Math.abs(r.to - at) < 0.01;
   };
-  // Once seen, any view but the newest bar alone -- a pan, a wheel zoom -- frees the edge (ON-17 review m1). Judged
-  // from the view itself: a streamed bar moves it onto the new newest bar, which keeps it (re-review 1). Panel 1 alone
-  // hears every change: the host mirrors the others onto it.
+  const pinEdge = (on: boolean) => {
+    cancelAnimationFrame(pinFrame.current);
+    pinned.current = on ? "armed" : "off";
+    for (const p of panels.current) p.chart.timeScale().applyOptions({ fixRightEdge: on });
+    if (!on) return;
+    pinFrame.current = requestAnimationFrame(() => {
+      pinFrame.current = requestAnimationFrame(() => {
+        pinFrame.current = 0;
+        if (pinned.current !== "armed") return;
+        if (newestAlone(panels.current[0]?.chart.timeScale().getVisibleLogicalRange() ?? null)) pinned.current = "on";
+        else pinEdge(false);
+      });
+    });
+  };
+  // Once on, any view but the newest bar alone -- a pan, a wheel zoom -- frees the edge (ON-17 review m1); a streamed
+  // bar moves the view onto the new newest bar, which keeps it (re-review 1). Panel 1 alone hears every change: the
+  // host mirrors the others onto it.
   useEffect(() => {
     const scale = panels.current[0]?.chart.timeScale();
     if (scale === undefined) return;
-    const moved = (r: { from: number; to: number } | null) => {
-      const pin = pinned.current;
-      if (pin.state === "off") return;
-      const last = live.current.candles.at(-1);
-      const at = last === undefined ? null : scale.timeToIndex(last.time as never, false);
-      // Whole bar indexes within a hundredth: the library's width / spacing arithmetic leaves float noise.
-      const on = (x: number) => at !== null && Math.abs(x - at) < 0.01;
-      if (r !== null && on(r.from) && on(r.to)) pin.state = "on";
-      else if (pin.state === "on" || ++pin.skipped >= ARMED_EVENTS) pinEdge(false);
-    };
+    const moved = (r: { from: number; to: number } | null) => { if (pinned.current === "on" && !newestAlone(r)) pinEdge(false); };
     scale.subscribeVisibleLogicalRangeChange(moved);
     return () => {
       scale.unsubscribeVisibleLogicalRangeChange(moved);
       // A rebuild's charts start with the edge free, and an unmounted card has none.
-      pinned.current = { state: "off", skipped: 0 };
+      cancelAnimationFrame(pinFrame.current);
+      pinned.current = "off";
+    };
+  }, [chartEpoch]);
+  /**
+   * The dates of the first and last bar on screen, `YYYY-MM-DD|YYYY-MM-DD`; null until panel 1 first reports its view
+   * (ON-18). The footer names these, so it follows a drag, a wheel zoom or an axis reset as well as a chip. Read once a
+   * frame, and held as text: a drag across bars of the same days re-renders nothing.
+   */
+  const [viewDays, setViewDays] = useState<string | null>(null);
+  useEffect(() => {
+    const scale = panels.current[0]?.chart.timeScale();
+    if (scale === undefined) return;
+    let latest: { from: unknown; to: unknown } | null = null;
+    let frame = 0;
+    // A bar of a day or longer by its own date (a UTC midnight); an intraday bar by its date on the exchange's clock.
+    const dayOf = (t: number) => live.current.intervalSeconds >= 86_400
+      ? new Date(barDay(t) * 1000).toISOString().slice(0, 10)
+      : new Date(t * 1000).toLocaleDateString("en-CA", { timeZone: live.current.calendar?.timezone });
+    const changed = (r: { from: unknown; to: unknown } | null) => {
+      latest = r;
+      if (frame !== 0) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        setViewDays(latest === null ? null : `${dayOf(Number(latest.from))}|${dayOf(Number(latest.to))}`);
+      });
+    };
+    scale.subscribeVisibleTimeRangeChange(changed);
+    return () => {
+      cancelAnimationFrame(frame);
+      scale.unsubscribeVisibleTimeRangeChange(changed);
+      setViewDays(null);
     };
   }, [chartEpoch]);
   const zoomTo = (chart: IChartApi, asked: { from: number; to: number }) => {
@@ -4055,13 +4091,17 @@ function ChartCard({
   // resolved the same way every reader of it resolves it, the session and the
   // exchange. Built here because the renderer is what knows all four; the text
   // itself is a pure function so it is tested without a chart.
+  // The view's bars once panel 1 has reported them (ON-18); until then a chip's bars by their own dates (UTC
+  // midnights), and anything else as the range's instants on the exchange's clock.
+  const dayAt = (d: string) => Date.parse(`${d}T00:00:00Z`) / 1000;
+  const [viewFrom, viewTo] = viewDays?.split("|") ?? [];
   const summary = chartSummary({
     interval,
-    // The shown bars by their own dates, which are UTC midnights; anything else as the range's instants on the exchange's clock.
-    range: shownBars === null ? resolvedRange : { from: barDay(shownBars.from), to: barDay(shownBars.to) },
+    range: viewDays !== null ? { from: dayAt(viewFrom), to: dayAt(viewTo) }
+      : shownBars === null ? resolvedRange : { from: barDay(shownBars.from), to: barDay(shownBars.to) },
     session: sessionMode,
     exchange,
-    timeZone: shownBars === null ? zone : "UTC",
+    timeZone: viewDays === null && shownBars === null ? zone : "UTC",
   });
 
   // The card's regions (spec §3), top to bottom: the command strip
