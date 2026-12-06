@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: BUSL-1.1
 import { useEffect, useId, useRef, useState, type MutableRefObject, type ReactNode } from "react";
 import { getHost } from "../../../host";
-import { loopText, scaleOrder, type PanelDef , overlapRects} from "../../../lib/chart/panels";
+import { loopText, scaleOrder, stackOrder, type PanelDef , overlapRects} from "../../../lib/chart/panels";
 import { movePanel, panelLabel, removePanel, seriesLabel, widen } from "../../../lib/chart/series";
 import type { CatalogEntry } from "../../../lib/chart/studyExpression";
 import { layoutFromCard } from "../../../lib/chart/layouts";
@@ -181,6 +181,8 @@ export function LayoutEditor({
   // The draft, folded fresh each render from the LIVE series -- so a series
   // added on the Series tab appears here and is remapped by OK (D11).
   const draft = applyOps(ops, panels, series);
+  // A drag re-stacks a stack and only renumbers anything else (movePanel); the grip and the note say which (ON-14).
+  const stack = stackOrder(draft.panels);
   const dirty = ops.length > 0;
   const draftCycles = scaleOrder(draft.panels).cycles;
   const at = Math.min(selected, draft.panels.length - 1);
@@ -220,6 +222,7 @@ export function LayoutEditor({
 
   const addField = (def: PanelDef): void => setOps((prev) => [...prev, { kind: "field", index: at, def }]);
   const addPanel = (): void => { setOps((prev) => [...prev, { kind: "add" }]); setSelected(draft.panels.length); };
+  const grips = useRef<(HTMLButtonElement | null)[]>([]);
   const moveTo = (from: number, to: number): void => {
     if (from === to || to < 0 || to >= draft.panels.length) return;
     setOps((prev) => [...prev, { kind: "move", from, to }]);
@@ -429,18 +432,24 @@ export function LayoutEditor({
                 onDragOver={(e) => { if (dragFrom !== null) e.preventDefault(); }}
                 onDrop={() => { if (dragFrom !== null) { moveTo(dragFrom, i); setDragFrom(null); } }}
               >
-                {/* The grip: drag to renumber, Alt+↑/↓ from the keyboard; a panel keeps its coordinates (D5, ON-9 D7). */}
+                {/* The grip: drag to move, Alt+↑/↓ from the keyboard; the chart draws a stack in this order (D7, ON-14).
+                    Rows are keyed by index, so focus is moved to the grip at the new index: it followed the index
+                    before, and a second Alt+↓ moved the panel back. */}
                 <button
                   type="button"
                   className="chart-layout-grip"
-                  aria-label={`Renumber P${i + 1}`}
+                  aria-label={`${stack === null ? "Renumber" : "Move"} P${i + 1}`}
+                  ref={(el) => { grips.current[i] = el; }}
                   draggable
                   onDragStart={() => setDragFrom(i)}
                   onDragEnd={() => setDragFrom(null)}
                   onKeyDown={(e) => {
                     if (!e.altKey) return;
-                    if (e.key === "ArrowUp") { e.preventDefault(); moveTo(i, i - 1); }
-                    if (e.key === "ArrowDown") { e.preventDefault(); moveTo(i, i + 1); }
+                    const to = e.key === "ArrowUp" ? i - 1 : e.key === "ArrowDown" ? i + 1 : null;
+                    if (to === null) return;
+                    e.preventDefault();
+                    moveTo(i, to);
+                    grips.current[to]?.focus();
                   }}
                 >
                   ⋮⋮
@@ -534,7 +543,12 @@ export function LayoutEditor({
             <span aria-hidden="true">+ </span>Add panel
           </button>
           {/* The two structure notes below Add panel (spec 2026-09-25, J5). */}
-          <p className="chart-layout-structure-note">Select a panel to edit its parameters. Dragging a grip renumbers panels; where a panel is drawn is set by its Dimensions.</p>
+          <p className="chart-layout-structure-note">
+            {stack === null
+              ? "Select a panel to edit its parameters. Dragging a grip renumbers a panel: side-by-side and overlapping panels keep their place on the chart."
+              : "Select a panel to edit its parameters. Dragging a grip moves a panel: stacked panels are drawn in this order, each keeping its height."}
+            {stack !== null && stack.some((v, k) => v !== k) && " This stack is drawn in a different order from this list; the first drag redraws it in list order."}
+          </p>
           <p className="chart-layout-structure-note">Panel links and series assignments follow the same panel when its number changes.</p>
           {/* The reorder keyboard hint (reference 06). It sits here rather than
               in the reference's middle column because J5 folded that column --
@@ -543,7 +557,7 @@ export function LayoutEditor({
               entirely, which Task 3's review caught: the grips are operable from
               the keyboard and nothing said so. Relocated beside the grips it
               describes (Task 3 review, 2026-09-26). */}
-          <p className="chart-layout-structure-note">Drag the grip to renumber. Keyboard: Alt + ↑ / ↓.</p>
+          <p className="chart-layout-structure-note">Drag the grip to move. Keyboard: Alt + ↑ / ↓.</p>
           {draftCycles.length > 0 && (
             <p className="chart-popover-error">panel links: circular ({draftCycles.map(loopText).join(", ")})</p>
           )}
@@ -586,7 +600,7 @@ export function LayoutEditor({
               {/* The Panels detail opens with a section heading (spec 2026-09-25,
                   J5, reference 06), above the reorder note. */}
               <h3 className="chart-layout-section">Panel configuration</h3>
-              <p className="chart-layout-note">Dragging a grip renumbers panels. These coordinates set where this panel is drawn.</p>
+              <p className="chart-layout-note">Dragging a grip re-stacks the panels in the list order. These coordinates set where this panel is drawn.</p>
               {draft.panels[at] !== undefined && (
                 <PanelFields
                   key={at}

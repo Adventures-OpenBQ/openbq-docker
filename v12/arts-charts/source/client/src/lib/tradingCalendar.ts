@@ -38,6 +38,8 @@ export type ExchangeCalendar = {
   holidays: Record<string, HolidayEntry>;
   years: number[];
   source: CalendarSource;
+  /** Years read from the bundled file under a backend calendar (ON-13): they still warn as the bundled file does. */
+  bundledYears?: number[];
 };
 
 export type ExchangeHours = { name: string; timezone: string; open: string; close: string };
@@ -210,6 +212,30 @@ export function bundledCalendar(code: string): ExchangeCalendar | null {
   return code === DEFAULT_EXCHANGE ? normalizeCalendar(nyse, code, BUNDLED_YEARS, "bundled") : null;
 }
 
+/**
+ * The card's calendar from the stack's (ON-13): `raw` is symbol_meta's `calendar`, the trading route's envelope
+ * with the years it covers beside `data`. Those years are the stack's; any other year is read as before (the bundled
+ * file, else weekdays), and so is everything when there is no usable answer. Times the stack does not carry (pre-
+ * market, after hours) stay the old calendar's.
+ */
+export function answeredCalendar(raw: unknown, code: string): ExchangeCalendar {
+  const base = bundledCalendar(code) ?? weekdayCalendar(code);
+  const years = isRecord(raw) && Array.isArray(raw.years)
+    ? raw.years.filter((y): y is number => Number.isInteger(y) && inCalendarRange(y))
+    : [];
+  const answered = years.length > 0 ? normalizeCalendar(raw, code, years, "backend") : null;
+  if (answered === null) return base;
+  const kept = Object.entries(base.holidays).filter(([date]) => !years.includes(Number(date.slice(0, 4))));
+  const bundledYears = base.source === "bundled" ? base.years.filter((y) => !years.includes(y)) : [];
+  return {
+    ...answered,
+    ...(bundledYears.length > 0 ? { bundledYears } : {}),
+    session: { ...base.session, ...answered.session },
+    holidays: { ...Object.fromEntries(kept), ...answered.holidays },
+    years: [...new Set([...answered.years, ...base.years])].sort((a, b) => a - b),
+  };
+}
+
 /** Two years of one exchange as one calendar; `base` keeps its hours and zone. */
 export function mergeCalendars(base: ExchangeCalendar, more: ExchangeCalendar): ExchangeCalendar {
   return {
@@ -238,7 +264,7 @@ function consult(cal: ExchangeCalendar, date: CalendarDate, trace: CalendarTrace
     trace.reason ??= `No trading calendar for ${cal.code} on this backend; weekdays only`;
     return;
   }
-  if (cal.source === "bundled") {
+  if (cal.source === "bundled" || cal.bundledYears?.includes(date.year)) {
     trace.fallback = true;
     trace.reason ??= `No trading calendar for ${cal.code} on this backend; using the bundled NYSE calendar`;
   }

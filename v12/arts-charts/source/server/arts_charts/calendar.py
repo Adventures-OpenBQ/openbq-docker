@@ -61,6 +61,8 @@ class ExchangeCalendar:
         self._auth, self._transport, self._clock = auth, transport, clock
         #: (mic, year) -> (Year or None, when to ask again)
         self._cache: dict[tuple[str, int], tuple[Year | None, float]] = {}
+        #: (mic, year) -> the route's answer as it came, for a card (envelope)
+        self._bodies: dict[tuple[str, int], dict] = {}
         self._inflight: dict[tuple[str, int], asyncio.Task] = {}
 
     def get(self, mic: str, year: int) -> Year | None:
@@ -92,15 +94,31 @@ class ExchangeCalendar:
                 response = await client.get(self._url, params={"exchange": mic, "year": year})
             if response.status_code == 404:
                 self._cache[key] = (None, now + KEEP)
+                self._bodies.pop(key, None)
                 return
             response.raise_for_status()
-            self._cache[key] = (_parse(response.json()), now + KEEP)
+            body = response.json()
+            self._cache[key] = (_parse(body), now + KEEP)
+            self._bodies[key] = body
         except Exception as exc:  # noqa: BLE001 - any failure is an outage, never a chart failure
             # The class name only: an httpx message can carry the URL.
             status = exc.response.status_code if isinstance(exc, httpx.HTTPStatusError) else None
             log.warning("calendar %s %s unavailable (%s%s); retrying in 5 minutes", mic, year,
                         type(exc).__name__, f" {status}" if status else "")
             self._cache[key] = (previous, now + RETRY)
+
+    def envelope(self, mic: str, years: list[int]) -> dict | None:
+        """The loaded years among `years` as one answer in the route's own shape -- the client's
+        normalizeCalendar reads it -- with the years it covers beside `data`. Zone and hours are the
+        first loaded year's; holidays are every loaded year's. None when none is loaded. Never does I/O."""
+        loaded = [y for y in years if (mic, y) in self._bodies]
+        if not loaded:
+            return None
+        head = self._bodies[(mic, loaded[0])]["data"]
+        data = {k: head[k] for k in ("Name", "Timezone", "TradingHours") if k in head}
+        data["ExchangeHolidays"] = {day: entry for y in loaded
+                                    for day, entry in self._bodies[(mic, y)]["data"]["ExchangeHolidays"].items()}
+        return {"data": data, "years": loaded}
 
     async def load_around(self, mic: str, now: datetime) -> None:
         """The years either side of `now`: what an offset, a look-back or a bar can reach.

@@ -4,7 +4,7 @@ import type { ArtsChartsHost } from "../src";
 import type { Anchor, AnchorName, Expression, Unit } from "../src/host/dates";
 import { literalDates } from "../src/host/literalDates";
 import { wireDatetime } from "../src/lib/dates";
-import { addBusinessDays, nextOpen, sessionOpen } from "../src/lib/tradingCalendar";
+import { addBusinessDays, prevOpen, sessionOpen } from "../src/lib/tradingCalendar";
 
 /**
  * The plugin's date grammar (ON-3 T1): exactly the notations the chart's own UI suggests, with the meanings the host
@@ -18,9 +18,9 @@ import { addBusinessDays, nextOpen, sessionOpen } from "../src/lib/tradingCalend
  *   unit   := min | h | d | bd | w | m | mo | M          -- m, mo and M are months; minutes are min
  *
  * `T`, `today` and `now` are this instant; `S`/`E` the card's window and `earliest`/`latest` its loaded bars;
- * `session_open` is today's regular open, or the next one when the exchange is closed today; `Q<n>` is the start of
- * the quarter n quarters from this one; `bd` steps the exchange's trading days; `@HH:MM` is that wall time on the
- * resolved date, applied last. A literal ISO date, and `OBS-n` (which only the server can count), stay literalDates'.
+ * `session_open` is the open of the most recent session that has opened (today's once past, else the previous trading
+ * day's), never a future instant; `Q<n>` is the start of the quarter n quarters from this one; `bd` steps the
+ * exchange's trading days; `@HH:MM` is that wall time on the resolved date, applied last. A literal ISO date, and `OBS-n` (which only the server can count), stay literalDates'.
  * Anything else is not an expression, so the chart shows its existing "not a date" / "does not resolve" note.
  */
 const ATOM = /^(now|today|T|S|E|earliest|latest|session_open|Q[+-]?\d{1,3})(?:([+-])(\d{1,4})(min|mo|bd|h|d|w|m|M))?(?:@(\d{2}):(\d{2}))?$/;
@@ -59,8 +59,12 @@ const resolveExpression: ArtsChartsHost["dates"]["resolveExpression"] = (value, 
   } else if (anchor.name === "session_open") {
     const cal = ctx?.calendar;
     if (cal === undefined) return null;
+    // The most recent session that has opened, holidays included; never a future instant (ON-13: on a Sunday it
+    // was Monday's open, so a range to it ended in the future and Performance drew nothing).
     const there = fromDate(now, cal.timezone);
-    time = sessionOpen(cal, nextOpen(cal, new CalendarDate(there.year, there.month, there.day)));
+    const day = prevOpen(cal, new CalendarDate(there.year, there.month, there.day));
+    const opened = sessionOpen(cal, day);
+    time = opened.compare(there) <= 0 ? opened : sessionOpen(cal, prevOpen(cal, day.subtract({ days: 1 })));
   } else {
     const at = ({ now, T: now, S: ctx?.start, E: ctx?.end, earliest: ctx?.bounds?.min, latest: ctx?.bounds?.max } as Record<string, Date | undefined>)[anchor.name];
     time = at === undefined ? null : fromDate(at, z);

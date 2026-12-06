@@ -13,7 +13,7 @@
  */
 import type { ChartCardState, Series, SeriesType, StudyInstance } from "../types";
 import { indicatorsParam, type AnchorResolver } from "./indicatorsParam";
-import { DEFAULT_PANELS_TEXT, encodePanels, parsePanels, type PanelDef } from "./panels";
+import { DEFAULT_PANELS_TEXT, encodePanels, parsePanels, stackOrder, type PanelDef } from "./panels";
 import { expressionLabel, instanceFromParse, parseStudyExpression, type CatalogEntry, type ParseOptions } from "./studyExpression";
 import { isFillPattern, isPen } from "./pen";
 
@@ -278,7 +278,11 @@ export function migrateChart(
   // malformed row and reorders extras into canonical order, so running the
   // text through it when nothing changed would repair (silently, and with
   // `migrated: true` so it gets WRITTEN back) a row the user never touched.
-  return { series, panelsText: appended === 0 ? text : encodePanels(widen(panels, appended)), migrated: true };
+  if (appended === 0) return { series, panelsText: text, migrated: true };
+  const rows = widen(panels, appended);
+  // A default stack keeps one time axis, under its bottom pane; a saved layout's margins are the user's.
+  const axes = panelsText === undefined ? rows.map((p, i) => (i === rows.length - 1 ? p : { ...p, xmargin: 0 })) : rows;
+  return { series, panelsText: encodePanels(axes), migrated: true };
 }
 
 /** The pane a macro overlays on the price panel; every other pane gets one of its own. */
@@ -419,7 +423,8 @@ export function seriesFromMacro(
   }
   if (!converted) return null;
 
-  const base = parsePanels(panelsText).panels[0];
+  // The bottom panel's margins: it is the one that carries the time axis (P1 has none by default).
+  const base = parsePanels(panelsText).panels.at(-1);
   const weights = ordered.map(({ pane }) => (pane !== undefined && pane.height > 0 ? pane.height : 1));
   const total = weights.reduce((sum, weight) => sum + weight, 0);
   let top = 0;
@@ -637,11 +642,14 @@ export function removePanel(
 /**
  * Reorder panels: move panel `from` (0-based) to slot `to`, and keep every
  * reference and every series pointing at the panel it named before (spec
- * 2026-09-24, D5). The ORDER defines the displayed numbers, so a reorder
- * renumbers -- it does not re-lay-out: each panel object keeps its own
- * coordinates and only travels to a new position in the array, while the
- * references inside it and the series on it are rewritten through the new
- * numbering. This shares the field coverage removePanel established (C0): the
+ * 2026-09-24, D5). The ORDER defines the displayed numbers, and in a stack it
+ * is also the drawing order (user ruling D7, ON-14, reversing D5's "a reorder
+ * renumbers, each panel keeps its coordinates"): the panes are re-stacked top
+ * to bottom in the new order, each keeping its height, and a time axis that
+ * only the bottom pane had stays on the bottom pane. A layout that is not a
+ * stack (side by side, overlapping) has no list order to draw in, so there
+ * each panel keeps its coordinates as before. The references inside the
+ * panels and the series on them are rewritten through the new numbering. This shares the field coverage removePanel established (C0): the
  * two margin references, the xs/xe date-or-ref, and the ymin/ymax number-or-ref
  * -- a date STRING or a `$group:` name is not a reference and is left as written.
  *
@@ -680,10 +688,18 @@ export function movePanel(
   const mapMargin = (value: number | undefined): number | undefined =>
     value === undefined ? undefined : map(value);
 
+  // Geometry expressions name panels too (`P2B`, `P1/2`); they follow the numbering like a `{ ref }` does.
+  const mapExpr = (text: string | undefined): string | undefined =>
+    text === undefined ? undefined : text.replace(/([Pp])(\d+)/g, (_m, p: string, n: string) => `${p}${map(Number(n))}`);
+
   const remapped: PanelDef[] = order.map((oldIndex) => {
     const p = panels[oldIndex];
     return {
       ...p,
+      topExpr: mapExpr(p.topExpr),
+      leftExpr: mapExpr(p.leftExpr),
+      widthExpr: mapExpr(p.widthExpr),
+      heightExpr: mapExpr(p.heightExpr),
       xmarginRef: mapMargin(p.xmarginRef),
       ymarginRef: mapMargin(p.ymarginRef),
       xs: mapX(p.xs),
@@ -693,7 +709,19 @@ export function movePanel(
     };
   });
   const movedSeries = series.map((s) => ({ ...s, panel: map(s.panel) }));
-  return { panels: remapped, series: movedSeries };
+  const stack = stackOrder(panels);
+  if (stack === null) return { panels: remapped, series: movedSeries };
+  const bottom = stack[stack.length - 1];
+  const axisAtBottom = panels.every((p, i) => p.xmarginRef === undefined && (i === bottom || p.xmargin === 0));
+  let top = panels[stack[0]].top;
+  const restacked = remapped.map((p, k) => {
+    // The new tops are written as numbers: a kept top expression would put the panel back where it was.
+    const { topExpr: _stale, ...rest } = p;
+    const def = { ...rest, top: round2(top), ...(axisAtBottom ? { xmargin: k === remapped.length - 1 ? panels[bottom].xmargin : 0 } : {}) };
+    top += p.height;
+    return def;
+  });
+  return { panels: restacked, series: movedSeries };
 }
 
 /** The price drawings, for panelLabel's "Price" reading (spec 2026-09-24, D3). */

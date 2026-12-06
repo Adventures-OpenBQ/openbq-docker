@@ -96,7 +96,7 @@ export type PanelDef = {
 // library needs 62px to draw a two-decimal price such as `336.00`. At 56 an
 // ordinary equity chart fell back to one decimal out of the box.
 export const DEFAULT_PANELS_TEXT = `{
-  "P1": {"top": 0, "left": 0, "width": 100, "height": 70, "xmargin": 24, "ymargin": 64},
+  "P1": {"top": 0, "left": 0, "width": 100, "height": 70, "xmargin": 0, "ymargin": 64},
   "P2": {"top": 70, "left": 0, "width": 100, "height": 30, "xmargin": 24, "ymargin": 64}
 }`;
 
@@ -799,6 +799,17 @@ export const TIME_AXIS_PX = 28;
 export const MIN_STUDY_PLOT_PX = 48;
 
 /**
+ * A stack's panel indices top to bottom -- full-width panes, none overlapping the one above -- else null. A top is
+ * rounded to 2 decimals and a height need not be, so under 0.01 of overlap is rounding, not an overlap (ON-14 m1).
+ */
+export function stackOrder(panels: PanelDef[]): number[] | null {
+  const order = panels.map((_p, i) => i).sort((a, b) => panels[a].top - panels[b].top);
+  const stacked = panels.every((p) => p.left === 0 && p.width === 100)
+    && order.every((i, k) => k === 0 || panels[order[k - 1]].top + panels[order[k - 1]].height <= panels[i].top + 0.01);
+  return stacked ? order : null;
+}
+
+/**
  * A short card's panels, or any card where a pane as drawn would have under MIN_STUDY_PLOT_PX of
  * plot (layout defect, eight-card BDOBB dashboard): a full-width vertical stack
  * draws ONE time axis, under its bottom pane, instead of one per pane. Each study pane gets its
@@ -814,10 +825,8 @@ export function fitPanels(panels: PanelDef[], bodyH: number, short: boolean, mai
   // A card that is not short is left as drawn unless a pane would be an unreadable strip.
   const thin = panels.some((p) => (p.height / 100) * bodyH - (p.xmargin > 0 ? TIME_AXIS_PX : 0) < MIN_STUDY_PLOT_PX);
   if (!short && !thin) return same;
-  const order = panels.map((_p, i) => i).sort((a, b) => panels[a].top - panels[b].top);
-  const stacked = panels.every((p) => p.left === 0 && p.width === 100)
-    && order.every((i, k) => k === 0 || panels[order[k - 1]].top + panels[order[k - 1]].height <= panels[i].top + 1e-6);
-  if (!stacked) return same;
+  const order = stackOrder(panels);
+  if (order === null) return same;
   const axis = panels.some((p) => p.xmargin > 0) ? TIME_AXIS_PX : 0;
   const xmargin = Math.max(...panels.map((p) => p.xmargin));
   // The price pane: the card's price drawing (pricePanel), wherever it sits; with none (or an index out of range), the top one.

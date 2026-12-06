@@ -13,11 +13,15 @@ from __future__ import annotations
 import asyncio
 import json
 import re
+from datetime import datetime, timedelta, timezone
+from typing import Callable
+from zoneinfo import ZoneInfo
 
 import httpx
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import Response
 
+from arts_charts.calendar import XNYS, ExchangeCalendar
 from arts_charts.classify import UNSUPPORTED, classify
 from arts_charts.live_grid import LiveGridBars
 
@@ -34,10 +38,29 @@ def _refuse(code: str, message: str):
     raise HTTPException(400, {"code": code, "message": message})
 
 
-def query_router(api: httpx.AsyncClient, live: LiveGridBars | None = None) -> APIRouter:
+def query_router(api: httpx.AsyncClient, live: LiveGridBars | None = None,
+                 calendar: ExchangeCalendar | None = None,
+                 now: Callable[[], datetime] | None = None) -> APIRouter:
     """POST /series over `api`, an in-process client of the app that serves the GET reads;
-    `live` adds live-grid's name and logo to symbol_meta."""
+    `live` adds live-grid's name and logo to symbol_meta, `calendar` a US equity's exchange
+    and its business-day calendar (the stack's, for the years either side of `now`)."""
     router = APIRouter()
+    clock = now or (lambda: datetime.now(timezone.utc))
+
+    async def exchange_calendar() -> dict:
+        """XNYS's calendar as the card reads it, or {} -- a calendar failure costs the card nothing else."""
+        if calendar is None:
+            return {}
+        try:
+            # The exchange's own date, not UTC's: from 19:00 New York on December 31 the UTC year has turned.
+            today = clock().astimezone(ZoneInfo("America/New_York")).date()
+            # With the year a default card's oldest bar falls in (the bars route defaults to a year back).
+            years = sorted({today.year - 1, today.year, today.year + 1, (today - timedelta(days=365)).year})
+            await asyncio.wait_for(asyncio.gather(*(calendar.load(XNYS, y) for y in years)), NAME_LOGO_DEADLINE)
+            body = calendar.envelope(XNYS, years)
+        except Exception:  # noqa: BLE001
+            return {}
+        return {} if body is None else {"exchange": XNYS, "calendar": body}
 
     @router.post("/series")
     async def query(request: Request) -> Response:
@@ -61,16 +84,29 @@ def query_router(api: httpx.AsyncClient, live: LiveGridBars | None = None) -> AP
                 # classifier is the only source this server has. The header's name and logo are
                 # live-grid's, when it is configured and answers.
                 symbols = [s.strip().upper() for s in args.get("symbol", "").split(",") if s.strip()]
-                try:  # the name and logo are decoration: no failure there may cost the card its exchange
-                    shown = (await asyncio.wait_for(live.meta(symbols), NAME_LOGO_DEADLINE)
-                             if live is not None and symbols else {})
-                except Exception:  # noqa: BLE001
-                    shown = {}
                 # A Yahoo-style future or FX pair (ES=F, EURUSD=X) trades round the clock: no asset,
                 # so no XNYS session cuts it. An index (^GSPC) keeps "us": XNYS hours and holidays.
-                rows = [{"symbol": s, **({} if "=" in s or (a := classify(s)) == UNSUPPORTED
-                                         else {"asset": a}), **shown.get(s, {})}
-                        for s in symbols]
+                assets = [(s, None if "=" in s or (a := classify(s)) == UNSUPPORTED else a) for s in symbols]
+
+                async def names() -> dict:
+                    try:  # the name and logo are decoration: no failure there may cost the card its exchange
+                        return (await asyncio.wait_for(live.meta(symbols), NAME_LOGO_DEADLINE)
+                                if live is not None and symbols else {})
+                    except Exception:  # noqa: BLE001
+                        return {}
+
+                async def none() -> dict:
+                    return {}
+
+                # Side by side: the answer waits one short deadline at most for both.
+                shown, cal = await asyncio.gather(
+                    names(), exchange_calendar() if any(a == "us" for _, a in assets) else none())
+                # The calendar rides once per answer, on its exchange's first row; later rows name the exchange.
+                first_us = next((i for i, (_, a) in enumerate(assets) if a == "us"), None)
+                rows = [{"symbol": s, **({} if a is None else {"asset": a}),
+                         **((cal if i == first_us else {k: v for k, v in cal.items() if k != "calendar"})
+                            if a == "us" else {}), **shown.get(s, {})}
+                        for i, (s, a) in enumerate(assets)]
                 return Response(json.dumps(rows), media_type="application/json")
             if not isinstance(op, str) or not (op in ROUTED or SAVED_CHART.fullmatch(op)):
                 _refuse("unknown_op", "op is one of ta_registry, ta_snapshot, series, symbol_meta,"

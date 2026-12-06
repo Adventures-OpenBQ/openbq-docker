@@ -50,6 +50,7 @@ import { chartTimeLabels, createTimeScaleBehavior } from "../../lib/chartTime";
 import { chartTheme, readChartTokens, withAlpha } from "../../lib/chart/createChartTheme";
 import { formatClock, formatDelta, formatPrice, priceDecimals } from "../../lib/chart/formats";
 import { READ_DEADLINE_MS, withDeadline } from "../../lib/deadline";
+import { awaitRetry, backendAnswered } from "../../lib/sharedRetry";
 import { chartSummary } from "../../lib/chart/summary";
 import { buildChartSpec, parseChartSpec, specJson } from "../../lib/chart/chartSpec";
 import { DEFAULT_PANELS_TEXT, edgeMargins, encodePanels, parsePanels, scaleOrder } from "../../lib/chart/panels";
@@ -71,7 +72,7 @@ import { sessionBars } from "../../lib/chart/sessionFilter";
 import { liveCandles, liveNote, streamOnGrid, volumeNote } from "../../lib/chart/liveBars";
 import { studySocketUrl } from "../../lib/chartServer";
 import { parseDate } from "@internationalized/date";
-import { bundledCalendar, isOpen, weekdayCalendar } from "../../lib/tradingCalendar";
+import { answeredCalendar, isOpen } from "../../lib/tradingCalendar";
 import { snapToBar } from "../../lib/chart/magnet";
 import { measureBetween } from "../../lib/chart/measure";
 import { heroDelta } from "../../lib/chart/priceDelta";
@@ -105,9 +106,9 @@ const studyPoint = keptPoints((point: StudyPoint) => ({ time: point.time, value:
 const NO_TOOLS: ChartTool[] = [];
 /** A live card's /series poll: the chart server reuses live-grid's tape for 5 s (step 1 ruling 6). */
 const LIVE_POLL_MS = 5_000;
-/** A failed symbol_meta read is asked again after this, doubling to the max (ON-11 N1). */
-const META_RETRY_MS = 2_000;
-const META_RETRY_MAX_MS = 60_000;
+/** When a US symbol's answer came without the stack's calendar, the one more ask for it (ON-13 m2): the server's
+ * calendar fetch outlives its 2 s answer deadline and is cached when it lands. */
+const CALENDAR_REASK_MS = 10_000;
 
 /** Below this card width the range chips collapse and the legend drops Vol (spec §15 criterion 10). */
 const NARROW_WIDTH = 540;
@@ -517,7 +518,11 @@ function ChartCard({
   // `symbol` (the final review's I3) is the symbol the row answered FOR: a
   // switch must not let the previous symbol's asset class drive the new
   // symbol's first connection (AAPL's XNYS on a BTC-USD card, one fetch long).
-  const [meta, setMeta] = useState<{ symbol: string; name: string | null; logoUrl: string | null; asset?: AssetClass } | null>(null);
+  const [meta, setMeta] = useState<{
+    symbol: string; name: string | null; logoUrl: string | null; asset?: AssetClass;
+    /** The stack's business-day calendar for `exchange`, as the answer carried it (ON-13). */
+    calendar?: { exchange: string; raw: string };
+  } | null>(null);
   // Bumped whenever the panels' charts are torn down and recreated (a theme
   // flip, a changed `panels` parameter). Every effect that touches a chart
   // keys on this, not just on its own data -- a rebuild does not touch the
@@ -586,14 +591,10 @@ function ChartCard({
   // toggle hides, no bar is filtered and the socket is not asked to filter.
   const intraday = intervalSeconds < 86400;
   // The symbol's exchange from its asset class, and that exchange's
-  // calendar -- hours, zone and the bundled NYSE holidays. `null` for
-  // crypto, forex and an unclassified symbol: no toggle, no `bd`, no
-  // `@open`/`@close`, and the clocks read the viewer's zone.
-  // ponytail: the bundled file or the weekday table, never the backend's
-  // calendar endpoint -- the v5 hook needs a datetime-typed widget param to
-  // hang its fetch on, and this widget declares none. Upgrade path: a
-  // synthetic param through useTradingCalendar once a backend serves a
-  // calendar this chart would read differently.
+  // calendar -- hours, zone and holidays: the stack's, carried on
+  // /symbol_meta's answer (ON-13), else the bundled NYSE file, else
+  // weekdays. `null` for crypto, forex and an unclassified symbol: no
+  // toggle, no `bd`, no `@open`/`@close`, and the clocks read the viewer's zone.
   // ponytail: `exchange` is null until /symbol_meta answers, so a card saved
   // with session: "regular" always connects once without session=regular and
   // once with it, not only the ones carrying an expression anchor. Upgrade
@@ -604,7 +605,13 @@ function ChartCard({
   // connect once on XNYS -- toggle, filter, `session=regular` and New York
   // anchors -- and only then drop them.
   const exchange = exchangeFor(meta?.symbol === symbol ? meta.asset : undefined, widget, dashboardExchange);
-  const calendar = useMemo(() => (exchange === null ? null : (bundledCalendar(exchange) ?? weekdayCalendar(exchange))), [exchange]);
+  // The stack's calendar when symbol_meta carried one for this exchange (ON-13), else the bundled file or weekdays;
+  // a later answer swaps it in.
+  const answeredRaw = meta?.symbol === symbol && meta.calendar?.exchange === exchange ? meta.calendar.raw : undefined;
+  const calendar = useMemo(
+    () => (exchange === null ? null : answeredCalendar(answeredRaw === undefined ? undefined : JSON.parse(answeredRaw), exchange)),
+    [exchange, answeredRaw],
+  );
   // The clock every chrome element reads: the exchange's when there is one,
   // else the viewer's (undefined, which is what Intl and the resolver take
   // for "local").
@@ -1352,12 +1359,20 @@ function ChartCard({
   // Through an outage the stream's last studies stay drawn, as its bars do, until a polled answer lands (ON-8 D2).
   const heldStudies = !streamStudies && polledPanes.length === 0 && streamView.studies !== null && studyUrl !== null && streamServes(studyParams, params);
   if (!streamStudies && polledPanes.length > 0 && streamView.studies !== null) supersededStudies.current = streamView.studies;
-  // Held bars and lines have no expiry (ON-8 D2, ON-3 T2): once the host gives up they are said to be stale, and since
-  // when -- the last moment this card saw the stream live (ON-10).
+  // Held bars and lines have no expiry (ON-8 D2, ON-3 T2): whenever the stream is not live they are said to be stale,
+  // and since when -- the last moment this card saw it live (ON-10), with the date when that was not today. Not only
+  // once closed: run 4 showed the host does not say closed within five minutes (ON-12).
   const lastLive = useRef<number | null>(null);
   if (streamView.state === "live") lastLive.current = Date.now();
-  if (streamView.state === "closed" && (heldStream || heldStudies) && lastLive.current !== null) {
-    rangeNotes.push(`Stream closed: showing data held from ${formatClock(lastLive.current / 1000, 60, zone)}`);
+  // The stream going live is evidence the backend is back: reads still backing off on it ask again soon (ON-12 O1a).
+  useEffect(() => { if (streamView.state === "live") backendAnswered(backend.id); }, [streamView.state, backend.id]);
+  if (streamView.state !== "live" && (heldStream || heldStudies) && lastLive.current !== null) {
+    const date = (ms: number, year?: "numeric") => new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year, timeZone: zone }).format(ms);
+    const since = lastLive.current;
+    const now = Date.now();
+    const sameYear = date(since, "numeric").slice(-4) === date(now, "numeric").slice(-4);
+    const when = date(since, "numeric") === date(now, "numeric") ? "" : `${sameYear ? date(since) : date(since, "numeric")} `;
+    rangeNotes.push(`Showing data held from ${when}${formatClock(since / 1000, 60, zone)}`);
   }
   const mainPanes = streamStudies || heldStudies ? streamView.studies! : polledPanes;
   /** list:1's panes, then each extra ticker's, tagged; an extra pane id is prefixed so its guides stay its own (plan R4). */
@@ -1606,36 +1621,47 @@ function ChartCard({
   useEffect(() => {
     if (symbol === "") { setMeta(null); return; }
     let current = true;
-    let retry: ReturnType<typeof setTimeout> | undefined;
-    const ask = async (delay: number) => {
-      try {
-        const payload = await withDeadline(() => fetchWidgetPath(backend, "symbol_meta", { symbol }),
-          `symbol_meta timed out after ${READ_DEADLINE_MS / 1000} s`);
-        if (!current) return; // a stale response must not decorate another symbol
-        const row = (Array.isArray(payload) ? payload : []).find((r) => typeof r === "object" && r !== null) as
-          { name?: unknown; logo_url?: unknown; asset?: unknown } | undefined;
-        const name = typeof row?.name === "string" && row.name !== "" ? row.name : null;
-        // "NA" is what forex and crypto answer for a symbol with no logo --
-        // the same literal the live grid's normaliseMeta folds to absent.
-        const logo = typeof row?.logo_url === "string" && row.logo_url !== "" && row.logo_url !== "NA" ? row.logo_url : null;
-        // The asset class (slice 4), only in the three spellings live-grid's
-        // classify writes; anything else is "unclassified" and gets no
-        // exchange rather than a guessed one.
-        const asset = row?.asset === "us" || row?.asset === "crypto" || row?.asset === "forex" ? row.asset : undefined;
-        setMeta(row === undefined ? null : { symbol, name, logoUrl: logo, asset });
-      } catch (err) {
-        if (!current) return;
-        // An answer already held for this symbol stays: a re-read (a new backend object) failing in an outage must not
-        // cost the card its exchange.
-        setMeta((held) => (held?.symbol === symbol ? held : null));
-        void logOnce(`symbol_meta:${widget.id}`, `symbol_meta unavailable: ${String(err)}`);
-        // Asked again until it answers (2 s, doubling to a minute): the exchange rides on it, so a card mounted in an
-        // outage kept no calendar for good -- a closed day's stub bar drawn last, its studies "—" (ON-11 N1).
-        retry = setTimeout(() => void ask(Math.min(delay * 2, META_RETRY_MAX_MS)), delay);
+    let leave = () => {};
+    let reask: ReturnType<typeof setTimeout> | undefined;
+    const read = () => withDeadline(() => fetchWidgetPath(backend, "symbol_meta", { symbol }),
+      `symbol_meta timed out after ${READ_DEADLINE_MS / 1000} s`);
+    const apply = (payload: unknown) => {
+      if (!current) return; // a stale response must not decorate another symbol
+      const row = (Array.isArray(payload) ? payload : []).find((r) => typeof r === "object" && r !== null) as
+        { name?: unknown; logo_url?: unknown; asset?: unknown } | undefined;
+      const name = typeof row?.name === "string" && row.name !== "" ? row.name : null;
+      // "NA" is what forex and crypto answer for a symbol with no logo --
+      // the same literal the live grid's normaliseMeta folds to absent.
+      const logo = typeof row?.logo_url === "string" && row.logo_url !== "" && row.logo_url !== "NA" ? row.logo_url : null;
+      // The asset class (slice 4), only in the three spellings live-grid's
+      // classify writes; anything else is "unclassified" and gets no
+      // exchange rather than a guessed one.
+      const asset = row?.asset === "us" || row?.asset === "crypto" || row?.asset === "forex" ? row.asset : undefined;
+      // The stack's calendar for the symbol's exchange (ON-13), kept as text: a re-read with the same calendar
+      // must not hand the card a new calendar object.
+      const answered = row as { exchange?: unknown; calendar?: unknown } | undefined;
+      const calendar = typeof answered?.exchange === "string" && typeof answered.calendar === "object" && answered.calendar !== null
+        ? { exchange: answered.exchange, raw: JSON.stringify(answered.calendar) } : undefined;
+      setMeta(row === undefined ? null : { symbol, name, logoUrl: logo, asset, ...(calendar ? { calendar } : {}) });
+      // A cold stack misses the calendar's short deadline while its fetch lands behind the answer (ON-13 m2): ask
+      // once more for a US symbol's calendar, then keep the bundled one.
+      if (asset === "us" && calendar === undefined && reask === undefined) {
+        reask = setTimeout(() => { void read().then(apply, () => {}); }, CALENDAR_REASK_MS);
       }
     };
-    void ask(META_RETRY_MS);
-    return () => { current = false; clearTimeout(retry); };
+    read().then(apply, (err: unknown) => {
+      if (!current) return;
+      // An answer already held for this symbol stays: a re-read (a new backend object) failing in an outage must not
+      // cost the card its exchange.
+      setMeta((held) => (held?.symbol === symbol ? held : null));
+      void logOnce(`symbol_meta:${widget.id}`, `symbol_meta unavailable: ${String(err)}`);
+      // Asked again until it answers (2 s, doubling to a minute): the exchange rides on it, so a card mounted in an
+      // outage kept no calendar for good -- a closed day's stub bar drawn last, its studies "—" (ON-11 N1). One
+      // read per backend and symbol however many cards wait, cut short when the backend answers elsewhere (ON-12).
+      leave = awaitRetry(`symbol_meta ${backend.id} ${symbol}`, backend.id,
+        () => read().then((payload) => ({ payload }), () => undefined), ({ payload }) => apply(payload));
+    });
+    return () => { current = false; leave(); clearTimeout(reask); };
     // Only widget.id is read below (for the log key); the object itself
     // would re-run this fetch on every unrelated widget-prop change.
   }, [backend, symbol, widget.id]);
@@ -3193,7 +3219,10 @@ function ChartCard({
    * Reads refs only, so it is keyed on nothing: the effects below can list
    * it without re-subscribing whenever a value it reads changes.
    */
-  const legendValues = useCallback((bar: Candle | null): LegendValues => {
+  // `resting`: no bar under the pointer, so each line reads its latest point at or before `bar` -- a just-opened bar has
+  // no study point yet, and the header read "—" beside a drawn line and a valued axis tag (ON-12 O2). Under the
+  // crosshair a line reads only its point at that bar: a study inside its warm-up has none.
+  const legendValues = useCallback((bar: Candle | null, resting = false): LegendValues => {
     const decimals = decimalsNow();
     // A series that matches an instance reads as the chip does -- the
     // expression, in the instance's colour -- so the legend and the strip
@@ -3204,6 +3233,16 @@ function ChartCard({
       source: liveSource, wireResolver: liveResolve,
     } = live.current;
     if (bar === null) return { bar, decimals, studies: [] };
+    // At rest only this bar's point or the previous bar's (a just-opened bar) is current; older is a line that stopped.
+    const at = live.current.candles.findIndex((c) => c.time === bar.time);
+    const previous = at > 0 ? live.current.candles[at - 1].time : bar.time;
+    const valueAt = (points: readonly { time: number; value: number | null }[]): number | null => {
+      if (!resting) return points.find((point) => point.time === bar.time)?.value ?? null;
+      for (let i = points.length - 1; i >= 0; i -= 1) {
+        if (points[i].time <= bar.time && points[i].value !== null) return points[i].time >= previous ? points[i].value : null;
+      }
+      return null;
+    };
     const byExpr = new Map(cardSeries.map((s) => [s.expr, s]));
     // Where each reading sits in the CARD's own order (the branch-end round,
     // finding 12): the socket's readings arrive in pane order and the
@@ -3233,7 +3272,7 @@ function ChartCard({
           color: card !== undefined && card.color !== ""
             ? card.color
             : (line.render.color as string | undefined) ?? liveTheme.drawings.study,
-          value: line.data.find((point) => point.time === bar.time)?.value ?? null,
+          value: valueAt(line.data),
           // The same fallback the line itself takes when nothing claims it.
           panel: card?.panel ?? 1,
           order: rank(card),
@@ -3251,7 +3290,7 @@ function ChartCard({
         key: s.id,
         label: liveLabels[s.id] ?? seriesLabel(s),
         color: s.color === "" ? liveTheme.drawings.study : s.color,
-        value: points.find((point) => point.time === bar.time)?.value ?? null,
+        value: valueAt(points),
         panel: s.panel,
         order: rank(s),
       });
@@ -3301,7 +3340,7 @@ function ChartCard({
   // the crosshair's, so only the legend re-renders -- candle pushes are
   // nowhere near per-pixel frequency, but the path is the same one.
   useEffect(() => {
-    legendSink.current?.(legendValues(candles.at(-1) ?? null));
+    legendSink.current?.(legendValues(candles.at(-1) ?? null, true));
     // `panes` too: a study arriving has to reach the resting legend, whose
     // values are read out of `live.current.panes` above. `studies` for the
     // same reason: a chip recoloured or relabelled in the editor has to
@@ -3319,10 +3358,9 @@ function ChartCard({
       // No point means the pointer left the plot; no time means it's over
       // the plot but off the loaded data. Either way, fall back to the last
       // bar rather than blank the legend.
-      const bar = param.point === undefined || param.time === undefined
-        ? (liveCandles.at(-1) ?? null)
-        : (liveCandles.find((c) => c.time === Number(param.time)) ?? liveCandles.at(-1) ?? null);
-      legendSink.current?.(legendValues(bar));
+      const off = param.point === undefined || param.time === undefined;
+      const under = off ? undefined : liveCandles.find((c) => c.time === Number(param.time));
+      legendSink.current?.(under === undefined ? legendValues(liveCandles.at(-1) ?? null, true) : legendValues(under));
       // The axis labels follow the same pointer. A time is pushed, not a
       // value: each label looks its own point up, so a series with no point
       // there (a study inside its warm-up) hides itself rather than being

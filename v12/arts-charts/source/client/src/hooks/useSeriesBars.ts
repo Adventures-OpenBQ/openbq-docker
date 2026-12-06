@@ -7,6 +7,7 @@ import { getSeries } from "../lib/chartServer";
 import { fetchWidgetPath } from "../lib/dataClient";
 import { READ_DEADLINE_MS, withDeadline } from "../lib/deadline";
 import { isRecord } from "../lib/isRecord";
+import { QUIET_MS, backendAnswered, nudgeDelay, onBackendAnswered } from "../lib/sharedRetry";
 import type { BackendConfig } from "../lib/types";
 import type { Candle, TickStatus } from "./useTickCache";
 
@@ -201,6 +202,8 @@ export function useSeriesBars({
         setMeta(parseMeta(payload));
         setError(null);
         setStatus("live");
+        // The chart server's answer too: it composes from this backend (ON-12 O1a).
+        backendAnswered(backendRef.current.id);
         return "used";
       } catch (err) {
         if (cancelled || id !== seq.current) return "dropped";
@@ -246,11 +249,26 @@ export function useSeriesBars({
     // A new base reads at once, unless a read is out (or, one-shot, already answered: poll checks): the old base's
     // backoff is dropped, or a failed timed read then the stream live waited out 60 s (ON-4 round 1, defect C's gap).
     retime.current = () => { nextAt = 0; tick(); if (!busy) void poll(); };
+    // The backend answering another read (or its stream going live) ends a backoff: asked again in a second or two,
+    // not after up to MAX_ERROR_POLL_MS (ON-12 O1a).
+    // Once per run of answers while failing, and not while a read is out: a read that fails for good beside answering
+    // ones was otherwise read at their rate (ON-12 fix round 1, I1). A run after a quiet spell -- the backend coming
+    // back -- nudges again (re-review 1), as sharedRetry's loops do.
+    let nudged: ReturnType<typeof setTimeout> | undefined;
+    let heard = -Infinity;
+    const stopNudge = onBackendAnswered(backend.id, () => {
+      if (failures === 0 || busy) return;
+      const fresh = Date.now() - heard >= QUIET_MS;
+      heard = Date.now();
+      if (fresh) nudged = setTimeout(() => { nextAt = 0; void poll(); }, nudgeDelay());
+    });
     void poll();
     tick();
     return () => {
       cancelled = true;
       clearInterval(timer);
+      clearTimeout(nudged);
+      stopNudge();
       retime.current = () => {};
     };
     // `backend` itself is deliberately NOT a dep: Connections can hand this

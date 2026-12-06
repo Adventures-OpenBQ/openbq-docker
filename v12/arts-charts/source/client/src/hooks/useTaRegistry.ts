@@ -7,6 +7,7 @@ import { withDeadline } from "../lib/deadline";
 import { logOnce } from "../lib/logger";
 import type { CatalogEntry } from "../lib/chart/studyExpression";
 import { sessionCache } from "../lib/sessionCache";
+import { __resetSharedRetryForTests, awaitRetry } from "../lib/sharedRetry";
 import type { BackendConfig } from "../lib/types";
 
 /**
@@ -19,10 +20,7 @@ const cache = sessionCache<CatalogEntry[]>();
 
 /** Backends whose answer was not a catalog: a definite "no registry", not asked again on a timer (ON-10). */
 const noRegistry = new Set<string>();
-/** Each backend's one retry loop: the cards waiting on it, told when it lands (ON-10). */
-const retrying = new Map<string, Set<() => void>>();
-
-export const __resetTaRegistryCacheForTests = () => { cache.reset(); noRegistry.clear(); retrying.clear(); };
+export const __resetTaRegistryCacheForTests = () => { cache.reset(); noRegistry.clear(); __resetSharedRetryForTests(); };
 
 export type TaRegistry = {
   catalog: CatalogEntry[];
@@ -91,11 +89,11 @@ export function useTaRegistry(backend: BackendConfig | undefined): TaRegistry {
   // A failed read is asked again, 2 s then doubling to a minute, while the card stays "unavailable": it was the
   // session's answer, so a card mounted in an outage placed its studies without the registry for good (ON-8 D5).
   const failed = hit === null && !noRegistry.has(key);
+  // One loop per backend (ON-10), re-joined with each new backend object so an edit is what it asks next (ON-12).
   useEffect(() => {
     if (!backend || !failed) return;
-    return awaitRetry(backend, () => setTick((n) => n + 1));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, failed]);
+    return awaitRetry(`ta_registry ${backend.id}`, backend.id, async () => (await retry(backend)) || undefined, () => setTick((n) => n + 1));
+  }, [backend, failed]);
   const catalog = hit ?? [];
   const status: TaRegistry["status"] = !backend ? "unavailable" : hit === undefined ? "loading" : hit === null ? "unavailable" : "ready";
   const lookup = (name: string): CatalogEntry | undefined =>
@@ -112,9 +110,6 @@ export function useTaRegistry(backend: BackendConfig | undefined): TaRegistry {
 
   return { catalog, lookup, status, refresh };
 }
-
-const RETRY_MS = 2_000;
-const MAX_RETRY_MS = 60_000;
 
 // A read that never settles is given up and lands as any failure does, "unavailable" (ON-5 S1).
 const read = (backend: BackendConfig) => withDeadline(() => fetchWidgetPath(backend, "ta_registry", {}), "ta_registry timed out after 30 s");
@@ -133,27 +128,6 @@ async function retry(backend: BackendConfig): Promise<boolean> {
   cache.drop(backend.id);
   await cache.getOrFetch(backend.id, async () => entries);
   return true;
-}
-
-/** Wait on the backend's one retry loop, starting it for the first card; the returned function stops waiting. */
-function awaitRetry(backend: BackendConfig, landed: () => void): () => void {
-  let waiting = retrying.get(backend.id);
-  if (waiting === undefined) {
-    const cards = new Set<() => void>();
-    waiting = cards;
-    retrying.set(backend.id, cards);
-    let delay = RETRY_MS;
-    const again = () => setTimeout(async () => {
-      if (cards.size === 0) { retrying.delete(backend.id); return; } // every card has gone
-      if (!(await retry(backend))) { delay = Math.min(delay * 2, MAX_RETRY_MS); again(); return; }
-      retrying.delete(backend.id);
-      cards.forEach((card) => card());
-    }, delay);
-    again();
-  }
-  const cards = waiting;
-  cards.add(landed);
-  return () => void cards.delete(landed);
 }
 
 /** One `ta_registry` fetch for `backend`, joined or served from the cache. */
