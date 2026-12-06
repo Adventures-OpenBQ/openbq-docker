@@ -49,6 +49,7 @@ import { PanelHost, type PanelApi } from "./arts-charts/PanelHost";
 import { chartTimeLabels, createTimeScaleBehavior } from "../../lib/chartTime";
 import { chartTheme, readChartTokens, withAlpha } from "../../lib/chart/createChartTheme";
 import { formatClock, formatDelta, formatPrice, priceDecimals } from "../../lib/chart/formats";
+import { READ_DEADLINE_MS, withDeadline } from "../../lib/deadline";
 import { chartSummary } from "../../lib/chart/summary";
 import { buildChartSpec, parseChartSpec, specJson } from "../../lib/chart/chartSpec";
 import { DEFAULT_PANELS_TEXT, edgeMargins, encodePanels, parsePanels, scaleOrder } from "../../lib/chart/panels";
@@ -104,6 +105,9 @@ const studyPoint = keptPoints((point: StudyPoint) => ({ time: point.time, value:
 const NO_TOOLS: ChartTool[] = [];
 /** A live card's /series poll: the chart server reuses live-grid's tape for 5 s (step 1 ruling 6). */
 const LIVE_POLL_MS = 5_000;
+/** A failed symbol_meta read is asked again after this, doubling to the max (ON-11 N1). */
+const META_RETRY_MS = 2_000;
+const META_RETRY_MAX_MS = 60_000;
 
 /** Below this card width the range chips collapse and the legend drops Vol (spec §15 criterion 10). */
 const NARROW_WIDTH = 540;
@@ -1592,19 +1596,21 @@ function ChartCard({
   // holds the chart, which is exactly what the crosshair handler above avoids.
   const drag = useRef<{ press: ChartPoint; preview: ISeriesApi<"Line"> } | null>(null);
 
-  // The symbol's name and logo for the header block (spec §4.1). The same
-  // best-effort favicon pattern the live grid uses for its logo column: a
-  // backend without /symbol_meta 404s straight into the catch, and the
-  // header renders with the ticker alone. Never throws, never an error
-  // state, and logged once per widget rather than once per symbol -- a card
+  // The symbol's name and logo for the header block (spec §4.1), and the asset
+  // class the card's exchange comes from. A failed read (an outage, a host that
+  // refuses it, or no answer within the read deadline) lands in the catch and
+  // is asked again; until an answer the header shows the ticker alone. Never
+  // throws, never an error state, and logged once per widget rather than once per symbol -- a card
   // whose symbol is edited letter by letter must not write a log line each
   // keystroke.
   useEffect(() => {
     if (symbol === "") { setMeta(null); return; }
     let current = true;
-    void (async () => {
+    let retry: ReturnType<typeof setTimeout> | undefined;
+    const ask = async (delay: number) => {
       try {
-        const payload = await fetchWidgetPath(backend, "symbol_meta", { symbol });
+        const payload = await withDeadline(() => fetchWidgetPath(backend, "symbol_meta", { symbol }),
+          `symbol_meta timed out after ${READ_DEADLINE_MS / 1000} s`);
         if (!current) return; // a stale response must not decorate another symbol
         const row = (Array.isArray(payload) ? payload : []).find((r) => typeof r === "object" && r !== null) as
           { name?: unknown; logo_url?: unknown; asset?: unknown } | undefined;
@@ -1619,11 +1625,17 @@ function ChartCard({
         setMeta(row === undefined ? null : { symbol, name, logoUrl: logo, asset });
       } catch (err) {
         if (!current) return;
-        setMeta(null);
+        // An answer already held for this symbol stays: a re-read (a new backend object) failing in an outage must not
+        // cost the card its exchange.
+        setMeta((held) => (held?.symbol === symbol ? held : null));
         void logOnce(`symbol_meta:${widget.id}`, `symbol_meta unavailable: ${String(err)}`);
+        // Asked again until it answers (2 s, doubling to a minute): the exchange rides on it, so a card mounted in an
+        // outage kept no calendar for good -- a closed day's stub bar drawn last, its studies "—" (ON-11 N1).
+        retry = setTimeout(() => void ask(Math.min(delay * 2, META_RETRY_MAX_MS)), delay);
       }
-    })();
-    return () => { current = false; };
+    };
+    void ask(META_RETRY_MS);
+    return () => { current = false; clearTimeout(retry); };
     // Only widget.id is read below (for the log key); the object itself
     // would re-run this fetch on every unrelated widget-prop change.
   }, [backend, symbol, widget.id]);
