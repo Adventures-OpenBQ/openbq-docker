@@ -1,0 +1,46 @@
+# scripts/worker-verify/compose.verify.yaml
+# Copyright 2026 SecretoftheUniverse.com LLC. Licensed under the Apache License, Version 2.0.
+# SPDX-License-Identifier: Apache-2.0
+# verify-worker.sh only, after docker-compose.worker.yml alone (never docker-compose.yml, so the
+# real openbq-api is never started): the bridge, two fakes from the already-built worker image,
+# and the worker services pointed at the fake api with the throwaway credential files. Never
+# used for a real stack.
+x-fake: &fake
+  profiles: [worker]
+  image: openbq-worker:9.0.0
+  pull_policy: never
+  env_file: [{path: "${OPENBQ_WORKER_STACK_ENV:?set by verify-worker.sh}", required: true}]
+  volumes: [./scripts/worker-verify:/verify:ro]
+  read_only: true
+  tmpfs: ["/tmp:size=16m,noexec,nosuid"]
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  networks: [openbq-internal]
+services:
+  openbq-worker-api:
+    env_file: !override
+      - {path: "${OPENBQ_WORKER_STACK_ENV:?set by verify-worker.sh}", required: true}
+      - {path: "${OPENBQ_WORKER_ENV:?set by verify-worker.sh}", required: true}
+    environment:
+      OPENBQ_WORKER_WIDGET_API_URL: http://fake-openbq-api:6900
+  openbq-worker:
+    env_file: !override
+      - {path: "${OPENBQ_WORKER_STACK_ENV:?set by verify-worker.sh}", required: true}
+      - {path: "${OPENBQ_WORKER_ENV:?set by verify-worker.sh}", required: true}
+    environment:
+      OPENBQ_WORKER_WIDGET_API_URL: http://fake-openbq-api:6900
+    depends_on: !override [openbq-worker-api, ntfy, fake-openbq-api, fake-rita]
+  ntfy:  # explicit empties: neither a shell variable nor .env can point it at an upstream
+    environment:
+      NTFY_BASE_URL: ""
+      NTFY_UPSTREAM_BASE_URL: ""
+  fake-openbq-api:
+    <<: *fake
+    command: [python, /verify/fake_openbq_api.py]
+  fake-rita:
+    <<: *fake
+    command: [python, /verify/fake_rita.py]
+networks:
+  openbq-internal:
+    driver: bridge
+    internal: true  # no egress: nothing in the smoke needs it
