@@ -619,3 +619,48 @@ def test_native_tick_snapshot_bulk_conversion_matches_same_result(data_server):
                 't[`tick_id]:i;@[s;`items;:;t]}', result,
             )
             assert snapshot_py(mixed) == mixed.py()
+
+
+def test_trades_stay_indexed_by_symbol_and_candle_changes_cover_only_changed_buckets(data_server):
+    """A chart poll must not scan every symbol's ticks: trades keeps its index on sym through
+    inserts and prunes (a prune rebuilds the table), and candle changes are the changed
+    buckets only, each aggregated whole."""
+    import pandas as pd
+    import pykx as kx
+    connect, start = data_server
+    start.processes[-1].terminate()
+    start.processes[-1].wait(timeout=5)
+    init = connect.root / 'attr.q'
+    init.write_text('.openbq.handlers[`memory]:{[] enlist[`attr]!enlist string attr trades`sym};\n')
+    start(init)
+    view = chart_view('candles', interval='1m')
+
+    def at(*times, sym='AAPL'):
+        return pd.DataFrame({'time': pd.to_datetime([f'2026-11-22T{t}' for t in times]),
+                             'sym': [sym] * len(times), 'price': [100.] * len(times),
+                             'size': [2.] * len(times)})
+
+    def buckets(changes):
+        return [(k['key']['bucket_start'][11:19], k['volume']) for k in changes['candles']]
+
+    with connect() as w, connect('chart') as c:
+        rpc(w, 'writeTicks', ticks())
+        assert rpc(w, 'memory').py()['attr'] == b'g'
+        cursor = chart_rpc(c, 'readChartSnapshot', view)['cursor']
+        rpc(w, 'writeTicks', at('12:00:00', sym='MSFT'))
+        quiet = chart_rpc(c, 'readChartChanges', cursor, view)
+        assert quiet['candles'] == [] and quiet['through_cursor']['seq'] == '3'
+        rpc(w, 'writeTicks', at('12:01:10'))
+        changes = chart_rpc(c, 'readChartChanges', cursor, view)
+        assert buckets(changes) == [('12:01:00', 2.)]
+        rpc(w, 'writeTicks', at('12:00:20', '12:02:05'))
+        late = chart_rpc(c, 'readChartChanges', changes['through_cursor'], view)
+        assert buckets(late) == [('12:00:00', 6.), ('12:02:00', 2.)]
+        rpc(w, 'pruneTicks', kx.TimestampAtom(pd.Timestamp('2026-11-22T12:00:30').to_datetime64()))
+        assert rpc(w, 'memory').py()['attr'] == b'g'
+        kept = chart_rpc(c, 'readChartSnapshot', chart_view())['items']
+        assert [x['tick_id']['seq'] for x in kept] == ['4', '6']
+        rpc(w, 'writeTicks', at('12:02:30'))
+        assert rpc(w, 'memory').py()['attr'] == b'g'
+        after = chart_rpc(c, 'readChartChanges', late['through_cursor'], view)
+        assert buckets(after) == [('12:02:00', 4.)]
