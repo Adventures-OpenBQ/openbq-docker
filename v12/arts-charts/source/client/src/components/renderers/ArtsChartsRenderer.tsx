@@ -2428,21 +2428,25 @@ function ChartCard({
   // while a Custom range is taken at its word: `2026-09-18T10:00..11:00` means
   // that hour, not that day. Read off `live`, so the three effects' dependency
   // lists stay what they were.
-  /** The logical range of the newest-bar view the edge is fixed for (ON-17); null while the edge is free. */
-  const pinnedAt = useRef<{ from: number; to: number } | null>(null);
+  /** Whether the edge is fixed for a view of the newest bar alone (ON-17). */
+  const pinned = useRef(false);
   const pinEdge = (on: boolean) => {
-    // Cleared either way: zoomTo records the new view after its zoom, whose range event must not free the edge.
-    pinnedAt.current = null;
+    pinned.current = on;
     for (const p of panels.current) p.chart.timeScale().applyOptions({ fixRightEdge: on });
   };
-  // Any other view -- a pan, a zoom, a new bar shifting it -- frees the edge (ON-17 review m1). Panel 1 alone hears
-  // every change: the host mirrors the others onto it.
+  // Any view but the newest bar alone -- a pan, a wheel zoom -- frees the edge (ON-17 review m1). Judged from the view
+  // itself, not a recorded one: the library applies a zoom on the next frame, and a streamed bar moves the view onto
+  // the new newest bar, which keeps it (re-review 1). Panel 1 alone hears every change: the host mirrors the others.
   useEffect(() => {
     const scale = panels.current[0]?.chart.timeScale();
     if (scale === undefined) return;
     const moved = (r: { from: number; to: number } | null) => {
-      const at = pinnedAt.current;
-      if (at !== null && (r === null || r.from !== at.from || r.to !== at.to)) pinEdge(false);
+      if (!pinned.current) return;
+      const last = live.current.candles.at(-1);
+      const at = last === undefined ? null : scale.timeToIndex(last.time as never, false);
+      // Whole bar indexes within a hundredth: the library's width / spacing arithmetic leaves float noise.
+      const on = (x: number) => at !== null && Math.abs(x - at) < 0.01;
+      if (r === null || !on(r.from) || !on(r.to)) pinEdge(false);
     };
     scale.subscribeVisibleLogicalRangeChange(moved);
     return () => scale.unsubscribeVisibleLogicalRangeChange(moved);
@@ -2459,7 +2463,6 @@ function ChartCard({
     pinEdge(newestAlone);
     if (shown !== null) {
       chart.timeScale().setVisibleRange({ from: shown.from as never, to: shown.to as never });
-      if (newestAlone) pinnedAt.current = chart.timeScale().getVisibleLogicalRange();
       return;
     }
     // On bars of a day or longer an end inside a bar means that bar, not the next one (ON-15b) -- a chip's too: read on
