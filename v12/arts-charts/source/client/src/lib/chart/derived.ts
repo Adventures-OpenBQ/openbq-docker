@@ -1,5 +1,6 @@
 // Copyright 2026 SecretoftheUniverse.com LLC. Licensed under the Business Source License 1.1.
 // SPDX-License-Identifier: BUSL-1.1
+import { fromDate } from "@internationalized/date";
 import type { Candle } from "../../hooks/useTickCache";
 
 /**
@@ -47,16 +48,53 @@ export function ohlcData(bars: Candle[]): Readonly<{ time: number; open: number;
 }
 
 /**
- * Percent change of the close, rebased at the first bar whose time is at or
- * after `anchorTime`. Bars before the anchor are omitted, not drawn against
- * it. A null anchor, an anchor past the last bar, or a zero rebase close
- * all yield `[]` -- the last so this never divides by zero.
+ * The bar of a day or longer that contains `anchorTime` (ON-15), else -1. The anchor is read as its date in the
+ * exchange's `zone` (UTC without one) and each bar as its own date, so a bar stamped at 00:00 UTC and one stamped at
+ * the exchange's midnight (05:00 UTC for New York) read alike (ON-15 m2). A bar runs to the next bar or its own
+ * length (a calendar month for a month bar), whichever is first: a weekend is in no bar.
  */
-export function performanceData(bars: Candle[], anchorTime: number | null): { time: number; value: number }[] {
+function containingBar(bars: readonly { time: number }[], anchorTime: number, barSeconds: number, zone: string | undefined): number {
+  const local = fromDate(new Date(anchorTime * 1000), zone ?? "UTC");
+  const date = Date.UTC(local.year, local.month - 1, local.day) / 1000;
+  // shortcut: a bar's date is the UTC midnight nearest its stamp -- right for stamps within 12 h of it (every zone's
+  // local midnight); a source stamping a daily bar mid-day would need its date sent instead.
+  const dayOf = (i: number) => Math.round(bars[i].time / 86_400) * 86_400;
+  let i = -1;
+  while (i + 1 < bars.length && dayOf(i + 1) <= date) i += 1;
+  if (i === -1) return -1;
+  const start = new Date(dayOf(i) * 1000);
+  const own = barSeconds >= 28 * 86_400 ? Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + 1, 1) / 1000 : dayOf(i) + barSeconds;
+  return date < Math.min(own, i + 1 < bars.length ? dayOf(i + 1) : Infinity) ? i : -1;
+}
+
+/**
+ * Percent change of the close, rebased at the first bar whose time is at or
+ * after `anchorTime` -- on bars of a day or longer (`barSeconds`), at the bar
+ * that contains it when one does. Bars before the base are omitted, not drawn
+ * against it. A null anchor, an anchor past the last bar, or a zero rebase
+ * close all yield `[]` -- the last so this never divides by zero.
+ */
+export function performanceData(
+  bars: Candle[], anchorTime: number | null, barSeconds = 0, zone?: string,
+): { time: number; value: number }[] {
   if (anchorTime === null) return [];
-  const startIndex = bars.findIndex((b) => b.time >= anchorTime);
+  const inside = barSeconds >= 86_400 ? containingBar(bars, anchorTime, barSeconds, zone) : -1;
+  const startIndex = inside !== -1 ? inside : bars.findIndex((b) => b.time >= anchorTime);
   if (startIndex === -1) return [];
   const base = bars[startIndex]!.close;
   if (base === 0) return [];
   return bars.slice(startIndex).map((b) => ({ time: b.time, value: (b.close / base - 1) * 100 }));
+}
+
+/**
+ * A range's ends moved to the bars of a day or longer that contain them (ON-15b): the chart maps a time between bars
+ * to the NEXT bar, so an end inside Wednesday showed Thursday and a start inside it skipped it. An end in no bar, and
+ * any intraday range, is returned as it was.
+ */
+export function snapToBars(
+  range: { from: number; to: number }, bars: readonly { time: number }[], barSeconds: number, zone?: string,
+): { from: number; to: number } {
+  if (barSeconds < 86_400) return range;
+  const snap = (t: number) => { const i = containingBar(bars, t, barSeconds, zone); return i === -1 ? t : bars[i].time; };
+  return { from: snap(range.from), to: snap(range.to) };
 }

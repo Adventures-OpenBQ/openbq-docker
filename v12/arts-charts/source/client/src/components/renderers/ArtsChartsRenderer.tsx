@@ -54,7 +54,7 @@ import { awaitRetry, backendAnswered } from "../../lib/sharedRetry";
 import { chartSummary } from "../../lib/chart/summary";
 import { buildChartSpec, parseChartSpec, specJson } from "../../lib/chart/chartSpec";
 import { DEFAULT_PANELS_TEXT, edgeMargins, encodePanels, parsePanels, scaleOrder } from "../../lib/chart/panels";
-import { closeData, keptPoints, ohlcData, performanceData, volumeData } from "../../lib/chart/derived";
+import { closeData, keptPoints, ohlcData, performanceData, snapToBars, volumeData } from "../../lib/chart/derived";
 import { createSeriesUpdater } from "../../lib/chart/seriesUpdates";
 import {
   GROUP_PREFIX, MAX_LIST, SERIES_TYPE_LABELS, bareStudyExpr, indicatorsFromSeries, migrateChart, parseSymbolList, pricePanel,
@@ -2048,7 +2048,7 @@ function ChartCard({
         // the same reading an unresolvable study anchor gets.
         const anchorAt = s.anchor === undefined ? null : resolveWindowed(s.anchor);
         if (anchorAt === null) continue;
-        const data = performanceData(bars, anchorAt);
+        const data = performanceData(bars, anchorAt, intervalSeconds, zone);
         perf.current.set(s.id, data);
         line = draw(s.id, api, kind, LineSeries, {
           color: colour, lineWidth: widthOf(s), lineStyle: penOf(s),
@@ -2132,7 +2132,7 @@ function ChartCard({
     // [candles, panes], so it changes when candles change (this effect already
     // re-ran then) plus when a study's times change, which is a socket push and
     // not a per-trade event.
-  }, [chartEpoch, series, candles, spineTimes, t, performance, extraBars, resolveWindowed, symbol, place, label, syncCrosshairSeries, settlePanels, viewKey, streamed]);
+  }, [chartEpoch, series, candles, spineTimes, t, performance, extraBars, resolveWindowed, symbol, place, label, syncCrosshairSeries, settlePanels, viewKey, streamed, intervalSeconds, zone]);
   // A card resize changes the plot heights the margins are sized against; the pass above is not re-run for it.
   useEffect(() => { applyScaleMargins(panels.current, series, panelPlots); }, [chartEpoch, series, panelPlots]);
 
@@ -2422,12 +2422,15 @@ function ChartCard({
   // while a Custom range is taken at its word: `2026-09-18T10:00..11:00` means
   // that hour, not that day. Read off `live`, so the three effects' dependency
   // lists stay what they were.
-  const zoomTo = (chart: IChartApi, resolved: { from: number; to: number }) => {
+  const zoomTo = (chart: IChartApi, asked: { from: number; to: number }) => {
     const chip = presetFor(live.current.state.range);
-    const base = chip === null || chip === "Custom" ? resolved.from
-      : wholeDayFrom(resolved.from, live.current.candles.map((c) => c.time), live.current.calendar?.timezone);
-    // A range clipped to the bar budget starts its zoom at the first bar fetched.
     const bars = live.current.candles;
+    const custom = chip === null || chip === "Custom";
+    // On bars of a day or longer a Custom end inside a bar means that bar, not the next one (ON-15b).
+    const resolved = custom ? snapToBars(asked, bars, live.current.intervalSeconds, live.current.calendar?.timezone) : asked;
+    const base = custom ? resolved.from
+      : wholeDayFrom(resolved.from, bars.map((c) => c.time), live.current.calendar?.timezone);
+    // A range clipped to the bar budget starts its zoom at the first bar fetched.
     const first = live.current.clippedTo === undefined ? undefined : bars[0]?.time;
     // A range wholly before the first fetched bar has nothing of its own to show:
     // fit the fetched bars rather than collapse the view to one slot (reviewer).
