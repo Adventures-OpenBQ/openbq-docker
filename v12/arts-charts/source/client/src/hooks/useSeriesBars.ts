@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import type { ChartsFetch } from "../host";
 import { getSeries } from "../lib/chartServer";
 import { fetchWidgetPath } from "../lib/dataClient";
+import { READ_DEADLINE_MS, withDeadline } from "../lib/deadline";
 import { isRecord } from "../lib/isRecord";
 import type { BackendConfig } from "../lib/types";
 import type { Candle, TickStatus } from "./useTickCache";
@@ -14,8 +15,6 @@ const POLL_MS = 60_000;
 const RETRY_MS = 2_000;
 /** The longest wait between polls while they keep failing. */
 export const MAX_ERROR_POLL_MS = 15 * 60_000;
-/** pollMs 0: a history read still unanswered after this is abandoned and asked again (ON-3 T3). */
-const READ_DEADLINE_MS = 30_000;
 
 /** The wait before the next poll after `failures` failures in a row: `base`, doubling per failure, capped. */
 export function pollDelay(base: number, failures: number): number {
@@ -189,17 +188,14 @@ export function useSeriesBars({
     // wait, and no answer, so a one-shot read still asks again.
     const load = async (): Promise<"used" | "failed" | "dropped"> => {
       const id = ++seq.current;
-      // A one-shot read that never settled held `busy`, so the card never asked again: after READ_DEADLINE_MS it is
-      // aborted (the chart server's fetch) or abandoned (the host's, which takes no signal) and counts as a failure.
-      const deadline = pollRef.current === 0 ? new AbortController() : null;
-      let timer: ReturnType<typeof setTimeout> | undefined;
+      // A one-shot read that never settled held `busy`, so the card never asked again: it has a deadline, after
+      // which it counts as a failure and is asked again under the backoff (ON-3 T3).
       try {
         const query = { symbol, interval, provider, start, end, ...(session === undefined ? {} : { session }) };
-        const read = chartsFetch ? getSeries(chartsFetch, query, deadline?.signal) : fetchWidgetPath(backendRef.current, "series", query);
-        const payload = deadline === null ? await read : await Promise.race([read, new Promise<never>((_, reject) => {
-          deadline.signal.addEventListener("abort", () => reject(deadline.signal.reason));
-          timer = setTimeout(() => deadline.abort(new Error(`history read timed out after ${READ_DEADLINE_MS / 1000} s`)), READ_DEADLINE_MS);
-        })]);
+        const read = (signal?: AbortSignal) => chartsFetch ? getSeries(chartsFetch, query, signal) : fetchWidgetPath(backendRef.current, "series", query);
+        const payload = pollRef.current === 0
+          ? await withDeadline(read, `history read timed out after ${READ_DEADLINE_MS / 1000} s`)
+          : await read();
         if (cancelled || id !== seq.current) return "dropped";
         setCandles(parseBars(payload));
         setMeta(parseMeta(payload));
@@ -212,8 +208,6 @@ export function useSeriesBars({
         setMeta(null);
         setStatus("error");
         return "failed";
-      } finally {
-        clearTimeout(timer);
       }
     };
 

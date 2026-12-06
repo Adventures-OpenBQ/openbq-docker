@@ -75,6 +75,9 @@ export function createChartStream(): ChartStream {
   let invalidated = false;
   // The view the first invalidate dropped, for `resume`.
   let dropped = EMPTY;
+  // After a resume the host may still reopen for the params it was briefly handed and then for these (A -> B -> A):
+  // the next two connectings may be another params' socket's, so they hold no bars (ON-5 S2).
+  let unsure = 0;
   const listeners = new Set<() => void>();
 
   function message(current: ChartStreamView, m: unknown): ChartStreamView {
@@ -114,6 +117,7 @@ export function createChartStream(): ChartStream {
     resume() {
       if (!invalidated) return;
       invalidated = false;
+      unsure = 2;
       publish(dropped);
     },
     subscribe(listener) {
@@ -127,11 +131,14 @@ export function createChartStream(): ChartStream {
         // Each new socket starts with a whole picture of each kind -- except the candles of a reconnect for the same
         // params, which the card keeps drawing through the outage until the new socket's snapshot replaces them
         // (ON-3 T2 round 1: hosts send `connecting` on every retry, so dropping them here dropped them ~1 s in).
-        const held = invalidated ? {} : { candles: view.candles, complete: view.complete, truncated: view.truncated };
-        if (content.state === "connecting") { run = null; invalidated = false; }
+        const held = invalidated || unsure > 0 ? {} : { candles: view.candles, complete: view.complete, truncated: view.truncated };
+        if (content.state === "connecting") { run = null; invalidated = false; unsure = Math.max(0, unsure - 1); }
         next = content.state === "connecting" ? { ...EMPTY, state: "connecting", ...held } : { ...view, state: content.state as StreamState };
       } else if (content.name === "stream" && Array.isArray(content.messages) && !invalidated) {
         // Skipped while invalidated (ON-4 V6): until the host's next `connecting` they are the old socket's.
+        // A message before any connecting since a resume is the open socket's (hosts announce a new one first): the
+        // write was refused, nothing will reopen, so the resume's caution ends (ON-5 round 1).
+        if (unsure === 2) unsure = 0;
         for (const m of content.messages) {
           try {
             next = message(next, m);

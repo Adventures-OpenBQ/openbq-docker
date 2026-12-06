@@ -3,6 +3,7 @@
 
 import { useEffect, useState } from "react";
 import { fetchWidgetPath } from "../lib/dataClient";
+import { withDeadline } from "../lib/deadline";
 import { logOnce } from "../lib/logger";
 import type { CatalogEntry } from "../lib/chart/studyExpression";
 import { sessionCache } from "../lib/sessionCache";
@@ -102,7 +103,8 @@ export function useTaRegistry(backend: BackendConfig | undefined): TaRegistry {
 /** One `ta_registry` fetch for `backend`, joined or served from the cache. */
 function load(backend: BackendConfig): Promise<CatalogEntry[] | null> {
   return cache.getOrFetch(backend.id, () =>
-    fetchWidgetPath(backend, "ta_registry", {}).then(
+    // A read that never settles is given up and lands as any failure does, "unavailable" (ON-5 S1).
+    withDeadline(() => fetchWidgetPath(backend, "ta_registry", {}), "ta_registry timed out after 30 s").then(
       (payload) => {
         const entries = parseCatalog(payload);
         if (entries === null) {
