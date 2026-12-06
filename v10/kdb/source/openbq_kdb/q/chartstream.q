@@ -59,8 +59,9 @@ upd:{[t;d] .chart.persistUpd[t;d];@[.chart.accept;d;.chart.failed];::};
  lo|qwcut};
 .chart.rows:{[v]
  qwsym:`$v`symbol;lo:.chart.floorTime v;hi:$[`end in key v;.chart.parseTime v`end;0Wp];
- d:trades,'([] seq:.chart.ids);
- `time`seq xasc select from d where sym=qwsym,time>=lo,time<hi};
+ .chart.rowsIn[qwsym;lo;hi]};
+/ sym first, on trades itself, so the where clause uses the index; .chart.ids is parallel to trades.
+.chart.rowsIn:{[qwsym;lo;hi] `time`seq xasc select time,sym,price,size,seq:.chart.ids i from trades where sym=qwsym,time>=lo,time<hi};
 .chart.tick:{[r] `tick_id`time`sym`price`size!(.chart.cursor r`seq;.chart.iso r`time;string r`sym;r`price;r`size)};
 .chart.candle:{[v;h;r]
  w:.chart.intervals `$v`interval;
@@ -109,7 +110,9 @@ upd:{[t;d] .chart.persistUpd[t;d];@[.chart.accept;d;.chart.failed];::};
  missing:distinct w xbar exec time from raw where time<lo;
  base[`unavailable_buckets]:{[v;t] `symbol`interval`bucket_start!(v`symbol;v`interval;.chart.iso t)}[v] each missing;
  affected:distinct w xbar d`time;
- allRows:.chart.rows v;allRows:select from allRows where (w xbar time) in affected;
+ if[not count affected;:base,enlist[`candles]!enlist ()];
+ / Only the changed buckets' span is read, not the symbol's whole history.
+ allRows:.chart.rowsIn[qwsym;lo|min affected;hi&w+max affected];allRows:select from allRows where (w xbar time) in affected;
  out:base,enlist[`candles]!enlist .chart.candles[v;allRows;h];
  if[.chart.responseBytes<count .j.j out;:.chart.reset "catchup_limit"];
  out};
