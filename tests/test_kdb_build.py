@@ -34,7 +34,7 @@ def test_the_override_builds_kdb_locally_and_changes_nothing_else():
     assert set(OVERRIDE['services']) == {'openbq-kdb'} and set(kdb) == {'build', 'image'}
     assert kdb['build']['context'] == 'kdb-x' and kdb['image'] == 'openbq-kdb-x:local'
     assert kdb['build']['args'] == {'KX_VERSION': '${KX_VERSION:?Set the exact KX release to build}'}
-    # Both the base and secured reader recipes select the local licensed build.
+    # Without the override, the stack pulls the maintainer's private image, pinned by digest (D2).
     assert BASE['services']['openbq-kdb']['image'] == '${KDB_IMAGE:-openbq-kdb-x:local}'
     assert 'build' not in BASE['services']['openbq-kdb']
 
@@ -44,6 +44,19 @@ def test_the_entrypoint_runs_the_stacks_script_on_the_stacks_port():
     assert 'exec "$QBIN" "$@" -p "$PORT"' in entry
     kdb = BASE['services']['openbq-kdb']
     assert kdb['command'] == ['/opt/openbq-kdb/startup.q']  # REVIEW (2026-10-14): /opt/kdb-ws renamed /opt/openbq-kdb and kdb['environment']['KX_PORT'] == '5000'
+
+
+def test_the_docs_require_a_local_kdb_build_for_both_architectures():
+    """D2: kdb+ is proprietary, so the default image is private and never published; readers
+    build their own from their licensed KDB-X with compose.kdb-build.yml."""
+    for path in ('README.md', 'kdb-x/README.md', 'NOTICE'):
+        text = (ROOT / path).read_text()
+        assert 'private' in text and 'amd64' in text and 'arm64' in text and 'KDB_IMAGE' in text, path
+        assert 'compose.kdb-build.yml' in text, path
+        # A floating tag is never named on its own: the digest-pinned ref, or none.
+        assert 'kdb-x:amd64`' not in text and 'kdb-x:amd64)' not in text, path
+    # The documented build names the real service.
+    assert 'build openbq-kdb' in (ROOT / 'kdb-x/README.md').read_text()
 
 
 def test_the_docs_describe_the_local_reader_build_and_explicit_release():

@@ -491,7 +491,7 @@ same way is an open option for the user.
 **kdb-x build recipe.** Ported from bdobb-dev/openbb-docker v10.1.7: `kdb-x/Dockerfile`,
 `kdb-x/entrypoint.sh`, `kdb-x/README.md` (donor 1ab20f1, e12fce1, e520b60, baee69b; the
 directory was excluded from the first v10 pass). It ships no KX software: the build downloads
-KDB-X from KX's portal (`KX_VERSION`, default `~latest~`), deletes any licence in the same
+KDB-X from KX's portal (`KX_VERSION`, supplied explicitly), deletes any licence in the same
 layer, and fails on a wrong-architecture `q`. `docker-compose.yml` keeps
 `ghcr.io/artcashin/kdb-x:amd64` (the ruling's image); the new override `compose.kdb-build.yml`
 builds from `kdb-x/` and tags `openbq-kdb-x:local`, changing nothing else about `kdb`. A

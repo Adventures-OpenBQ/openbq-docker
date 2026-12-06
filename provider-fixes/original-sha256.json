@@ -167,5 +167,7 @@
   "openbb_government_us/treasury/assets/apps.json": "4d6406d21555d0d87c7c32b72ba9f936ac705084bc74b47536b96c7441e328b0",
   "openbb_ecb/ecb_router.py": "bba32e67391007ddebf27e873ebcf8a280c0af01da11ce9e0450c85e6615793c",
   "openbb_government_us/usda/usda_router.py": "615732b9381be2bd6dd59d02a50e4847808cbf2434f6133cab808dddeb5b553b",
-  "openbb_tmx/routers/etf.py": "7c6c272adf395b3b0dd1eebe4796324ffe89b1aaec05f0c59b03af79bee7915d"
+  "openbb_tmx/routers/etf.py": "7c6c272adf395b3b0dd1eebe4796324ffe89b1aaec05f0c59b03af79bee7915d",
+  "openbb_imf/imf_views.py": "3442b1011e2b84024e177953607db2f8a1a9fd8630209a1326caabd92939710b",
+  "openbb_imf/views/port_watch_charts.py": "fdfc9b7a07b61016bf646b7b627040e81d8fe4b4e00ddb6209d1714f53e8497c"
 }

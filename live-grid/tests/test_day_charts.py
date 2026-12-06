@@ -282,3 +282,67 @@ async def test_btc_does_not_substitute_a_stale_minute_for_previous_close():
     assert tile['chart_previous_close'] is None
     assert tile['previous_close'] is None
     assert tile['price']==101
+
+
+@pytest.mark.parametrize(('when','current_history','expected_calls','expected_price'), [
+    ('2026-12-04T16:00:30Z', [], 1, 102),
+    ('2026-12-05T01:00:00Z', [], 1, 13),
+    ('2026-12-04T16:00:00Z', [{'date':'2026-12-04T15:57:00Z','close':101}], 0, 101),
+    ('2026-12-05T16:00:00Z', [], 0, None),
+])
+async def test_us_session_uses_recent_completed_minutes_only_if_history_has_no_session_bars(
+    when, current_history, expected_calls, expected_price
+):
+    calls = []
+    async def history(symbol, interval, *args):
+        if interval == '1d':
+            return [{'date':'2026-12-03','close':100}], {}
+        return current_history, {}
+    async def recent(symbol):
+        calls.append(symbol)
+        return [{'date':'2026-12-04T14:29:00Z','close':12},
+                {'date':'2026-12-04T15:58:00Z','close':102},
+                {'date':'2026-12-04T16:00:00Z','close':13}]
+    service = DayCharts(history, lambda s: {}, now=lambda: instant(when), recent_us_minutes=recent)
+    tile = (await service.batch(['AAPL']))['tiles'][0]
+    assert len(calls) == expected_calls
+    assert tile['price'] == expected_price
+    assert tile['coverage']['bar_count'] == (2 if expected_price == 13 else int(expected_price is not None))
+    if expected_calls:
+        assert tile['source'] == 'eodhd real-time minute history'
+        assert tile['previous_close'] == 100
+        assert tile['status'] == 'partial'
+
+
+@pytest.mark.parametrize('fallback', ['recent', 'stale', 'unavailable'])
+def test_day_chart_route_preserves_archive_and_uses_only_current_session(monkeypatch, fallback):
+    from app import main, gapfill, day_charts
+    from fastapi.testclient import TestClient
+
+    async def archive(symbol, interval, *args):
+        if interval == '1d':
+            return [{'date': '2026-12-03', 'close': 100}], {}
+        return [{'date': '2026-12-03T20:59:00Z', 'close': 100}], {}
+
+    async def recent(symbol, key):
+        assert (symbol, key) == ('AAPL', 'fixture')
+        if fallback == 'unavailable':
+            raise RuntimeError('feed unavailable')
+        stamp = '2026-12-04T15:59:00Z' if fallback == 'recent' else '2026-12-03T20:59:00Z'
+        return [{'date': stamp, 'close': 102}]
+
+    monkeypatch.delenv('OPENBB_API_AUTH', raising=False)
+    monkeypatch.setattr(main, 'fetch_history', archive)
+    monkeypatch.setattr(gapfill, 'recent_minutes', recent)
+    async def metadata(*args):
+        return {}
+    monkeypatch.setattr(day_charts, 'provider_metadata', metadata)
+    app = main.create_app(api_key='fixture')
+    app.state.day_charts.now = lambda: instant('2026-12-04T16:00:30Z')
+    response = TestClient(app).get('/day_charts', params={'symbol': 'AAPL', 'days': 2})
+    assert response.status_code == 200
+    tile = response.json()['tiles'][0]
+    expected = [100, 102] if fallback == 'recent' else [100]
+    assert [p['value'] for p in tile['points']] == expected
+    assert tile['price'] == expected[-1]
+    assert tile['source'] == ('eodhd+real-time minute history' if fallback == 'recent' else 'eodhd')

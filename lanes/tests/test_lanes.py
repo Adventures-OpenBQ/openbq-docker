@@ -226,6 +226,43 @@ class LaneTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((await self.client.get("/api/v1/cftc/echo")).status_code, 200)
         self.assertEqual((await busy).status_code, 200)
 
+    async def test_a_dead_worker_answers_502_and_is_respawned(self):
+        self.make()
+        pid = (await self.client.get("/api/v1/cftc/echo")).json()["pid"]
+        call = asyncio.create_task(self.client.get("/api/v1/cftc/sleep?seconds=5"))
+        await asyncio.sleep(0.5)
+        os.kill(pid, 9)
+        self.assertEqual((await call).status_code, 502)
+        again = await self.client.get("/api/v1/cftc/echo")
+        self.assertEqual(again.status_code, 200)
+        self.assertNotEqual(again.json()["pid"], pid)
+
+    async def test_an_oversized_result_is_refused_with_413(self):
+        self.make(max_bytes=1000)
+        self.assertEqual((await self.client.get("/api/v1/cftc/big?n=2000")).status_code, 413)
+        small = await self.client.get("/api/v1/cftc/big?n=500")
+        self.assertEqual((small.status_code, len(small.content)), (200, 500))
+
+    @unittest.skipUnless(os.path.exists("/proc/self/status"), "worker RSS is read from /proc (Linux only)")
+    async def test_the_lane_is_recycled_when_its_memory_passes_the_cap(self):
+        self.make(rss_mb=300)
+        pid = (await self.client.get("/api/v1/cftc/hog?mb=400")).json()["pid"]
+        again = await self.client.get("/api/v1/cftc/echo")
+        self.assertNotEqual(again.json()["pid"], pid)
+
+    async def test_spawning_sweeps_orphaned_shard_temp_files(self):
+        shards = Path(tempfile.mkdtemp())
+        (shards / "a.parquet.tmp123").write_bytes(b"")
+        (shards / "a.parquet").write_bytes(b"")
+        self.make(shard_dir=str(shards))
+        self.assertEqual(sorted(p.name for p in shards.iterdir()), ["a.parquet"])
+
+    async def test_status_endpoint_reports_the_lane(self):
+        self.make()
+        pid = (await self.client.get("/api/v1/cftc/echo")).json()["pid"]
+        status = (await self.client.get("/openbq/lanes")).json()
+        self.assertEqual(status["heavy"]["pid"], pid)
+
     async def test_cancelled_queue_request_preserves_active_and_other_waiters(self):
         self.make(queue_max=3)
         pid = (await self.client.get("/api/v1/cftc/echo")).json()["pid"]
@@ -264,43 +301,6 @@ class LaneTest(unittest.IsolatedAsyncioTestCase):
                 if not request.done():
                     request.cancel()
             await asyncio.gather(*requests, return_exceptions=True)
-
-    async def test_a_dead_worker_answers_502_and_is_respawned(self):
-        self.make()
-        pid = (await self.client.get("/api/v1/cftc/echo")).json()["pid"]
-        call = asyncio.create_task(self.client.get("/api/v1/cftc/sleep?seconds=5"))
-        await asyncio.sleep(0.5)
-        os.kill(pid, 9)
-        self.assertEqual((await call).status_code, 502)
-        again = await self.client.get("/api/v1/cftc/echo")
-        self.assertEqual(again.status_code, 200)
-        self.assertNotEqual(again.json()["pid"], pid)
-
-    async def test_an_oversized_result_is_refused_with_413(self):
-        self.make(max_bytes=1000)
-        self.assertEqual((await self.client.get("/api/v1/cftc/big?n=2000")).status_code, 413)
-        small = await self.client.get("/api/v1/cftc/big?n=500")
-        self.assertEqual((small.status_code, len(small.content)), (200, 500))
-
-    @unittest.skipUnless(os.path.exists("/proc/self/status"), "worker RSS is read from /proc (Linux only)")
-    async def test_the_lane_is_recycled_when_its_memory_passes_the_cap(self):
-        self.make(rss_mb=300)
-        pid = (await self.client.get("/api/v1/cftc/hog?mb=400")).json()["pid"]
-        again = await self.client.get("/api/v1/cftc/echo")
-        self.assertNotEqual(again.json()["pid"], pid)
-
-    async def test_spawning_sweeps_orphaned_shard_temp_files(self):
-        shards = Path(tempfile.mkdtemp())
-        (shards / "a.parquet.tmp123").write_bytes(b"")
-        (shards / "a.parquet").write_bytes(b"")
-        self.make(shard_dir=str(shards))
-        self.assertEqual(sorted(p.name for p in shards.iterdir()), ["a.parquet"])
-
-    async def test_status_endpoint_reports_the_lane(self):
-        self.make()
-        pid = (await self.client.get("/api/v1/cftc/echo")).json()["pid"]
-        status = (await self.client.get("/openbq/lanes")).json()
-        self.assertEqual(status["heavy"]["pid"], pid)
 
 
 class NoLaneTest(unittest.IsolatedAsyncioTestCase):
@@ -352,12 +352,28 @@ class NoLaneTest(unittest.IsolatedAsyncioTestCase):
         ])
         self.assertEqual(body[1]["name"], "FRED")
 
-    async def test_the_catalogues_are_open_with_auth_on_and_built_with_the_stacks_pair(self):
-        # User ruling 2026-10-19: /widgets.json and /apps.json stay open when OPENBB_API_AUTH
-        # is on (credentials.env.example always said so; the image's HEALTHCHECK and BDOBB's
-        # catalogue probe call them without a credential). Data routes keep the lock. The
-        # cache is built through openbb-api, whose own Basic auth would refuse an anonymous
-        # build, so the build carries the stack's pair -- never the caller's.
+    async def test_a_cached_catalog_still_follows_basic_auth(self):
+        openbq_lanes._CATALOG_CACHE.clear()
+        self.addCleanup(openbq_lanes._CATALOG_CACHE.clear)
+        app = FastAPI()
+
+        @app.get("/widgets.json")
+        async def widgets(request: Request):
+            if not request.headers.get("authorization"):  # the API's Basic auth dependency
+                return JSONResponse({"detail": "Unauthorized"}, 401)
+            return {"w": {"name": "x"}}
+
+        app.middleware("http")(openbq_lanes.middleware)
+        with mock.patch.dict(os.environ, OPENBB_API_AUTH="true", OPENBB_API_USERNAME="u", OPENBB_API_PASSWORD="p"):
+            async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://api") as client:
+                self.assertEqual((await client.get("/widgets.json", auth=("u", "p"))).status_code, 200)
+                anon = await client.get("/widgets.json")
+                wrong = await client.get("/widgets.json", auth=("u", "x"))
+        self.assertEqual((anon.status_code, wrong.status_code), (401, 401))
+        self.assertEqual(anon.headers.get("www-authenticate"), "Basic")
+
+    async def test_both_cold_catalogues_require_the_callers_pair_before_cache_build(self):
+        # V10 privacy floor: both catalogue routes and their caches follow Basic auth.
         openbq_lanes._CATALOG_CACHE.clear()
         self.addCleanup(openbq_lanes._CATALOG_CACHE.clear)
         app = FastAPI()
@@ -383,8 +399,11 @@ class NoLaneTest(unittest.IsolatedAsyncioTestCase):
                 wrong = await client.get("/widgets.json", auth=("u", "x"))  # the miss: its header is replaced
                 anon = await client.get("/widgets.json")
                 apps_anon = await client.get("/apps.json")
-        self.assertEqual((anon.status_code, wrong.status_code, apps_anon.status_code), (200, 200, 200))
-        self.assertEqual(anon.json(), {"w": {"name": "x"}})
+                good_widgets = await client.get("/widgets.json", auth=("u", "p"))
+                good_apps = await client.get("/apps.json", auth=("u", "p"))
+        self.assertEqual((anon.status_code, wrong.status_code, apps_anon.status_code), (401, 401, 401))
+        self.assertEqual((good_widgets.status_code, good_apps.status_code), (200, 200))
+        self.assertEqual(good_widgets.json(), {"w": {"name": "x"}})
         self.assertEqual(seen, ["Basic dTpw", "Basic dTpw"])  # one build each, with the stack's pair
 
 
@@ -433,6 +452,14 @@ class SsrmCatalogTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(body["other_obb"], {"name": "Other", "type": "table", "endpoint": "/api/v1/other"})
         self.assertNotIn("absent_widget_obb", body)              # listed-but-absent skipped, no error
 
+    def test_the_committed_list_has_41_widgets_with_ssrm_routes(self):
+        routes = openbq_lanes._load_ssrm_widgets(Path(__file__).parent.parent / "ssrm_widgets.json")
+        self.assertEqual(len(routes), 40)  # 41 widgets: FINRA and TMX bond prices share one route
+        self.assertEqual(sum(len(ids) for ids in routes.values()), 41)
+        self.assertTrue(all(r.startswith("/api/v1/") for r in routes))
+        self.assertEqual(routes["/api/v1/fixedincome/corporate/bond_prices"],
+                         ("fixedincome_corporate_bond_prices_tmx_obb", "fixedincome_corporate_bond_prices_finra_obb"))
+
     def test_committed_legacy_ssrm_routes_remain_available(self):
         routes = openbq_lanes._load_ssrm_widgets(Path(__file__).parent.parent / "ssrm_widgets.json")
         self.assertEqual(routes["/api/v1/cftc/swap_trades"], ("cftc_swap_trades_cftc_obb",))
@@ -444,7 +471,6 @@ class SsrmCatalogTest(unittest.IsolatedAsyncioTestCase):
                          ("fixedincome_corporate_bond_prices_tmx_obb", "fixedincome_corporate_bond_prices_finra_obb"))
         self.assertEqual(routes["/api/v1/economy/shipping/chokepoint_volume"],
                          ("economy_shipping_chokepoint_volume_imf_obb",))
-
 
     async def test_eia_paging_widgets_use_the_committed_ssrm_routes(self):
         openbq_lanes.SSRM_ROUTES = openbq_lanes._load_ssrm_widgets(
@@ -491,31 +517,6 @@ class SsrmCatalogTest(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(body[key]["endpoint"], route + "/ssrm")
                 self.assertEqual(body[key]["ssrm"], {"sorting": True, "filtering": ["text", "number"]})
         self.assertEqual(body["unlisted"], widgets["unlisted"])
-
-
-class QueueWaiterOwnershipTest(unittest.IsolatedAsyncioTestCase):
-    async def test_cancellation_at_lock_handoff_releases_only_the_owned_turn(self):
-        lane = openbq_lanes.Lane([], "/unused/task-owned.sock", prefixes=["/api/v1/cftc/"])
-        await lane.lock.acquire()
-        waiting = asyncio.Event()
-        real_wait = asyncio.wait
-
-        async def cancel_after_acquisition(tasks, **kwargs):
-            waiting.set()
-            result = await real_wait(tasks, **kwargs)
-            # Deliver cancellation after the real acquire finishes, before handoff.
-            asyncio.current_task().cancel()
-            await asyncio.sleep(0)
-            return result
-
-        with mock.patch.object(openbq_lanes.asyncio, "wait", cancel_after_acquisition):
-            request = asyncio.create_task(lane._wait_turn(
-                Request({"type": "http"}), time.monotonic() + 5))
-            await waiting.wait()
-            lane.lock.release()
-            with self.assertRaises(asyncio.CancelledError):
-                await request
-        self.assertFalse(lane.lock.locked())
 
 
 class SsrmLaneTest(unittest.IsolatedAsyncioTestCase):
@@ -1554,3 +1555,28 @@ class SsrmSharedRouteTest(unittest.TestCase):
             out = json.loads(openbq_lanes._rewrite_widgets(body.encode()))
         for w in ("p_tmx_obb", "p_finra_obb"):
             self.assertEqual((out[w]["type"], out[w]["endpoint"]), ("ssrm_table", "/api/v1/x/ssrm"))
+
+
+class QueueWaiterOwnershipTest(unittest.IsolatedAsyncioTestCase):
+    async def test_cancellation_at_lock_handoff_releases_only_the_owned_turn(self):
+        lane = openbq_lanes.Lane([], "/unused/task-owned.sock", prefixes=["/api/v1/cftc/"])
+        await lane.lock.acquire()
+        waiting = asyncio.Event()
+        real_wait = asyncio.wait
+
+        async def cancel_after_acquisition(tasks, **kwargs):
+            waiting.set()
+            result = await real_wait(tasks, **kwargs)
+            # Deliver cancellation after the real acquire finishes, before handoff.
+            asyncio.current_task().cancel()
+            await asyncio.sleep(0)
+            return result
+
+        with mock.patch.object(openbq_lanes.asyncio, "wait", cancel_after_acquisition):
+            request = asyncio.create_task(lane._wait_turn(
+                Request({"type": "http"}), time.monotonic() + 5))
+            await waiting.wait()
+            lane.lock.release()
+            with self.assertRaises(asyncio.CancelledError):
+                await request
+        self.assertFalse(lane.lock.locked())
