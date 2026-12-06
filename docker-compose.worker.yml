@@ -1,0 +1,72 @@
+# Copyright 2026 SecretoftheUniverse.com LLC. Licensed under the Apache License, Version 2.0.
+# SPDX-License-Identifier: Apache-2.0
+# openbq-worker (opt-in by naming this file), after docker-compose.yml. Additive; the default
+# stack is unchanged. docker-compose.v6.yml starts these same services alongside Rita, so name
+# this file only for a stack without her. No host port: gateway and tailnet exposure of the
+# worker-api is deferred (docs/worker-runbook.md).
+#   docker compose -f docker-compose.yml -f docker-compose.worker.yml up -d
+#   cp worker.env.example worker.env && chmod 600 worker.env
+x-worker: &worker
+  image: openbq-worker:7.0.0
+  # Built locally (docs/worker-runbook.md), never pulled.
+  pull_policy: never
+  restart: unless-stopped
+  env_file:
+    # The stack's Basic pair, presented to openbq-api: public demo keys first, then your own
+    # (as the openbq-api service does). Then the worker's settings.
+    - path: ./credentials.demo.env
+      required: true
+    - path: ./credentials.env
+      required: false
+    - path: ${OPENBQ_WORKER_ENV:-./worker.env}
+      required: true
+  environment:
+    # The worker-api checks subjects against this ODP on POST /watches.
+    OPENBQ_WORKER_WIDGET_API_URL: http://openbq-api:6900
+  # SQLite at /data unless worker.env sets OPENBQ_WORKER_DB; both services must see it.
+  volumes: [openbq-worker-data:/data]
+  read_only: true
+  tmpfs: ["/tmp:size=64m,nosuid"]
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  networks: [openbq-internal]
+services:
+  openbq-worker-api:
+    <<: *worker
+    # Default command: the image's uvicorn factory.
+  openbq-worker:
+    <<: *worker
+    # Never migrates: it waits for openbq-worker-api.
+    command: [python, -m, openbq_worker.worker]
+    environment:
+      OPENBQ_WORKER_WIDGET_API_URL: http://openbq-api:6900
+      OPENBQ_WORKER_API_URL: http://openbq-worker-api:8000
+      OPENBQ_WORKER_NTFY_URL: http://ntfy:2586
+    depends_on: [openbq-worker-api, openbq-api, ntfy]
+  ntfy:
+    image: binwiederhier/ntfy:v2.34.0@sha256:901e14503d3f605f445be0e68f2ac71f0aa73391897ce6ceb599f8c48d8b3792
+    command: [serve]
+    restart: unless-stopped
+    # Deny-all, one account, one topic (docs/worker-runbook.md). Publishing is the worker's alone,
+    # on this bridge. NTFY_BASE_URL / NTFY_UPSTREAM_BASE_URL come from .env: set both for iOS
+    # delivery via ntfy.sh, neither for a stack that must never call out.
+    environment:
+      NTFY_LISTEN_HTTP: ":2586"
+      NTFY_BASE_URL: ${NTFY_BASE_URL:-}
+      NTFY_UPSTREAM_BASE_URL: ${NTFY_UPSTREAM_BASE_URL:-}
+      NTFY_BEHIND_PROXY: "true"
+      NTFY_AUTH_FILE: /var/lib/ntfy/user.db
+      NTFY_AUTH_DEFAULT_ACCESS: deny-all
+      NTFY_CACHE_FILE: /var/lib/ntfy/cache.db
+      NTFY_ENABLE_SIGNUP: "false"
+      NTFY_ENABLE_LOGIN: "false"
+      NTFY_WEB_ROOT: disable
+    volumes: [ntfy-data:/var/lib/ntfy]
+    read_only: true
+    tmpfs: ["/tmp:size=16m,noexec,nosuid"]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    networks: [openbq-internal]
+volumes:
+  openbq-worker-data:
+  ntfy-data:
