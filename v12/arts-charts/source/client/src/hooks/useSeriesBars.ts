@@ -10,6 +10,8 @@ import type { BackendConfig } from "../lib/types";
 import type { Candle, TickStatus } from "./useTickCache";
 
 const POLL_MS = 60_000;
+/** pollMs 0 (a streaming card's one history read): how soon a failed read is asked again, doubling per failure. */
+const RETRY_MS = 2_000;
 /** The longest wait between polls while they keep failing. */
 export const MAX_ERROR_POLL_MS = 15 * 60_000;
 
@@ -173,25 +175,26 @@ export function useSeriesBars({
     let cancelled = false;
     setStatus("connecting");
 
-    // Resolves true on success, false on failure; a superseded or cancelled
-    // response counts as success, so it never stretches the next wait.
-    const load = async (): Promise<boolean> => {
+    // "used" when its answer was applied, "failed" on failure; a superseded or
+    // cancelled response is "dropped": no failure, so it never stretches the next
+    // wait, and no answer, so a one-shot read still asks again.
+    const load = async (): Promise<"used" | "failed" | "dropped"> => {
       const id = ++seq.current;
       try {
         const query = { symbol, interval, provider, start, end, ...(session === undefined ? {} : { session }) };
         const payload = chartsFetch ? await getSeries(chartsFetch, query) : await fetchWidgetPath(backendRef.current, "series", query);
-        if (cancelled || id !== seq.current) return true;
+        if (cancelled || id !== seq.current) return "dropped";
         setCandles(parseBars(payload));
         setMeta(parseMeta(payload));
         setError(null);
         setStatus("live");
-        return true;
+        return "used";
       } catch (err) {
-        if (cancelled || id !== seq.current) return true;
+        if (cancelled || id !== seq.current) return "dropped";
         setError(err instanceof Error ? err.message : String(err));
         setMeta(null);
         setStatus("error");
-        return false;
+        return "failed";
       }
     };
 
@@ -202,16 +205,22 @@ export function useSeriesBars({
     // failing (an EODHD key over quota) asked again every minute per card for
     // as long as it stayed open. The interval, not a chain of timeouts, so a
     // request that never answers cannot stop the polling.
-    const every = pollMs || POLL_MS;
+    const every = pollMs || RETRY_MS;
     let failures = 0;
     let nextAt = 0;
     let answered = false;
+    // A one-shot read's 2 s tick skips while its read is in flight, so a slow history is asked once, not once per
+    // tick. Timed polls keep overlapping as before; a host call that never answers is ended by the host's own timeout.
+    let busy = false;
     const poll = async () => {
       const startedAt = Date.now();
-      if (startedAt < nextAt || (pollMs === 0 && answered)) return;
-      const ok = await load();
+      if (startedAt < nextAt || (pollMs === 0 && (answered || busy))) return;
+      busy = true;
+      const result = await load();
+      busy = false;
       if (cancelled) return;
-      answered ||= ok;
+      answered ||= result === "used";
+      const ok = result !== "failed";
       failures = ok ? 0 : failures + 1;
       // From when this poll STARTED, which is on the interval's own grid, so
       // the next allowed poll lands on a tick rather than one tick late.

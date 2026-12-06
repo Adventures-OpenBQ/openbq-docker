@@ -68,7 +68,7 @@ from arts_charts.calendar import XNYS, ExchangeCalendar, UsEquitySessions
 from arts_charts.classify import classify
 from arts_charts.conditions import bar_end
 from arts_charts.history_pacer import HistoryPacer, interval_step
-from arts_charts.live_grid import LiveGridBars, Tape, utc
+from arts_charts.live_grid import LiveGridBars, Tape, quote_volume, utc
 from arts_charts.odp_bars import NotConfigured
 from arts_charts.temporal_gold import DAILY_ONLY, resample
 from arts_charts.temporal_gold import INTERVALS as TEMPORAL_INTERVALS
@@ -203,6 +203,8 @@ class ComposedBars:
         # first bar that is (series.seam_boundary in live-grid/app/series.py).
         bars = fold(tape.minutes, "1d" if daily else interval, segments,
                     max(seam, covered_from), day)
+        if classify(symbol) == "crypto":  # history counts the quote currency, live-grid the coins
+            bars = [{**bar, "volume": quote_volume(bar)} for bar in bars]
         return Live(day, partial, tape, bars)
 
     def _forming(self, symbol, interval, rows, now) -> str | None:

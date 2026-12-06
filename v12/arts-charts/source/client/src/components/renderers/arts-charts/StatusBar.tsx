@@ -183,10 +183,11 @@ export function StatusBar({
         </span>
       ) : null}
       <span className="chart-status-group">
-        <span>
+        {/* A daily-or-longer bar is a whole session: no session to name (as the summary). */}
+        {intervalSeconds >= 86400 ? null : <span>
           session:{" "}
           {session === "regular" && exchange !== null ? `regular · ${exchange}` : session === "24hr" ? "24 hours" : "extended hours"}
-        </span>
+        </span>}
         <span>{series} series · {tools} tools</span>
         {/* Unconditional: the licence is about the library that drew the bars,
             so it does not come and go with the feed's state. */}

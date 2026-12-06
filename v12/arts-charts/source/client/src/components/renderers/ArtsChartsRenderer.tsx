@@ -700,17 +700,19 @@ function ChartCard({
   const relayNote = !streamed ? null
     : streamView.truncated ? "Accepted candle window is truncated; earlier composed history is retained"
     : !streamView.complete ? "Accepted trade coverage is incomplete" : null;
-  const rangeNotes = [
-    clippedTo === undefined ? null : `Range limited to ${clippedTo} at this interval`,
-    listTruncated ? `list truncated to ${MAX_LIST}` : null,
-    relayNote,
-  ].filter((note): note is string => note !== null);
   const cardBars = useSeriesBars({
     backend, symbol, interval, provider: barsProvider, start, end, enabled: httpBars || liveCard,
     ...(liveCard ? { chartsFetch: charts, pollMs: LIVE_POLL_MS, session: sessionMode } : {}),
     // While streaming, the history is asked once per view (pollMs 0), not on a timer.
     ...(streamed ? { pollMs: 0 } : {}),
   });
+  const rangeNotes = [
+    clippedTo === undefined ? null : `Range limited to ${clippedTo} at this interval`,
+    listTruncated ? `list truncated to ${MAX_LIST}` : null,
+    relayNote,
+    // The state reads Live off the stream, so a failed history read would otherwise leave its bars alone, unexplained.
+    streamed && cardBars.error ? `History unavailable, retrying: ${cardBars.error}` : null,
+  ].filter((note): note is string => note !== null);
   // A failed poll clears `meta` but useSeriesBars keeps its candles, whose last
   // bar is then a stale partial. Hold the last forming time seen for this
   // series so the cut stays put and the stream's complete bar is not overwritten.
@@ -732,11 +734,25 @@ function ChartCard({
   // Identity is kept when the filter is off -- `candles` keys the effects.
   const polled = httpBars ? cardBars.candles : (liveBars ?? tick.candles);
   // A young tick store's snapshot is minutes long: the history older than its first bar stays in front of it.
+  // The stream's first-bucket volume when the history last answered (see allCandles).
+  const volumeBase = useRef<{ polled: Candle[]; time: number; volume: number } | null>(null);
   const allCandles = useMemo(() => {
     if (!streamed) return polled;
-    const first = streamView.candles![0].time;
-    return [...polled.filter((c) => c.time < first), ...streamView.candles!];
-  }, [streamed, streamView.candles, polled]);
+    const [head, ...rest] = streamView.candles!;
+    const before = polled.filter((c) => c.time < head.time);
+    // An incomplete stream's first bucket holds only the trades since it subscribed (a 1d card's today): the
+    // history's bar for it is the period so far, so its open and range stay, the stream's close lands, and its
+    // volume adds only what the stream traded after that history answer (a reconnect re-asks the history while the
+    // stream's bucket still holds every trade since the original subscription).
+    // shortcut: trades between the history's answer and the stream's next frame are missed, as is the provider's own lag.
+    const under = streamView.complete ? undefined : polled.find((c) => c.time === head.time);
+    if (under === undefined) return [...before, head, ...rest];
+    if (volumeBase.current?.polled !== polled || volumeBase.current.time !== head.time) {
+      volumeBase.current = { polled, time: head.time, volume: head.volume };
+    }
+    return [...before, { time: head.time, open: under.open, high: Math.max(under.high, head.high), low: Math.min(under.low, head.low),
+      close: head.close, volume: under.volume + Math.max(0, head.volume - volumeBase.current.volume) }, ...rest];
+  }, [streamed, streamView.candles, streamView.complete, polled]);
   // What the view is OF: a change here is the fit's to handle, never the price pass's restore (below).
   const viewKey = `${symbol}|${interval}|${params.start ?? ""}|${params.end ?? ""}|${JSON.stringify(state.range ?? null)}`;
   // True once history and stream are drawn together; its first such render owes the view one fit (below).

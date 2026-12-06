@@ -39,6 +39,7 @@ import httpx
 from websockets.asyncio.client import connect as ws_connect
 from websockets.exceptions import ConnectionClosed
 
+from arts_charts.classify import classify
 from arts_charts.history_pacer import HistoryPacer
 
 log = logging.getLogger("arts-charts.live-grid")
@@ -179,19 +180,27 @@ def _seq(cursor: dict) -> int:
     return int(cursor["seq"])
 
 
-def drawable(rows) -> list[dict]:
-    """Candles the chart draws: a bucket with no trade yet (null prices) is left out."""
+def quote_volume(bar: dict) -> float:
+    """A crypto bar's volume in its quote currency (dollars for BTC-USD), as the history providers
+    count it: live-grid's crypto feed counts the coins traded (a trade's `q`). Coins times the
+    bar's vwap, its close when it has none."""
+    return (bar.get("volume") or 0) * (bar.get("vwap") or bar["close"])
+
+
+def drawable(rows, quote: bool = False) -> list[dict]:
+    """Candles the chart draws: a bucket with no trade yet (null prices) is left out. `quote`: a
+    crypto view, its volume in the quote currency (quote_volume)."""
     return [{"time": int(utc(row["key"]["bucket_start"][:19]).timestamp()), "open": row["open"],
              "high": row["high"], "low": row["low"], "close": row["close"],
-             "volume": row["volume"] or 0}
+             "volume": quote_volume(row) if quote else row["volume"] or 0}
             for row in rows if None not in (row["open"], row["high"], row["low"], row["close"])]
 
 
 class CandleBook:
     """One subscription's accepted candles by bucket, newest `max_items` kept."""
 
-    def __init__(self, max_items: int):
-        self.max_items, self.rows, self.stage = max_items, {}, None
+    def __init__(self, max_items: int, quote: bool = False):
+        self.max_items, self.rows, self.stage, self.quote = max_items, {}, None, quote
         self.generation: str | None = None
         self.cursor: dict | None = None
         self.floor = ""
@@ -220,7 +229,7 @@ class CandleBook:
             stage, self.stage = self.stage, None
             self.rows, self.floor, self.cursor = stage["rows"], stage["floor"], frame["cursor"]
             self._trim()
-            return {"type": "snapshot", "candles": drawable(self.rows[at] for at in sorted(self.rows)),
+            return {"type": "snapshot", "candles": drawable((self.rows[at] for at in sorted(self.rows)), self.quote),
                     "complete": stage["complete"], "truncated": stage["truncated"]}
         elif kind == "candles" and self.cursor is not None:
             moved = []
@@ -232,7 +241,7 @@ class CandleBook:
             self._trim()
             if _seq(frame["through_cursor"]) > _seq(self.cursor):
                 self.cursor = frame["through_cursor"]
-            changed = drawable(self.rows[at] for at in sorted(moved) if at in self.rows)
+            changed = drawable((self.rows[at] for at in sorted(moved) if at in self.rows), self.quote)
             return {"type": "change", "candles": changed} if changed else None
         return None
 
@@ -249,7 +258,8 @@ async def follow(upstream, view: dict, emit: Callable[[dict], Awaitable[None]],
                                         "subscription_id": SUBSCRIPTION,
                                         "request_id": f"arts-{next(requests)}", **fields}))
 
-    book, owed_since, snapshotted = CandleBook(view["max_items"]), None, False
+    book = CandleBook(view["max_items"], quote=classify(view["symbol"]) == "crypto")
+    owed_since, snapshotted = None, False
     try:
         await control("subscribe", view=view)
         while True:

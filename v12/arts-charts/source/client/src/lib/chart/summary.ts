@@ -1,7 +1,8 @@
 // Copyright 2026 SecretoftheUniverse.com LLC. Licensed under the Business Source License 1.1.
 // SPDX-License-Identifier: BUSL-1.1
 
-import { shownAs } from "./rangeExpr";
+import { intervalLabel } from "./intervalLabel";
+import { parseIntervalSeconds } from "./warmup";
 
 /**
  * The collapsed status row's centred summary (spec 2026-09-24, D7): one line
@@ -41,8 +42,10 @@ export function chartSummary({
    */
   timeZone?: string;
 }): string {
-  const parts: string[] = [shownAs(interval)];
+  const parts: string[] = [intervalLabel(interval)];
   if (range !== null) parts.push(`${isoDate(range.from, timeZone)} to ${isoDate(range.to, timeZone)}`);
+  // A daily-or-longer bar is a whole session whatever the card's choice (the filter only applies intraday): no segment.
+  if ((parseIntervalSeconds(interval) ?? 60) >= 86400) return parts.join(" · ");
   // Regular names the exchange as its own segment, mirroring the toolbar's
   // "Regular · XNYS" pill (spec 2026-09-24, D3). Extended and 24hr stand
   // alone. A card with no exchange is never in the regular session (the
