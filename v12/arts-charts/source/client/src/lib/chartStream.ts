@@ -27,6 +27,8 @@ export type ChartStream = {
   receive(content: unknown): void;
   /** The card's params changed: drop what the old socket sent; nothing is servable until the next socket's `connecting`. */
   invalidate(): void;
+  /** The params came back to the ones the current socket was opened with (a refused write): its view and messages return. */
+  resume(): void;
 };
 
 const EMPTY: ChartStreamView = { state: null, candles: null, candlesUnavailable: false, complete: true, truncated: false, studies: null };
@@ -69,6 +71,10 @@ export function createChartStream(): ChartStream {
   let view = EMPTY;
   // A chunked message's run, kept across batches: a 200-message batch can split it.
   let run: { seq: unknown; parts: string[] } | null = null;
+  // Since the card's params last changed: the candles in the view are the old params' (late messages included).
+  let invalidated = false;
+  // The view the first invalidate dropped, for `resume`.
+  let dropped = EMPTY;
   const listeners = new Set<() => void>();
 
   function message(current: ChartStreamView, m: unknown): ChartStreamView {
@@ -101,7 +107,14 @@ export function createChartStream(): ChartStream {
     read: () => view,
     invalidate() {
       run = null;
+      if (!invalidated) dropped = view;
+      invalidated = true;
       publish(EMPTY);
+    },
+    resume() {
+      if (!invalidated) return;
+      invalidated = false;
+      publish(dropped);
     },
     subscribe(listener) {
       listeners.add(listener);
@@ -111,10 +124,14 @@ export function createChartStream(): ChartStream {
       if (!isObject(content) || content.kind !== "workspace-event") return;
       let next = view;
       if (content.name === "stream-status" && STATES.includes(content.state) && content.state !== view.state) {
-        // Each new socket starts with a whole picture of each kind.
-        if (content.state === "connecting") run = null;
-        next = content.state === "connecting" ? { ...EMPTY, state: "connecting" } : { ...view, state: content.state as StreamState };
-      } else if (content.name === "stream" && Array.isArray(content.messages)) {
+        // Each new socket starts with a whole picture of each kind -- except the candles of a reconnect for the same
+        // params, which the card keeps drawing through the outage until the new socket's snapshot replaces them
+        // (ON-3 T2 round 1: hosts send `connecting` on every retry, so dropping them here dropped them ~1 s in).
+        const held = invalidated ? {} : { candles: view.candles, complete: view.complete, truncated: view.truncated };
+        if (content.state === "connecting") { run = null; invalidated = false; }
+        next = content.state === "connecting" ? { ...EMPTY, state: "connecting", ...held } : { ...view, state: content.state as StreamState };
+      } else if (content.name === "stream" && Array.isArray(content.messages) && !invalidated) {
+        // Skipped while invalidated (ON-4 V6): until the host's next `connecting` they are the old socket's.
         for (const m of content.messages) {
           try {
             next = message(next, m);

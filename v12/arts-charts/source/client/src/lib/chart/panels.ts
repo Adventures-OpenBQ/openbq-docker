@@ -820,7 +820,7 @@ export function fitPanels(panels: PanelDef[], bodyH: number, short: boolean, mai
   if (!stacked) return same;
   const axis = panels.some((p) => p.xmargin > 0) ? TIME_AXIS_PX : 0;
   const xmargin = Math.max(...panels.map((p) => p.xmargin));
-  // The price pane: the candle's, wherever it sits; with no candle (or an index out of range), the top one.
+  // The price pane: the card's price drawing (pricePanel), wherever it sits; with none (or an index out of range), the top one.
   const price = main !== undefined && panels[main] !== undefined ? main : order[0];
   const kept = [...order];
   const plot = bodyH - axis;

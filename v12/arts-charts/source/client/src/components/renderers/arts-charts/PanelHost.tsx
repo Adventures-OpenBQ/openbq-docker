@@ -95,7 +95,7 @@ export type PanelHostProps = {
   onDispose: () => void;
   /** A short card: one time axis under the stack, and a study pane too thin to read is hidden (fitPanels). */
   short?: boolean;
-  /** The candle series' panel index (0-based), the pane fitPanels never hides; undefined: the top pane. */
+  /** The price drawing's panel index (0-based, pricePanel), the pane fitPanels never hides; undefined: the top pane. */
   mainPanel?: number;
   /** Per panel, whether fitPanels hid it and its plot height in px (axis excluded); called whenever either changes. */
   onFit?: (hidden: boolean[], plots: number[]) => void;
@@ -188,7 +188,9 @@ export function PanelHost(props: PanelHostProps) {
       // 1m bars (~20,000); the library draws sub-pixel bars as a solid band.
       // entireTextOnly (D5): a corner tick label half cut by its pane edge sat against the next
       // pane's labels across the boundary ("100.00" over volume's tag); the library drops it instead.
-      { ...born.chart, timeScale: { ...born.chart.timeScale, minBarSpacing: 0.01 },
+      // lockVisibleTimeRangeOnResize (ON-3 T4): a plot narrowed by its price axis keeps its bars, not its bar
+      // spacing -- a returning pane's axis widened by the alignment pass moved its range, and panel sync copied it.
+      { ...born.chart, timeScale: { ...born.chart.timeScale, minBarSpacing: 0.01, lockVisibleTimeRangeOnResize: true },
         layout: { ...born.chart.layout, attributionLogo: false },
         leftPriceScale: { ...born.chart.leftPriceScale, entireTextOnly: true },
         rightPriceScale: { ...born.chart.rightPriceScale, entireTextOnly: true } },

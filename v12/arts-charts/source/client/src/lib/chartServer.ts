@@ -228,9 +228,9 @@ export const listWatches = async (f: ChartsFetch, chartId: string): Promise<Watc
  * bars, cache}` -- with `cache.live` and `cache.forming`. Empty values are left
  * out, as fetchWidgetPath leaves them out: no provider means the server's default.
  */
-export async function getSeries(f: ChartsFetch, query: Record<string, string>): Promise<unknown> {
+export async function getSeries(f: ChartsFetch, query: Record<string, string>, signal?: AbortSignal): Promise<unknown> {
   const q = new URLSearchParams(Object.entries(query).filter(([, value]) => value !== ""));
-  return json(await f(`/series?${q}`));
+  return json(await (signal ? f(`/series?${q}`, { signal }) : f(`/series?${q}`)));
 }
 
 /** The query parameters `/ta_series_ws` reads (server/arts_charts/router.py). */

@@ -1,15 +1,12 @@
 // Copyright 2026 SecretoftheUniverse.com LLC. SPDX-License-Identifier: BUSL-1.1
 import { useState, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
-import { ArtsChartsRenderer, configureArtsCharts, type ArtsChartsHost, type ChartCardState } from "../src";
+import { ArtsChartsRenderer, configureArtsCharts, type ChartCardState } from "../src";
 import { cardFromBody, type ChartDocument } from "../src/lib/chartDocument";
 import type { CatalogEntry } from "../src/lib/chart/studyExpression";
 import { studySocketUrl } from "../src/lib/chartServer";
-import { literalDates } from "../src/host/literalDates";
-import { fromDate, getLocalTimeZone } from "@internationalized/date";
-import { wireDatetime } from "../src/lib/dates";
-import { addBusinessDays } from "../src/lib/tradingCalendar";
 import { bindChartFiles } from "./files";
+import { dates } from "./dates";
 import { createChartStream } from "../src/lib/chartStream";
 import manifest from "./plugin.json";
 import "../src/arts-charts.css";
@@ -42,28 +39,6 @@ const toHost = (p: Record<string,string>): Traits["params"] => ({...p, ...Object
 const declared = new Set(widget.params.map(p => p.paramName));
 const only = (p: Record<string,string>, isDeclared: boolean) => Object.fromEntries(Object.entries(p).filter(([key]) => declared.has(key) === isDeclared));
 const defaultState: ChartCardState = {};
-const rangeEnd: ArtsChartsHost["dates"]["resolveExpression"] = (value, now, zone, ctx) => {
-  // As in the host grammar: `T` is this instant, `m` a month like `mo`, and `bd` counts the card's trading days.
-  const anchors: Record<string,Date | undefined> = { now, T: now, S: ctx?.start, E: ctx?.end, earliest: ctx?.bounds?.min, latest: ctx?.bounds?.max };
-  const match = /^(now|T|S|E|earliest|latest)(?:([+-])(\d+)(mo|min|m|bd|d|h))?$/.exec(value);
-  const anchor = match && anchors[match[1]];
-  if (!anchor || !match) return null;
-  const time = fromDate(anchor, zone || getLocalTimeZone());
-  const amount = Number(match[3]) * (match[2] === "-" ? -1 : 1);
-  if (match[4] === "bd") return ctx?.calendar ? addBusinessDays(ctx.calendar, time, amount) : null;
-  return !match[2] ? time : time.add({ [{ mo: "months", m: "months", d: "days", h: "hours", min: "minutes" }[match[4]]!]: amount });
-};
-const dates: ArtsChartsHost["dates"] = {
-  ...literalDates, resolveExpression: rangeEnd,
-  resolveValue(type, text, ctx = {}) {
-    const parsed = rangeEnd(text, ctx.now ?? new Date(), ctx.zone, ctx);
-    return parsed ? wireDatetime(parsed) : literalDates.resolveValue(type, text, ctx);
-  },
-  previewExpression(_type, text, ctx = {}) {
-    const parsed = rangeEnd(text, ctx.now ?? new Date(), ctx.zone, ctx);
-    return parsed ? { text: wireDatetime(parsed), fallback: false } : null;
-  },
-};
 function ask(message: string) {
   return new Promise<boolean>(resolve => {
     const dialog = document.createElement("dialog");
@@ -107,15 +82,25 @@ export default {
     let theme = model.get("theme")?.mode ?? "dark";
     // core:data:stream: the host's `stream` and `stream-status` events arrive as msg:custom content. Receive-only.
     const stream = createChartStream();
-    const onStream = (content?: unknown) => stream.receive(content);
+    // The params key the host's current socket was opened with: each socket starts with `connecting`.
+    let socketKey: string | undefined;
+    const onStream = (content?: unknown) => {
+      const c = content as { name?: unknown; state?: unknown } | undefined;
+      if (c?.name === "stream-status" && c.state === "connecting") socketKey = streamedNow;
+      stream.receive(content);
+    };
     model.on("msg:custom", onStream);
     // The host opens the stream from the widget's declared params: once one changes, the old socket's view is not
     // this card's, and nothing streamed is drawn until the host's new socket says `connecting`.
     const streamed = (p?: Record<string,string>) => JSON.stringify(widget.params.map(({ paramName }) => ({...defaults, ...p})[paramName]));
     let streamedNow = streamed(flat(model.get("params")));
+    socketKey = streamedNow;
     function follow(p?: Record<string,string>) {
       const next = streamed(p);
-      if (next !== streamedNow) { streamedNow = next; stream.invalidate(); }
+      if (next === streamedNow) return;
+      streamedNow = next;
+      // Back to the socket's own params (the host refused the write and echoed them): no connecting will come.
+      if (next === socketKey) stream.resume(); else stream.invalidate();
     }
     configureArtsCharts({
       dates, chartStream: stream,

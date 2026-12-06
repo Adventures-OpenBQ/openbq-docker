@@ -55,7 +55,7 @@ import { DEFAULT_PANELS_TEXT, edgeMargins, encodePanels, parsePanels, scaleOrder
 import { closeData, keptPoints, ohlcData, performanceData, volumeData } from "../../lib/chart/derived";
 import { createSeriesUpdater } from "../../lib/chart/seriesUpdates";
 import {
-  GROUP_PREFIX, MAX_LIST, SERIES_TYPE_LABELS, bareStudyExpr, indicatorsFromSeries, migrateChart, parseSymbolList,
+  GROUP_PREFIX, MAX_LIST, SERIES_TYPE_LABELS, bareStudyExpr, indicatorsFromSeries, migrateChart, parseSymbolList, pricePanel,
   resolveVersus, seriesFromMacro, seriesLabel, seriesTicker, versusLabel,
 } from "../../lib/chart/series";
 import { TICKER_PARAM, matchSeries, studiesFromParam } from "../../lib/chart/indicatorsParam";
@@ -69,7 +69,8 @@ import { attachBandFill, DEFAULT_SHADE_OPACITY } from "../../lib/chart/bandFill"
 import { sessionBars } from "../../lib/chart/sessionFilter";
 import { liveCandles, liveNote, streamOnGrid, volumeNote } from "../../lib/chart/liveBars";
 import { studySocketUrl } from "../../lib/chartServer";
-import { bundledCalendar, weekdayCalendar } from "../../lib/tradingCalendar";
+import { parseDate } from "@internationalized/date";
+import { bundledCalendar, isOpen, weekdayCalendar } from "../../lib/tradingCalendar";
 import { snapToBar } from "../../lib/chart/magnet";
 import { measureBetween } from "../../lib/chart/measure";
 import { heroDelta } from "../../lib/chart/priceDelta";
@@ -154,8 +155,11 @@ function applyScaleMargins(apis: PanelApi[], series: Series[], plots: number[]):
     const slot = `${s.panel}:${s.side}`;
     if (api === undefined || margined.has(slot)) continue;
     margined.add(slot);
+    const scale = api.chart.priceScale(s.side);
+    // A scale the user dragged (autoScale off) keeps its range where they put it: new margins would move it (ON-2 P5).
+    if (!scale.options().autoScale) continue;
     const alone = !series.some((other) => other.id !== s.id && other.panel === s.panel && other.side === s.side);
-    api.chart.priceScale(s.side).applyOptions({
+    scale.applyOptions({
       scaleMargins: edgeMargins(alone && s.type === "volume" ? VOLUME_SCALE_MARGINS : DEFAULT_SCALE_MARGINS, plots[s.panel - 1]),
     });
   }
@@ -692,11 +696,15 @@ function ChartCard({
   const streamView = useSyncExternalStore(stream.subscribe, stream.read);
   // The host opens the stream with the card's own params and no window: it serves this chart's
   // candles only while the chart shows list:1 at the card's interval over the default window.
-  const streamServesCandles = streamView.state === "live" && !params.start && !params.end
+  const streamMatches = !params.start && !params.end
     && symbol.toUpperCase() === streamSymbol(params).toUpperCase() && interval === params.interval;
+  const streamServesCandles = streamView.state === "live" && streamMatches;
   // The stream's candles are drawn only while it is live and has delivered some; otherwise the card
   // polls and draws as on 1.1.0, with no stream note over the polled chart.
   const streamed = streamServesCandles && (streamView.candles?.length ?? 0) > 0;
+  // Through an outage (the stream not live, its socket not yet replaced) the bars it drew past the history stay, so
+  // the newest bar, the readings and the hero do not fall back to the history's older last answer (ON-3 T2, D4).
+  const heldStream = !streamed && streamMatches && (streamView.candles?.length ?? 0) > 0;
   const relayNote = !streamed ? null
     : streamView.truncated ? "Accepted candle window is truncated; earlier composed history is retained"
     : !streamView.complete ? "Accepted trade coverage is incomplete" : null;
@@ -737,6 +745,8 @@ function ChartCard({
   // The stream's first-bucket volume when the history last answered (see allCandles).
   const volumeBase = useRef<{ polled: Candle[]; time: number; volume: number } | null>(null);
   const allCandles = useMemo(() => {
+    // Held through an outage: the history (it answered later) wins where both have a bar; the stream's fill past it.
+    if (heldStream) return [...polled, ...streamView.candles!.filter((c) => c.time > (polled.at(-1)?.time ?? -Infinity))];
     if (!streamed) return polled;
     const [head, ...rest] = streamView.candles!;
     const before = polled.filter((c) => c.time < head.time);
@@ -752,14 +762,23 @@ function ChartCard({
     }
     return [...before, { time: head.time, open: under.open, high: Math.max(under.high, head.high), low: Math.min(under.low, head.low),
       close: head.close, volume: under.volume + Math.max(0, head.volume - volumeBase.current.volume) }, ...rest];
-  }, [streamed, streamView.candles, streamView.complete, polled]);
+  }, [streamed, heldStream, streamView.candles, streamView.complete, polled]);
   // What the view is OF: a change here is the fit's to handle, never the price pass's restore (below).
   const viewKey = `${symbol}|${interval}|${params.start ?? ""}|${params.end ?? ""}|${JSON.stringify(state.range ?? null)}`;
   // True once history and stream are drawn together; its first such render owes the view one fit (below).
   const mergedHistory = streamed && (polled[0]?.time ?? Infinity) < streamView.candles![0].time;
   const candles = useMemo(
-    () => (regular && calendar !== null ? sessionBars(allCandles, calendar) : allCandles),
-    [allCandles, regular, calendar],
+    () => {
+      if (regular && calendar !== null) return sessionBars(allCandles, calendar);
+      // ON-4 V3: live-grid buckets a stale quote into a daily bar on a day the exchange is closed (a Saturday's
+      // O=H=L=C, Vol 1); the history never has one. A daily bar is its date at UTC midnight, so its UTC date is read.
+      // Assumes a stream bucket stamped at 00:00 UTC of its session date, or at any time west of UTC (US): a bucket
+      // stamped at local midnight east of UTC would read as the day before. live-grid serves none such today.
+      if (interval !== "1d" || calendar === null) return allCandles;
+      const open = allCandles.filter((c) => isOpen(calendar, parseDate(new Date(c.time * 1000).toISOString().slice(0, 10))));
+      return open.length === allCandles.length ? allCandles : open;
+    },
+    [allCandles, regular, calendar, interval],
   );
   const status = streamed ? "live" : httpBars ? cardBars.status : tick.status;
   const latencyMs = httpBars ? null : tick.latencyMs;
@@ -1275,13 +1294,30 @@ function ChartCard({
     },
     [liveCard, chartsSocket, backend, widget],
   );
-  const studyUrl = useMemo(() => studyUrlOf(studyParams), [studyUrlOf, studyParams]);
+  // Not before the registry answers (ON-4 V4): until then the studies' warm-up is unknown, so the window is the
+  // unpadded one, and the padded read followed it at once -- two ta_snapshot reads per load.
+  const studyUrl = useMemo(() => (registry.status === "loading" ? null : studyUrlOf(studyParams)), [registry.status, studyUrlOf, studyParams]);
   // The host opens the stream from the card's params: the ones the chart changes itself go back there.
   const streamIndicators = studyParams.indicators;
+  // ON-4 V1: the host's own Interval box is the other writer of the interval. A change of params.interval that is
+  // not the chart's echo is the most recent one, so the chart's state takes it, and until it has, the push below
+  // does not send the old value back (it reverted the box). A group-bound interval arrives the same way.
+  const seenInterval = useRef(params.interval);
+  const followingInterval = useRef<string | undefined>(undefined);
   useEffect(() => {
+    if (params.interval === seenInterval.current) return;
+    seenInterval.current = params.interval;
+    if (params.interval !== undefined && params.interval !== interval) {
+      followingInterval.current = params.interval;
+      onPatch({ interval: params.interval });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [params.interval]);
+  useEffect(() => {
+    if (interval === params.interval || params.interval !== followingInterval.current) followingInterval.current = undefined;
     if (stream === IDLE_STREAM || !onStreamParams) return;
     const changes: Record<string, string> = {};
-    if (interval !== params.interval) changes.interval = interval;
+    if (interval !== params.interval && followingInterval.current === undefined) changes.interval = interval;
     if (streamIndicators !== undefined && streamIndicators !== (params.indicators ?? "")) changes.indicators = streamIndicators;
     if (Object.keys(changes).length) onStreamParams(changes);
   }, [stream, onStreamParams, interval, params.interval, streamIndicators, params.indicators]);
@@ -1359,13 +1395,15 @@ function ChartCard({
   const [panelPlots, setPanelPlots] = useState<number[]>([]);
   const panelPlotsRef = useRef(panelPlots);
   panelPlotsRef.current = panelPlots;
-  // The pane a short card never hides: the candles', wherever the layout puts them.
-  const candlePanel = series.find((s) => s.type === "candlestick")?.panel;
-  const mainPanel = candlePanel === undefined ? undefined : candlePanel - 1;
+  // The pane a short card never hides: the card's price drawing, of any type, wherever the layout puts it.
+  const pricePane = pricePanel(series);
+  const mainPanel = pricePane === undefined ? undefined : pricePane - 1;
   const onPanelsFit = useCallback((next: boolean[], plots: number[]) => {
     setHiddenPanels((prev) => (prev.join(",") === next.join(",") ? prev : next));
     setPanelPlots((prev) => (prev.join(",") === plots.join(",") ? prev : plots));
   }, []);
+  const hiddenCount = hiddenPanels.filter(Boolean).length;
+  const hiddenNote = hiddenCount === 0 ? null : `${hiddenCount} pane${hiddenCount === 1 ? "" : "s"} hidden: card too small`;
   const seriesNotes = useMemo(
     () => ({
       ...Object.fromEntries(series.filter((s) => hiddenPanels[s.panel - 1] === true).map((s) => [s.id, "hidden: card too small"])),
@@ -4099,7 +4137,8 @@ function ChartCard({
         // (spec, Cycles are warned, not followed), or the first thing
         // parsePanels could not read in it.
         // A short card has no row to spare: its notes join the status bar's warning, cut with "…" (title holds it all).
-        warning={short ? [panelWarning, ...rangeNotes].filter(Boolean).join(" · ") || null : panelWarning}
+        // With the pills row off, no chip says "hidden: card too small", so the status bar says it once.
+        warning={[panelWarning, state.seriesPills === false ? hiddenNote : null, ...(short ? rangeNotes : [])].filter(Boolean).join(" · ") || null}
       />
       {layoutOpen && (
         <LayoutEditor

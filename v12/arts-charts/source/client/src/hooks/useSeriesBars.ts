@@ -14,6 +14,8 @@ const POLL_MS = 60_000;
 const RETRY_MS = 2_000;
 /** The longest wait between polls while they keep failing. */
 export const MAX_ERROR_POLL_MS = 15 * 60_000;
+/** pollMs 0: a history read still unanswered after this is abandoned and asked again (ON-3 T3). */
+const READ_DEADLINE_MS = 30_000;
 
 /** The wait before the next poll after `failures` failures in a row: `base`, doubling per failure, capped. */
 export function pollDelay(base: number, failures: number): number {
@@ -154,6 +156,13 @@ export function useSeriesBars({
   // (a slow request overtaken by a faster later one) would let N overwrite
   // it with older bars.
   const seq = useRef(0);
+  // ON-4 V4: `pollMs` is read through a ref, so a change of it (the stream going live switches a live card to 0)
+  // re-times the loop below instead of restarting it -- the restart dropped the read in flight, or forgot the
+  // answer, and every load read `series` twice with the same arguments.
+  const pollRef = useRef(pollMs);
+  pollRef.current = pollMs;
+  const retime = useRef<() => void>(() => {});
+  const seenPoll = useRef(pollMs);
 
   useEffect(() => {
     const key = `${symbol} ${interval}`;
@@ -180,9 +189,17 @@ export function useSeriesBars({
     // wait, and no answer, so a one-shot read still asks again.
     const load = async (): Promise<"used" | "failed" | "dropped"> => {
       const id = ++seq.current;
+      // A one-shot read that never settled held `busy`, so the card never asked again: after READ_DEADLINE_MS it is
+      // aborted (the chart server's fetch) or abandoned (the host's, which takes no signal) and counts as a failure.
+      const deadline = pollRef.current === 0 ? new AbortController() : null;
+      let timer: ReturnType<typeof setTimeout> | undefined;
       try {
         const query = { symbol, interval, provider, start, end, ...(session === undefined ? {} : { session }) };
-        const payload = chartsFetch ? await getSeries(chartsFetch, query) : await fetchWidgetPath(backendRef.current, "series", query);
+        const read = chartsFetch ? getSeries(chartsFetch, query, deadline?.signal) : fetchWidgetPath(backendRef.current, "series", query);
+        const payload = deadline === null ? await read : await Promise.race([read, new Promise<never>((_, reject) => {
+          deadline.signal.addEventListener("abort", () => reject(deadline.signal.reason));
+          timer = setTimeout(() => deadline.abort(new Error(`history read timed out after ${READ_DEADLINE_MS / 1000} s`)), READ_DEADLINE_MS);
+        })]);
         if (cancelled || id !== seq.current) return "dropped";
         setCandles(parseBars(payload));
         setMeta(parseMeta(payload));
@@ -195,6 +212,8 @@ export function useSeriesBars({
         setMeta(null);
         setStatus("error");
         return "failed";
+      } finally {
+        clearTimeout(timer);
       }
     };
 
@@ -205,7 +224,6 @@ export function useSeriesBars({
     // failing (an EODHD key over quota) asked again every minute per card for
     // as long as it stayed open. The interval, not a chain of timeouts, so a
     // request that never answers cannot stop the polling.
-    const every = pollMs || RETRY_MS;
     let failures = 0;
     let nextAt = 0;
     let answered = false;
@@ -214,7 +232,8 @@ export function useSeriesBars({
     let busy = false;
     const poll = async () => {
       const startedAt = Date.now();
-      if (startedAt < nextAt || (pollMs === 0 && (answered || busy))) return;
+      const every = pollRef.current || RETRY_MS;
+      if (startedAt < nextAt || (pollRef.current === 0 && (answered || busy))) return;
       busy = true;
       const result = await load();
       busy = false;
@@ -226,11 +245,17 @@ export function useSeriesBars({
       // the next allowed poll lands on a tick rather than one tick late.
       nextAt = failures === 0 ? 0 : startedAt + pollDelay(every, failures);
     };
+    let timer: ReturnType<typeof setInterval> | undefined;
+    const tick = () => { clearInterval(timer); timer = setInterval(() => void poll(), pollRef.current || RETRY_MS); };
+    // A new base reads at once, unless a read is out (or, one-shot, already answered: poll checks): the old base's
+    // backoff is dropped, or a failed timed read then the stream live waited out 60 s (ON-4 round 1, defect C's gap).
+    retime.current = () => { nextAt = 0; tick(); if (!busy) void poll(); };
     void poll();
-    const timer = setInterval(() => void poll(), every);
+    tick();
     return () => {
       cancelled = true;
       clearInterval(timer);
+      retime.current = () => {};
     };
     // `backend` itself is deliberately NOT a dep: Connections can hand this
     // hook a freshly-allocated but equal `BackendConfig` on every render,
@@ -242,8 +267,13 @@ export function useSeriesBars({
     // being in the dep array.
   }, [
     backend.id, backend.baseUrl, backend.headerName, backend.headerValue, backend.authLocation,
-    symbol, interval, provider, start, end, enabled, pollMs, chartsFetch, session,
+    symbol, interval, provider, start, end, enabled, chartsFetch, session,
   ]);
+  useEffect(() => {
+    if (seenPoll.current === pollMs) return;
+    seenPoll.current = pollMs;
+    retime.current();
+  }, [pollMs]);
 
   return { candles, status, error, meta };
 }

@@ -699,6 +699,10 @@ export function movePanel(
 /** The price drawings, for panelLabel's "Price" reading (spec 2026-09-24, D3). */
 const PRICE_DRAWINGS: ReadonlySet<SeriesType> = new Set<SeriesType>(["candlestick", "ohlc", "line", "area"]);
 
+/** The panel of the card's own price drawing of any type: the pane a short card never hides (ON-2 P1). */
+export const pricePanel = (series: Series[]): number | undefined =>
+  series.find((s) => PRICE_DRAWINGS.has(s.type) && onListOne(s.symbol))?.panel;
+
 /**
  * A panel's label, derived from what it holds and never stored (spec
  * 2026-09-24, D3): a panel with any price drawing reads "Price", one with the
