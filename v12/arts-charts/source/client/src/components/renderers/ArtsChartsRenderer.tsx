@@ -109,6 +109,20 @@ const LIVE_POLL_MS = 5_000;
 /** When a US symbol's answer came without the stack's calendar, the one more ask for it (ON-13 m2): the server's
  * calendar fetch outlives its 2 s answer deadline and is cached when it lands. */
 const CALENDAR_REASK_MS = 10_000;
+/**
+ * A chart callback that cannot take the card down (ON-19). lightweight-charts calls its listeners from inside the
+ * call that changed the view -- a setData in one of this card's effects -- so a throw in one surfaces in that effect,
+ * and an effect's throw unmounts the whole card. Logged once per callback instead.
+ */
+function guarded<A extends unknown[]>(what: string, fn: (...args: A) => void): (...args: A) => void {
+  return (...args) => {
+    try {
+      fn(...args);
+    } catch (err) {
+      void logOnce(`chart-callback:${what}`, `chart callback (${what}) failed: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  };
+}
 
 /** Below this card width the range chips collapse and the legend drops Vol (spec §15 criterion 10). */
 const NARROW_WIDTH = 540;
@@ -2448,12 +2462,12 @@ function ChartCard({
     for (const p of panels.current) p.chart.timeScale().applyOptions({ fixRightEdge: on });
     if (!on) return;
     pinFrame.current = requestAnimationFrame(() => {
-      pinFrame.current = requestAnimationFrame(() => {
+      pinFrame.current = requestAnimationFrame(guarded("fixed edge deadline", () => {
         pinFrame.current = 0;
         if (pinned.current !== "armed") return;
         if (newestAlone(panels.current[0]?.chart.timeScale().getVisibleLogicalRange() ?? null)) pinned.current = "on";
         else pinEdge(false);
-      });
+      }));
     });
   };
   // Once on, any view but the newest bar alone -- a pan, a wheel zoom -- frees the edge (ON-17 review m1); a streamed
@@ -2462,7 +2476,7 @@ function ChartCard({
   useEffect(() => {
     const scale = panels.current[0]?.chart.timeScale();
     if (scale === undefined) return;
-    const moved = (r: { from: number; to: number } | null) => { if (pinned.current === "on" && !newestAlone(r)) pinEdge(false); };
+    const moved = guarded("fixed edge", (r: { from: number; to: number } | null) => { if (pinned.current === "on" && !newestAlone(r)) pinEdge(false); });
     scale.subscribeVisibleLogicalRangeChange(moved);
     return () => {
       scale.unsubscribeVisibleLogicalRangeChange(moved);
@@ -2480,24 +2494,32 @@ function ChartCard({
   useEffect(() => {
     const scale = panels.current[0]?.chart.timeScale();
     if (scale === undefined) return;
-    let latest: { from: unknown; to: unknown } | null = null;
     let frame = 0;
     // A bar of a day or longer by its own date (a UTC midnight); an intraday bar by its date on the exchange's clock.
     const dayOf = (t: number) => live.current.intervalSeconds >= 86_400
       ? new Date(barDay(t) * 1000).toISOString().slice(0, 10)
       : new Date(t * 1000).toLocaleDateString("en-CA", { timeZone: live.current.calendar?.timezone });
-    const changed = (r: { from: unknown; to: unknown } | null) => {
-      latest = r;
-      if (frame !== 0) return;
-      frame = requestAnimationFrame(() => {
-        frame = 0;
-        setViewDays(latest === null ? null : `${dayOf(Number(latest.from))}|${dayOf(Number(latest.to))}`);
-      });
+    // The view by TIME is read here, in a frame of our own, and never subscribed to (ON-19): with a time-range
+    // listener, 5.0.8 computes that range inside setData, and once the edge is fixed and the bars shrink (1d -> 5min
+    // on a 1D card) it throws "Value is null" there -- inside the effect that set the data, which took the card down.
+    // No bars, or a read the library refuses, is no view: the footer falls back to the range.
+    const read = (): string | null => {
+      if (live.current.candles.length === 0) return null;
+      try {
+        const r = scale.getVisibleRange();
+        return r === null ? null : `${dayOf(Number(r.from))}|${dayOf(Number(r.to))}`;
+      } catch {
+        return null;
+      }
     };
-    scale.subscribeVisibleTimeRangeChange(changed);
+    const changed = () => {
+      if (frame !== 0) return;
+      frame = requestAnimationFrame(() => { frame = 0; setViewDays(read()); });
+    };
+    scale.subscribeVisibleLogicalRangeChange(changed);
     return () => {
       cancelAnimationFrame(frame);
-      scale.unsubscribeVisibleTimeRangeChange(changed);
+      scale.unsubscribeVisibleLogicalRangeChange(changed);
       setViewDays(null);
     };
   }, [chartEpoch]);

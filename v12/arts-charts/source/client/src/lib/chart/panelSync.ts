@@ -19,6 +19,7 @@ import type {
   IChartApi, ISeriesApi, LogicalRange, MouseEventParams, SeriesType, Time,
 } from "lightweight-charts";
 import type { PanelDef } from "./panels";
+import { logOnce } from "../logger";
 
 /** Which of a panel's two price scales a series is on. */
 export type Side = "left" | "right";
@@ -47,9 +48,19 @@ export function syncTimeScales(charts: IChartApi[], onSynced?: () => void): () =
     const handler = (range: LogicalRange | null): void => {
       if (applying || range === null) return;
       applying = true;
+      // The library calls this from inside the call that moved the view (a setData in a card effect): a throw here --
+      // a panel mid-swap or already removed -- would surface there and unmount the card (ON-19). Each panel and the
+      // clamp are tried on their own, and a refusal is logged instead.
+      const attempt = (step: () => void) => {
+        try {
+          step();
+        } catch (err) {
+          void logOnce("chart-callback:panel sync", `panel sync failed: ${err instanceof Error ? err.message : String(err)}`);
+        }
+      };
       try {
-        charts.forEach((other, i) => { if (i !== source) other.timeScale().setVisibleLogicalRange(range); });
-        onSynced?.();
+        charts.forEach((other, i) => { if (i !== source) attempt(() => other.timeScale().setVisibleLogicalRange(range)); });
+        if (onSynced !== undefined) attempt(onSynced);
       } finally {
         applying = false;
       }
