@@ -2,7 +2,7 @@
 # Local openbq-kdb is built from v10/kdb/source after dependency installation.
 fastapi>=0.110
 uvicorn[standard]>=0.29
-eodhd @ https://github.com/EodHistoricalData/EODHD-APIs-Python-Financial-Library/archive/f98e69d797140ca03f16fa7451046d84aab9643e.tar.gz
+eodhd @ https://github.com/EodHistoricalData/EODHD-APIs-Python-Financial-Library/archive/fbcf2a298a76bae70cec20397358ac6bb8f6c4b9.tar.gz
 pandas
 exchange-calendars==4.13.2
 httpx>=0.27

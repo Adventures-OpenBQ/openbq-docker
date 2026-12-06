@@ -1,6 +1,6 @@
 # Python 3.12 runtime closure frozen from the exercised source-test environment.
 # Common package versions retain requirements.lock; hashes from exact-version primary PyPI JSON.
-# EODHD source is the exact upstream archive f98e69d; local packages install separately with --no-deps.
+# EODHD source is the exact upstream archive fbcf2a2; local packages install separately with --no-deps.
 annotated-doc==0.0.5 \
     --hash=sha256:117bac03a25ede5df5440e855b32d556049ca169ead221505badf432fed4b101 \
     --hash=sha256:c7e58ce09192557605d8bbd92836d7e1d520ac9580096042c0bfd197efacf1bb
@@ -336,8 +336,8 @@ deprecated==3.0.1 \
 dill==0.4.1 \
     --hash=sha256:1e1ce33e978ae97fcfcff5638477032b801c46c7c65cf717f95fbc2248f79a9d \
     --hash=sha256:423092df4182177d4d8ba8290c8a5b640c66ab35ec7da59ccfa00f6fa3eea5fa
-eodhd @ https://github.com/EodHistoricalData/EODHD-APIs-Python-Financial-Library/archive/f98e69d797140ca03f16fa7451046d84aab9643e.tar.gz \
-    --hash=sha256:5e8a57c8306874d9752e22c56eb5b7ffba94e06d4abdcc0f59235284a6ce2753
+eodhd @ https://github.com/EodHistoricalData/EODHD-APIs-Python-Financial-Library/archive/fbcf2a298a76bae70cec20397358ac6bb8f6c4b9.tar.gz \
+    --hash=sha256:28afe1c2a0c5d11a2ccdfb226b8fe4653834400f83fad2246f6e12e1eef5cfde
 exchange-calendars==4.13.2 \
     --hash=sha256:a9459425dd64142cd54fbc639847403c7e0c33d60fbc326c94fc1d6bd127f002 \
     --hash=sha256:fc5a2ad0d61b5c3a6539a3061cd4cbb55c59f4a903455cec7926e4b798919996
