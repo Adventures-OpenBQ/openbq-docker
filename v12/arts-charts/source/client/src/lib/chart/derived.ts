@@ -54,17 +54,29 @@ export function ohlcData(bars: Candle[]): Readonly<{ time: number; open: number;
  * length (a calendar month for a month bar), whichever is first: a weekend is in no bar.
  */
 function containingBar(bars: readonly { time: number }[], anchorTime: number, barSeconds: number, zone: string | undefined): number {
-  const local = fromDate(new Date(anchorTime * 1000), zone ?? "UTC");
-  const date = Date.UTC(local.year, local.month - 1, local.day) / 1000;
-  // shortcut: a bar's date is the UTC midnight nearest its stamp -- right for stamps within 12 h of it (every zone's
-  // local midnight); a source stamping a daily bar mid-day would need its date sent instead.
-  const dayOf = (i: number) => Math.round(bars[i].time / 86_400) * 86_400;
-  let i = -1;
-  while (i + 1 < bars.length && dayOf(i + 1) <= date) i += 1;
+  const date = dateIn(anchorTime, zone);
+  const i = lastOnOrBefore(bars, date);
   if (i === -1) return -1;
-  const start = new Date(dayOf(i) * 1000);
-  const own = barSeconds >= 28 * 86_400 ? Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + 1, 1) / 1000 : dayOf(i) + barSeconds;
-  return date < Math.min(own, i + 1 < bars.length ? dayOf(i + 1) : Infinity) ? i : -1;
+  const start = new Date(barDay(bars[i].time) * 1000);
+  const own = barSeconds >= 28 * 86_400 ? Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + 1, 1) / 1000 : barDay(bars[i].time) + barSeconds;
+  return date < Math.min(own, i + 1 < bars.length ? barDay(bars[i + 1].time) : Infinity) ? i : -1;
+}
+
+/** An instant's date in `zone` (UTC without one), as that date's UTC midnight. */
+function dateIn(t: number, zone: string | undefined): number {
+  const local = fromDate(new Date(t * 1000), zone ?? "UTC");
+  return Date.UTC(local.year, local.month - 1, local.day) / 1000;
+}
+
+// shortcut: a bar's date is the UTC midnight nearest its stamp -- right for stamps within 12 h of it (every zone's
+// local midnight); a source stamping a daily bar mid-day would need its date sent instead.
+export const barDay = (t: number): number => Math.round(t / 86_400) * 86_400;
+
+/** The last bar dated on or before `date` (a UTC midnight), else -1. */
+function lastOnOrBefore(bars: readonly { time: number }[], date: number): number {
+  let i = -1;
+  while (i + 1 < bars.length && barDay(bars[i + 1].time) <= date) i += 1;
+  return i;
 }
 
 /**
@@ -97,4 +109,20 @@ export function snapToBars(
   if (barSeconds < 86_400) return range;
   const snap = (t: number) => { const i = containingBar(bars, t, barSeconds, zone); return i === -1 ? t : bars[i].time; };
   return { from: snap(range.from), to: snap(range.to) };
+}
+
+/**
+ * The first and last bar a 1D/5D/1M chip shows on bars of a day or longer (ON-17 ruling): the calendar window ending
+ * now. An end inside a bar takes that bar; a start in a gap (a weekend, a holiday) takes the next bar and an end in a
+ * gap the previous one, so no bar outside the window is pulled in. A window holding no bar at all (1D on a weekend)
+ * shows the last bar before its end. Null when no bar is that early.
+ */
+export function chipBars(
+  range: { from: number; to: number }, bars: readonly { time: number }[], barSeconds: number, zone?: string,
+): { from: number; to: number } | null {
+  const end = lastOnOrBefore(bars, dateIn(range.to, zone));
+  if (end === -1) return null;
+  const inside = containingBar(bars, range.from, barSeconds, zone);
+  const first = inside !== -1 ? inside : lastOnOrBefore(bars, dateIn(range.from, zone)) + 1;
+  return { from: bars[Math.min(first, end)].time, to: bars[end].time };
 }

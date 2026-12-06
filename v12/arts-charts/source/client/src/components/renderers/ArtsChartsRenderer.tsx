@@ -54,7 +54,7 @@ import { awaitRetry, backendAnswered } from "../../lib/sharedRetry";
 import { chartSummary } from "../../lib/chart/summary";
 import { buildChartSpec, parseChartSpec, specJson } from "../../lib/chart/chartSpec";
 import { DEFAULT_PANELS_TEXT, edgeMargins, encodePanels, parsePanels, scaleOrder } from "../../lib/chart/panels";
-import { closeData, keptPoints, ohlcData, performanceData, snapToBars, volumeData } from "../../lib/chart/derived";
+import { barDay, chipBars, closeData, keptPoints, ohlcData, performanceData, snapToBars, volumeData } from "../../lib/chart/derived";
 import { createSeriesUpdater } from "../../lib/chart/seriesUpdates";
 import {
   GROUP_PREFIX, MAX_LIST, SERIES_TYPE_LABELS, bareStudyExpr, indicatorsFromSeries, migrateChart, parseSymbolList, pricePanel,
@@ -1066,7 +1066,7 @@ function ChartCard({
   // S14: the save path stamps each expression with what this card resolves it to now.
   if (stampRef) stampRef.current = {
     at: (expr) => { const s = resolveWindowed(expr); return s === null ? null : iso(s); },
-    range: (r) => { const w = resolveRange(r, new Date(), calendar, anchorWindow); return w && { from: iso(w.from), to: iso(w.to) }; },
+    range: (r) => { const w = resolveRange(r, new Date(), calendar, anchorWindow, intervalSeconds); return w && { from: iso(w.from), to: iso(w.to) }; },
   };
   /** The loaded window in unix seconds: what an `xs`/`xe` that resolves to nothing falls back to. */
   const loadedWindow = useMemo(
@@ -2428,9 +2428,40 @@ function ChartCard({
   // while a Custom range is taken at its word: `2026-09-18T10:00..11:00` means
   // that hour, not that day. Read off `live`, so the three effects' dependency
   // lists stay what they were.
+  /** The logical range of the newest-bar view the edge is fixed for (ON-17); null while the edge is free. */
+  const pinnedAt = useRef<{ from: number; to: number } | null>(null);
+  const pinEdge = (on: boolean) => {
+    // Cleared either way: zoomTo records the new view after its zoom, whose range event must not free the edge.
+    pinnedAt.current = null;
+    for (const p of panels.current) p.chart.timeScale().applyOptions({ fixRightEdge: on });
+  };
+  // Any other view -- a pan, a zoom, a new bar shifting it -- frees the edge (ON-17 review m1). Panel 1 alone hears
+  // every change: the host mirrors the others onto it.
+  useEffect(() => {
+    const scale = panels.current[0]?.chart.timeScale();
+    if (scale === undefined) return;
+    const moved = (r: { from: number; to: number } | null) => {
+      const at = pinnedAt.current;
+      if (at !== null && (r === null || r.from !== at.from || r.to !== at.to)) pinEdge(false);
+    };
+    scale.subscribeVisibleLogicalRangeChange(moved);
+    return () => scale.unsubscribeVisibleLogicalRangeChange(moved);
+  }, [chartEpoch]);
   const zoomTo = (chart: IChartApi, asked: { from: number; to: number }) => {
     const chip = presetFor(live.current.state.range);
     const bars = live.current.candles;
+    // On bars of a day or longer a chip shows the bars of its calendar window (ON-17), its footer the same bars.
+    const shown = chip !== null && chip !== "Custom" && live.current.intervalSeconds >= 86_400
+      ? chipBars(asked, bars, live.current.intervalSeconds, live.current.calendar?.timezone) : null;
+    // The library keeps two bars in view at its right edge, so a view of the newest bar alone showed the one before
+    // it (run 9: 1D on a Sunday drew Thursday). The edge is fixed while such a view stands, on every panel it mirrors to.
+    const newestAlone = shown !== null && shown.from === shown.to && shown.to === bars[bars.length - 1]?.time;
+    pinEdge(newestAlone);
+    if (shown !== null) {
+      chart.timeScale().setVisibleRange({ from: shown.from as never, to: shown.to as never });
+      if (newestAlone) pinnedAt.current = chart.timeScale().getVisibleLogicalRange();
+      return;
+    }
     // On bars of a day or longer an end inside a bar means that bar, not the next one (ON-15b) -- a chip's too: read on
     // the exchange clock a daily bar stamped 00:00 UTC is the evening before, so 1m skipped its first day (ON-16).
     // Intraday ranges come back as they were, and a chip's then opens on the first bar of its first day.
@@ -2482,10 +2513,11 @@ function ChartCard({
     // unresolvable or absent range falls back to the fit. Panel 1 alone:
     // the host mirrors the time scale onto every other panel.
     const saved = live.current.state.range;
-    const resolved = saved === undefined ? null : resolveRange(saved, new Date(), live.current.calendar, live.current.anchorWindow);
+    const resolved = saved === undefined ? null : resolveRange(saved, new Date(), live.current.calendar, live.current.anchorWindow, live.current.intervalSeconds);
     const first = apis[0];
     if (first !== undefined) {
-      if (resolved === null) first.chart.timeScale().fitContent();
+      // A refit is never the newest-bar view: the edge goes free (ON-17 review m1).
+      if (resolved === null) { pinEdge(false); first.chart.timeScale().fitContent(); }
       else zoomTo(first.chart, resolved);
     }
     for (const api of apis) {
@@ -2525,7 +2557,7 @@ function ChartCard({
     // cover owes nothing: it is a zoom, and a later arrival must not yank a
     // view the user has since panned.
     const loaded = live.current.candles;
-    const resolved = resolveRange(state.range, new Date(), calendar, live.current.anchorWindow);
+    const resolved = resolveRange(state.range, new Date(), calendar, live.current.anchorWindow, live.current.intervalSeconds);
     // Older bars arrive only when the fetch START moved: a range change that
     // keeps the same (clipped) window brings none, and the debt would wait to
     // yank a view the user has since panned -- unless one is already owed for a
@@ -2575,7 +2607,7 @@ function ChartCard({
     const range = live.current.state.range;
     const first = panels.current[0];
     if (range === undefined || first === undefined) return;
-    const resolved = resolveRange(range, new Date(), live.current.calendar, live.current.anchorWindow);
+    const resolved = resolveRange(range, new Date(), live.current.calendar, live.current.anchorWindow, live.current.intervalSeconds);
     if (resolved !== null) zoomTo(first.chart, resolved);
   }, [candles]);
 
@@ -3990,7 +4022,11 @@ function ChartCard({
    * the two readings of the same price can never disagree.
    */
   const lastBar = candles.at(-1) ?? null;
-  const heroChange = heroDelta(candles, state.range === undefined ? null : (resolveRange(state.range, new Date(), calendar, anchorWindow)?.from ?? null), preset);
+  const resolvedRange = state.range === undefined ? null : resolveRange(state.range, new Date(), calendar, anchorWindow, intervalSeconds);
+  // A chip on bars of a day or longer shows chipBars' bars (ON-17): the hero and the footer read those, not the window.
+  const shownBars = resolvedRange !== null && preset !== null && preset !== "Custom" && intervalSeconds >= 86_400
+    ? chipBars(resolvedRange, candles, intervalSeconds, zone) : null;
+  const heroChange = heroDelta(candles, shownBars?.from ?? resolvedRange?.from ?? null, preset);
   const heroDecimals = decimalsNow();
   const hero = lastBar === null ? null : {
     price: formatPrice(lastBar.close, heroDecimals),
@@ -4004,10 +4040,11 @@ function ChartCard({
   // itself is a pure function so it is tested without a chart.
   const summary = chartSummary({
     interval,
-    range: state.range === undefined ? null : resolveRange(state.range, new Date(), calendar, anchorWindow),
+    // The shown bars by their own dates, which are UTC midnights; anything else as the range's instants on the exchange's clock.
+    range: shownBars === null ? resolvedRange : { from: barDay(shownBars.from), to: barDay(shownBars.to) },
     session: sessionMode,
     exchange,
-    timeZone: zone,
+    timeZone: shownBars === null ? zone : "UTC",
   });
 
   // The card's regions (spec §3), top to bottom: the command strip

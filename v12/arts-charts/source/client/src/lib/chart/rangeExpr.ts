@@ -133,11 +133,15 @@ function meant(range: ChartRange, calendar: ExchangeCalendar | null): ChartRange
   return chip === "1D" ? { from: "now-1bd", to: "now" } : chip === "5D" ? { from: "now-5bd", to: "now" } : range;
 }
 
+/**
+ * `barSeconds` (ON-17 ruling): on bars of a day or longer a chip is the CALENDAR window ending now, not a count of
+ * sessions -- which bars that shows, a weekend's included, is `chipBars`' answer.
+ */
 export function resolveRange(
   stored: ChartRange, now: Date = new Date(), calendar: ExchangeCalendar | null = null,
-  window: ChartWindow = {},
+  window: ChartWindow = {}, barSeconds = 0,
 ): { from: number; to: number } | null {
-  const range = meant(stored, calendar);
+  const range = barSeconds >= 86_400 ? stored : meant(stored, calendar);
   const from = resolveInstant(range.from, now, calendar, window);
   const to = resolveInstant(range.to, now, calendar, window);
   if (from === null || to === null || from >= to) return null;
