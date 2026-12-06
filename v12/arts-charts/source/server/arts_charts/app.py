@@ -133,7 +133,7 @@ def create_app(bars: BarSource | None = None, calendar: ExchangeCalendar | None 
     # It passes through the auth middleware like any client, so it carries the pair.
     api = httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://arts-charts",
                             auth=StackAuth())
-    app.include_router(query_router(api))
+    app.include_router(query_router(api, live))
     snapshots = Snapshots(api, Path(os.environ.get("ARTS_CHARTS_RENDER_DIR", DEFAULT_RENDER_DIR)))
     tools = chart_mcp(api, snapshots, store)
     # Mounted as a route at the exact path (a Mount would 307 `/charts/mcp` to

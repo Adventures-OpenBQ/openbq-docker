@@ -17,7 +17,12 @@ import type { BackendConfig } from "../lib/types";
  */
 const cache = sessionCache<CatalogEntry[]>();
 
-export const __resetTaRegistryCacheForTests = cache.reset;
+/** Backends whose answer was not a catalog: a definite "no registry", not asked again on a timer (ON-10). */
+const noRegistry = new Set<string>();
+/** Each backend's one retry loop: the cards waiting on it, told when it lands (ON-10). */
+const retrying = new Map<string, Set<() => void>>();
+
+export const __resetTaRegistryCacheForTests = () => { cache.reset(); noRegistry.clear(); retrying.clear(); };
 
 export type TaRegistry = {
   catalog: CatalogEntry[];
@@ -83,6 +88,14 @@ export function useTaRegistry(backend: BackendConfig | undefined): TaRegistry {
   }, [key]);
 
   const hit = backend ? cache.get(backend.id) : undefined;
+  // A failed read is asked again, 2 s then doubling to a minute, while the card stays "unavailable": it was the
+  // session's answer, so a card mounted in an outage placed its studies without the registry for good (ON-8 D5).
+  const failed = hit === null && !noRegistry.has(key);
+  useEffect(() => {
+    if (!backend || !failed) return;
+    return awaitRetry(backend, () => setTick((n) => n + 1));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, failed]);
   const catalog = hit ?? [];
   const status: TaRegistry["status"] = !backend ? "unavailable" : hit === undefined ? "loading" : hit === null ? "unavailable" : "ready";
   const lookup = (name: string): CatalogEntry | undefined =>
@@ -100,13 +113,56 @@ export function useTaRegistry(backend: BackendConfig | undefined): TaRegistry {
   return { catalog, lookup, status, refresh };
 }
 
+const RETRY_MS = 2_000;
+const MAX_RETRY_MS = 60_000;
+
+// A read that never settles is given up and lands as any failure does, "unavailable" (ON-5 S1).
+const read = (backend: BackendConfig) => withDeadline(() => fetchWidgetPath(backend, "ta_registry", {}), "ta_registry timed out after 30 s");
+
+/**
+ * A failed catalog asked again, one read per backend however many cards wait on it: the negative hit stands until a
+ * usable answer replaces it. True once there is one, or once the answer is a definite "no registry" (nothing to wait
+ * for). shortcut: a backend without the route reads as an outage through the hosts' core:data:query (every non-2xx is
+ * "unavailable"), so it is retried at the backoff's cap; distinguish it if a host ever passes the status through.
+ */
+async function retry(backend: BackendConfig): Promise<boolean> {
+  if (cache.get(backend.id)) return true; // a Refresh landed it
+  const entries = await read(backend).then(parseCatalog, () => undefined);
+  if (entries === undefined) return false;
+  if (entries === null) { noRegistry.add(backend.id); return true; }
+  cache.drop(backend.id);
+  await cache.getOrFetch(backend.id, async () => entries);
+  return true;
+}
+
+/** Wait on the backend's one retry loop, starting it for the first card; the returned function stops waiting. */
+function awaitRetry(backend: BackendConfig, landed: () => void): () => void {
+  let waiting = retrying.get(backend.id);
+  if (waiting === undefined) {
+    const cards = new Set<() => void>();
+    waiting = cards;
+    retrying.set(backend.id, cards);
+    let delay = RETRY_MS;
+    const again = () => setTimeout(async () => {
+      if (cards.size === 0) { retrying.delete(backend.id); return; } // every card has gone
+      if (!(await retry(backend))) { delay = Math.min(delay * 2, MAX_RETRY_MS); again(); return; }
+      retrying.delete(backend.id);
+      cards.forEach((card) => card());
+    }, delay);
+    again();
+  }
+  const cards = waiting;
+  cards.add(landed);
+  return () => void cards.delete(landed);
+}
+
 /** One `ta_registry` fetch for `backend`, joined or served from the cache. */
 function load(backend: BackendConfig): Promise<CatalogEntry[] | null> {
   return cache.getOrFetch(backend.id, () =>
-    // A read that never settles is given up and lands as any failure does, "unavailable" (ON-5 S1).
-    withDeadline(() => fetchWidgetPath(backend, "ta_registry", {}), "ta_registry timed out after 30 s").then(
+    read(backend).then(
       (payload) => {
         const entries = parseCatalog(payload);
+        if (entries === null) noRegistry.add(backend.id); else noRegistry.delete(backend.id);
         if (entries === null) {
           void logOnce(`ta-registry:${backend.id}`, `unusable ta_registry from ${backend.name}`);
         }

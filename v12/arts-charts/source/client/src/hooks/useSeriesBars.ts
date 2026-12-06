@@ -232,7 +232,9 @@ export function useSeriesBars({
       const result = await load();
       busy = false;
       if (cancelled) return;
-      answered ||= result === "used";
+      // A failed read (an outage's, after an earlier answer) makes the history unanswered again, so the stream going
+      // live after it reads at once (ON-8 D3).
+      answered = result === "used" || (answered && result === "dropped");
       const ok = result !== "failed";
       failures = ok ? 0 : failures + 1;
       // From when this poll STARTED, which is on the interval's own grid, so

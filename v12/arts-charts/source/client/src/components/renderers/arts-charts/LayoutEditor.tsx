@@ -429,11 +429,11 @@ export function LayoutEditor({
                 onDragOver={(e) => { if (dragFrom !== null) e.preventDefault(); }}
                 onDrop={() => { if (dragFrom !== null) { moveTo(dragFrom, i); setDragFrom(null); } }}
               >
-                {/* The grip: drag to reorder, Alt+↑/↓ from the keyboard (D5). */}
+                {/* The grip: drag to renumber, Alt+↑/↓ from the keyboard; a panel keeps its coordinates (D5, ON-9 D7). */}
                 <button
                   type="button"
                   className="chart-layout-grip"
-                  aria-label={`Reorder P${i + 1}`}
+                  aria-label={`Renumber P${i + 1}`}
                   draggable
                   onDragStart={() => setDragFrom(i)}
                   onDragEnd={() => setDragFrom(null)}
@@ -534,7 +534,7 @@ export function LayoutEditor({
             <span aria-hidden="true">+ </span>Add panel
           </button>
           {/* The two structure notes below Add panel (spec 2026-09-25, J5). */}
-          <p className="chart-layout-structure-note">Select a panel to edit its parameters. Drag list grips to reorder; explicit layout coordinates stay unchanged.</p>
+          <p className="chart-layout-structure-note">Select a panel to edit its parameters. Dragging a grip renumbers panels; where a panel is drawn is set by its Dimensions.</p>
           <p className="chart-layout-structure-note">Panel links and series assignments follow the same panel when its number changes.</p>
           {/* The reorder keyboard hint (reference 06). It sits here rather than
               in the reference's middle column because J5 folded that column --
@@ -543,7 +543,7 @@ export function LayoutEditor({
               entirely, which Task 3's review caught: the grips are operable from
               the keyboard and nothing said so. Relocated beside the grips it
               describes (Task 3 review, 2026-09-26). */}
-          <p className="chart-layout-structure-note">Drag the grip to reorder. Keyboard: Alt + ↑ / ↓.</p>
+          <p className="chart-layout-structure-note">Drag the grip to renumber. Keyboard: Alt + ↑ / ↓.</p>
           {draftCycles.length > 0 && (
             <p className="chart-popover-error">panel links: circular ({draftCycles.map(loopText).join(", ")})</p>
           )}
@@ -586,7 +586,7 @@ export function LayoutEditor({
               {/* The Panels detail opens with a section heading (spec 2026-09-25,
                   J5, reference 06), above the reorder note. */}
               <h3 className="chart-layout-section">Panel configuration</h3>
-              <p className="chart-layout-note">Drag to reorder. Coordinates stay unchanged.</p>
+              <p className="chart-layout-note">Dragging a grip renumbers panels. These coordinates set where this panel is drawn.</p>
               {draft.panels[at] !== undefined && (
                 <PanelFields
                   key={at}

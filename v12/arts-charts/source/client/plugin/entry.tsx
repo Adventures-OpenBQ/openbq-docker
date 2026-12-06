@@ -70,11 +70,14 @@ export default {
       const [value] = await command("core:data:query", { body: { op, args } }, { signal: requestSignal });
       return value;
     };
-    let registry: Promise<CatalogEntry[]> | undefined;
-    const catalog = () => registry ??= read("ta_registry", {}).then(value => {
+    // One registry read in flight, shared by the chart restore and the chart's registry hook. The hook gets the
+    // answer as it is, so one that is not a catalog reads as "no registry" rather than as an outage (ON-10).
+    let registry: Promise<unknown> | undefined;
+    const registryRead = () => registry ??= read("ta_registry", {}).finally(() => { registry = undefined; });
+    const catalog = () => registryRead().then(value => {
       if (!Array.isArray(value)) throw Error("Invalid study catalog");
       return value as CatalogEntry[];
-    }).finally(() => { registry = undefined; });
+    });
     const save = async (filename: string, bytes: Uint8Array) => {
       await command("core:download:save", { filename }, { buffers: [bytes], signal });
       return true;
@@ -104,7 +107,7 @@ export default {
     }
     configureArtsCharts({
       dates, chartStream: stream,
-      fetchWidgetPath: (_backend, path, params) => path === "ta_registry" ? catalog() : read(path, params),
+      fetchWidgetPath: (_backend, path, params) => path === "ta_registry" ? registryRead() : read(path, params),
       // Study URLs identify queries only. The reader uses the host's authenticated GET.
       buildWidgetWsUrl: (_backend, _widget, params) => params?.symbol && (params.indicators || (params.macro && params.macro !== "none"))
         ? studySocketUrl("arts-study://card/ta_snapshot", params) : null,

@@ -10,6 +10,7 @@ in-process, so validation and answers are exactly the GET's.
 """
 from __future__ import annotations
 
+import asyncio
 import json
 import re
 
@@ -17,19 +18,25 @@ import httpx
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import Response
 
+from arts_charts.classify import UNSUPPORTED, classify
+from arts_charts.live_grid import LiveGridBars
+
 #: The reads that are this app's GET route of the same name.
 ROUTED = {"series", "ta_registry", "ta_snapshot"}
 SAVED_CHART = re.compile(r"charts/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 #: FINOS core:data:query's own body cap.
 MAX_BODY = 256 * 1024
+#: The most symbol_meta waits on live-grid's name and logos: the card's exchange rides on its answer.
+NAME_LOGO_DEADLINE = 2.0
 
 
 def _refuse(code: str, message: str):
     raise HTTPException(400, {"code": code, "message": message})
 
 
-def query_router(api: httpx.AsyncClient) -> APIRouter:
-    """POST /series over `api`, an in-process client of the app that serves the GET reads."""
+def query_router(api: httpx.AsyncClient, live: LiveGridBars | None = None) -> APIRouter:
+    """POST /series over `api`, an in-process client of the app that serves the GET reads;
+    `live` adds live-grid's name and logo to symbol_meta."""
     router = APIRouter()
 
     @router.post("/series")
@@ -50,9 +57,21 @@ def query_router(api: httpx.AsyncClient) -> APIRouter:
             if not isinstance(args, dict) or not all(isinstance(v, str) for v in args.values()):
                 _refuse("invalid_args", "args is an object of text values")
             if op == "symbol_meta":
-                # shortcut: no meta source on this server, so the header shows the ticker alone (as
-                # the GET path did, which had no route); proxy live-grid's /symbol_meta if wanted.
-                return Response("[]", media_type="application/json")
+                # The card takes its exchange (so its trading calendar) from `asset`; the feed
+                # classifier is the only source this server has. The header's name and logo are
+                # live-grid's, when it is configured and answers.
+                symbols = [s.strip().upper() for s in args.get("symbol", "").split(",") if s.strip()]
+                try:  # the name and logo are decoration: no failure there may cost the card its exchange
+                    shown = (await asyncio.wait_for(live.meta(symbols), NAME_LOGO_DEADLINE)
+                             if live is not None and symbols else {})
+                except Exception:  # noqa: BLE001
+                    shown = {}
+                # A Yahoo-style future or FX pair (ES=F, EURUSD=X) trades round the clock: no asset,
+                # so no XNYS session cuts it. An index (^GSPC) keeps "us": XNYS hours and holidays.
+                rows = [{"symbol": s, **({} if "=" in s or (a := classify(s)) == UNSUPPORTED
+                                         else {"asset": a}), **shown.get(s, {})}
+                        for s in symbols]
+                return Response(json.dumps(rows), media_type="application/json")
             if not isinstance(op, str) or not (op in ROUTED or SAVED_CHART.fullmatch(op)):
                 _refuse("unknown_op", "op is one of ta_registry, ta_snapshot, series, symbol_meta,"
                                       " charts/<id>")

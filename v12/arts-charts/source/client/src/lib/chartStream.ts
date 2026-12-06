@@ -130,8 +130,9 @@ export function createChartStream(): ChartStream {
       if (content.name === "stream-status" && STATES.includes(content.state) && content.state !== view.state) {
         // Each new socket starts with a whole picture of each kind -- except the candles of a reconnect for the same
         // params, which the card keeps drawing through the outage until the new socket's snapshot replaces them
-        // (ON-3 T2 round 1: hosts send `connecting` on every retry, so dropping them here dropped them ~1 s in).
-        const held = invalidated || unsure > 0 ? {} : { candles: view.candles, complete: view.complete, truncated: view.truncated };
+        // (ON-3 T2 round 1: hosts send `connecting` on every retry, so dropping them here dropped them ~1 s in), and its
+        // studies, likewise until the new socket's `series` (ON-8 D2).
+        const held = invalidated || unsure > 0 ? {} : { candles: view.candles, complete: view.complete, truncated: view.truncated, studies: view.studies };
         if (content.state === "connecting") { run = null; invalidated = false; unsure = Math.max(0, unsure - 1); }
         next = content.state === "connecting" ? { ...EMPTY, state: "connecting", ...held } : { ...view, state: content.state as StreamState };
       } else if (content.name === "stream" && Array.isArray(content.messages) && !invalidated) {

@@ -16,6 +16,9 @@ Two calls, both under live-grid's Basic-auth middleware with the stack's pair:
   without the route) not asked again until its backoff passes -- 1 minute,
   doubling, capped at 15.
 
+- `GET /symbol_meta?symbol=` -> `[{symbol, name, logo_url, ...}]`: the card header's name
+  and logo (meta); the logo itself is fetched without credentials and inlined.
+
 live-grid's `/series` is never called: it fetches EODHD history first.
 Neither the URL nor the credentials reach a log line.
 
@@ -27,6 +30,8 @@ lib/accepted/candles.ts ported, trusting live-grid's own outgoing validation).
 """
 from __future__ import annotations
 
+import asyncio
+import base64
 import itertools
 import json
 import logging
@@ -48,6 +53,10 @@ COVERAGE_S = 60.0
 #: The longest a tape answer is reused: shorter than one 1m bar.
 LIVE_REUSE_S = 5.0
 TIMEOUT = 5.0  # a hung live-grid must not hold a chart for long: history serves alone
+#: An inlined header logo's cap: live-grid's logos are small PNGs.
+LOGO_MAX = 64 * 1024
+#: A logo that could not be fetched is not asked again for this long (live-grid's own negative TTL).
+LOGO_RETRY_S = 3600.0
 
 
 def utc(raw) -> datetime:
@@ -78,6 +87,8 @@ class LiveGridBars:
         # ponytail: one pacer per symbol, never evicted -- bounded by the symbols charts ask for.
         self._pacers: dict[str, HistoryPacer] = {}
         self._logged: dict[str, BaseException] = {}  # a held failure is logged once, not per call
+        # ponytail: inlined logos by URL, bounded by the symbols asked for; a failure is None until its retry time.
+        self._logos: dict[str, tuple[str | None, float]] = {}
 
     async def _get(self, path: str, params: dict | None = None) -> dict:
         async with httpx.AsyncClient(timeout=TIMEOUT, auth=self._auth,
@@ -85,6 +96,46 @@ class LiveGridBars:
             response = await client.get(self._base + path, params=params)
             response.raise_for_status()
             return response.json()
+
+    async def meta(self, symbols: list[str]) -> dict[str, dict]:
+        """live-grid's /symbol_meta name and logo by symbol, the logo inlined as a data: URI (a
+        plugin frame shows data:/blob: images only, and no upstream URL may reach it); {} when
+        live-grid cannot answer, so the header shows the ticker alone."""
+        try:
+            rows = await self._get("/symbol_meta", {"symbol": ",".join(symbols)})
+        except Exception as exc:  # noqa: BLE001 - metadata is decoration, never a failure
+            log.info("live-grid symbol_meta unavailable (%s)", _brief(exc))
+            return {}
+        rows = [row for row in (rows if isinstance(rows, list) else [])
+                if isinstance(row, dict) and isinstance(row.get("symbol"), str)]
+        logos = await asyncio.gather(*(self._logo(row.get("logo_url")) for row in rows))
+        return {row["symbol"]: {"name": row.get("name") if isinstance(row.get("name"), str) else None,
+                                "logo_url": logo} for row, logo in zip(rows, logos)}
+
+    async def _logo(self, url) -> str | None:
+        if not isinstance(url, str) or not url.startswith("https://"):
+            return None
+        held = self._logos.get(url)
+        if held is None or (held[0] is None and self._clock() >= held[1]):
+            self._logos[url] = (await self._fetch_logo(url), self._clock() + LOGO_RETRY_S)
+        return self._logos[url][0]
+
+    async def _fetch_logo(self, url: str) -> str | None:
+        try:
+            # No auth: the logo host is public, and the stack's pair is for live-grid alone.
+            async with (httpx.AsyncClient(timeout=TIMEOUT, transport=self._transport) as client,
+                        client.stream("GET", url) as response):
+                kind = response.headers.get("content-type", "").split(";")[0].strip()
+                if response.status_code != 200 or not kind.startswith("image/"):
+                    return None
+                body = b""
+                async for chunk in response.aiter_bytes():
+                    body += chunk
+                    if len(body) > LOGO_MAX:  # stop reading at the cap
+                        return None
+        except Exception:  # noqa: BLE001 - a bad URL (httpx.InvalidURL is no HTTPError) or fetch is just no logo
+            return None
+        return f"data:{kind};base64,{base64.b64encode(body).decode()}"
 
     async def covers(self, symbol: str) -> bool | None:
         """Whether live-grid holds `symbol` at the vendor; None when its subscriptions cannot

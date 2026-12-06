@@ -12,7 +12,7 @@ import { useTickCache, type AvwapSeries, type Candle } from "../../hooks/useTick
 import { chartTickRelay } from "../../lib/chartTickRelay";
 import { useSeriesBars } from "../../hooks/useSeriesBars";
 import { createChartStream, streamServes, streamSymbol } from "../../lib/chartStream";
-import { useStudySeries, type StudyFeed, type StudyPoint, type StudySeries } from "../../hooks/useStudySeries";
+import { useStudySeries, type StudyFeed, type StudyPane, type StudyPoint, type StudySeries } from "../../hooks/useStudySeries";
 import { useTaRegistry } from "../../hooks/useTaRegistry";
 import { useChartDocument } from "../../hooks/useChartDocument";
 import { useWatches } from "../../hooks/useWatches";
@@ -48,7 +48,7 @@ import { StatusBar } from "./arts-charts/StatusBar";
 import { PanelHost, type PanelApi } from "./arts-charts/PanelHost";
 import { chartTimeLabels, createTimeScaleBehavior } from "../../lib/chartTime";
 import { chartTheme, readChartTokens, withAlpha } from "../../lib/chart/createChartTheme";
-import { formatDelta, formatPrice, priceDecimals } from "../../lib/chart/formats";
+import { formatClock, formatDelta, formatPrice, priceDecimals } from "../../lib/chart/formats";
 import { chartSummary } from "../../lib/chart/summary";
 import { buildChartSpec, parseChartSpec, specJson } from "../../lib/chart/chartSpec";
 import { DEFAULT_PANELS_TEXT, edgeMargins, encodePanels, parsePanels, scaleOrder } from "../../lib/chart/panels";
@@ -718,8 +718,10 @@ function ChartCard({
     clippedTo === undefined ? null : `Range limited to ${clippedTo} at this interval`,
     listTruncated ? `list truncated to ${MAX_LIST}` : null,
     relayNote,
-    // The state reads Live off the stream, so a failed history read would otherwise leave its bars alone, unexplained.
-    streamed && cardBars.error ? `History unavailable, retrying: ${cardBars.error}` : null,
+    // The state reads off the stream (Live, Disconnected), so a failed history read would otherwise go unexplained,
+    // live or down alike (ON-8 D6: a card mounted in an outage said only "Disconnected"). A view the stream does not
+    // serve is an ordinary polled card, whose status bar already carries the error (ON-10).
+    stream !== IDLE_STREAM && streamMatches && cardBars.error ? `History unavailable, retrying: ${cardBars.error}` : null,
   ].filter((note): note is string => note !== null);
   // A failed poll clears `meta` but useSeriesBars keeps its candles, whose last
   // bar is then a stale partial. Hold the last forming time seen for this
@@ -1321,8 +1323,11 @@ function ChartCard({
     if (streamIndicators !== undefined && streamIndicators !== (params.indicators ?? "")) changes.indicators = streamIndicators;
     if (Object.keys(changes).length) onStreamParams(changes);
   }, [stream, onStreamParams, interval, params.interval, streamIndicators, params.indicators]);
+  // Held stream lines a polled answer replaced: older than it, so not drawn again until the socket sends its own (ON-10).
+  const supersededStudies = useRef<StudyPane[] | null>(null);
   // Only list:1's studies ride the stream, while it is live and computes what this chart asks for; extra tickers poll.
-  const streamStudies = streamView.state === "live" && streamView.studies !== null && studyUrl !== null && streamServes(studyParams, params);
+  const streamStudies = streamView.state === "live" && streamView.studies !== null && streamView.studies !== supersededStudies.current
+    && studyUrl !== null && streamServes(studyParams, params);
   /**
    * Each slot's study socket (spec 2026-11-13 studies §2 Slots): open only while its ticker has
    * a study, asked for that ticker's studies alone. A ticker's url depends on its own studies
@@ -1340,7 +1345,17 @@ function ChartCard({
     [extraSlots, versus.wired, performance.byId, studyBase, registry.catalog, interval, calendar, studyUrlOf, studyParamsFor],
   );
   const { panes: polledPanes, extras: extraFeeds = NO_FEEDS } = useStudySeries({ url: streamStudies ? null : studyUrl, extraUrls: extraStudyUrls, readSnapshot: getHost().readStudySnapshot });
-  const mainPanes = streamStudies ? streamView.studies! : polledPanes;
+  // Through an outage the stream's last studies stay drawn, as its bars do, until a polled answer lands (ON-8 D2).
+  const heldStudies = !streamStudies && polledPanes.length === 0 && streamView.studies !== null && studyUrl !== null && streamServes(studyParams, params);
+  if (!streamStudies && polledPanes.length > 0 && streamView.studies !== null) supersededStudies.current = streamView.studies;
+  // Held bars and lines have no expiry (ON-8 D2, ON-3 T2): once the host gives up they are said to be stale, and since
+  // when -- the last moment this card saw the stream live (ON-10).
+  const lastLive = useRef<number | null>(null);
+  if (streamView.state === "live") lastLive.current = Date.now();
+  if (streamView.state === "closed" && (heldStream || heldStudies) && lastLive.current !== null) {
+    rangeNotes.push(`Stream closed: showing data held from ${formatClock(lastLive.current / 1000, 60, zone)}`);
+  }
+  const mainPanes = streamStudies || heldStudies ? streamView.studies! : polledPanes;
   /** list:1's panes, then each extra ticker's, tagged; an extra pane id is prefixed so its guides stay its own (plan R4). */
   const panes = useMemo(() => [
     ...mainPanes.map((pane) => ({ ...pane, ticker: symbol })),
@@ -1749,7 +1764,7 @@ function ChartCard({
   }, []);
 
   /** A scrolled-back view by time, held by the price pass the stream's candles left on for the pass they come back on. */
-  const heldView = useRef<{ key: string; from: number; to: number } | null>(null);
+  const heldView = useRef<{ key: string; from: number; to: number; logical: { from: number; to: number }; toIndex: number } | null>(null);
   /** The view the price passes started drawing the stream's candles under; null while they draw none. */
   const streamedKey = useRef<string | null>(null);
   const place = useCallback((
@@ -1849,7 +1864,11 @@ function ChartCard({
       // Scrolled back by the library's own rule for following: its strict range rounds the edge up, so a
       // view a fraction of a bar short of the newest bar (as a wheel zoom leaves it) is at the live edge.
       const range = logical !== null && Math.ceil(logical.to) < spinePoints.current.size - 1 ? scale.getVisibleRange() : null;
-      heldView.current = range === null ? null : { key: viewKey, from: range.from as number, to: range.to as number };
+      heldView.current = range === null || logical === null ? null : {
+        key: viewKey, from: range.from as number, to: range.to as number,
+        // Its bar times start at the first bar, so the margin and spacing are kept by its logical range (ON-8 D4).
+        logical: { from: logical.from, to: logical.to }, toIndex: [...spinePoints.current.keys()].indexOf(range.to as number),
+      };
     }
     if (!streamed) streamedKey.current = null;
     else if (streamedKey.current === null) streamedKey.current = viewKey;
@@ -2055,7 +2074,10 @@ function ChartCard({
     settlePanels();
     const held = heldView.current, first = spineTimes[0], last = spineTimes.at(-1);
     if (held !== null && streamed && first !== undefined && last !== undefined && first <= held.from && held.to <= last) {
-      scale.setVisibleRange({ from: held.from as never, to: held.to as never });
+      // Shifted by however far its last bar moved; by time only if that bar is not one of the spine's.
+      const at = spineTimes.indexOf(held.to);
+      if (held.toIndex >= 0 && at >= 0) scale.setVisibleLogicalRange({ from: held.logical.from + at - held.toIndex, to: held.logical.to + at - held.toIndex });
+      else scale.setVisibleRange({ from: held.from as never, to: held.to as never });
       heldView.current = null;
     }
 
@@ -2184,6 +2206,8 @@ function ChartCard({
         const hit = matchSeries(line, studiesOn.get(pane.ticker) ?? [], source, wireResolver);
         const card = hit === undefined ? undefined : seriesByExpr.get(hit.expr);
         if (card === undefined && pane.ticker !== symbol) continue; // another ticker's unclaimed line: never on list:1's fallback (plan R4)
+        // Until the registry is known no line is the card's, so each would land on panel 1's price scale (ON-8 D5).
+        if (card === undefined && registry.status !== "ready") continue;
         // ponytail: a series no card series claims -- a backend too old to
         // send `req`, or a frame that lands between an edit and the socket
         // reconnecting -- is drawn on panel 1's right scale in the server's
