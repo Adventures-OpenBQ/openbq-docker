@@ -35,14 +35,14 @@ export type Range = { minValue: number; maxValue: number };
  * zooms pushes its logical range onto all the others. `applying` is the
  * re-entrancy guard -- without it every mirrored `setVisibleLogicalRange`
  * fires the target's own handler and the charts push the range back and
- * forth forever. `onSynced` runs INSIDE the guard, after the mirror, which
+ * forth forever. Each `onSynced` step runs, in order, INSIDE the guard, after the mirror, which
  * is where a panel with an `xs`/`xe` sub-window re-clamps itself: its
  * correction is a range change like any other, and must not be mirrored
  * back out to the panels that are showing the full window.
  *
  * Returns the unsubscribe.
  */
-export function syncTimeScales(charts: IChartApi[], onSynced?: () => void): () => void {
+export function syncTimeScales(charts: IChartApi[], ...onSynced: (() => void)[]): () => void {
   let applying = false;
   const handlers = charts.map((chart, source) => {
     const handler = (range: LogicalRange | null): void => {
@@ -50,7 +50,7 @@ export function syncTimeScales(charts: IChartApi[], onSynced?: () => void): () =
       applying = true;
       // The library calls this from inside the call that moved the view (a setData in a card effect): a throw here --
       // a panel mid-swap or already removed -- would surface there and unmount the card (ON-19). Each panel and the
-      // clamp are tried on their own, and a refusal is logged instead.
+      // each after-sync step are tried on their own, and a refusal is logged instead.
       const attempt = (step: () => void) => {
         try {
           step();
@@ -60,7 +60,7 @@ export function syncTimeScales(charts: IChartApi[], onSynced?: () => void): () =
       };
       try {
         charts.forEach((other, i) => { if (i !== source) attempt(() => other.timeScale().setVisibleLogicalRange(range)); });
-        if (onSynced !== undefined) attempt(onSynced);
+        onSynced.forEach(attempt);
       } finally {
         applying = false;
       }

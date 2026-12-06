@@ -1,5 +1,5 @@
 // Copyright 2026 SecretoftheUniverse.com LLC. SPDX-License-Identifier: BUSL-1.1
-import { useState, type ReactNode } from "react";
+import { Component, useState, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { ArtsChartsRenderer, configureArtsCharts, type ChartCardState } from "../src";
 import { cardFromBody, type ChartDocument } from "../src/lib/chartDocument";
@@ -12,6 +12,21 @@ import manifest from "./plugin.json";
 import "../src/arts-charts.css";
 import "../../dev/tokens.css";
 import "./frame.css";
+
+/**
+ * A throw while the chart renders shows this, not a blank card; Retry mounts the chart afresh.
+ * React logs the caught error once (its default onCaughtError). Event and frame callbacks are
+ * outside any boundary: those are guarded where they run.
+ */
+export class ChartBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() { return { failed: true }; }
+  render() {
+    return this.state.failed
+      ? <p role="alert">The chart stopped on an error. <button type="button" onClick={() => this.setState({ failed: false })}>Retry</button></p>
+      : this.props.children;
+  }
+}
 
 type Saved = { document?: { id: string; revision: number }; chart?: ChartCardState; files?: Record<string,string>; params?: Record<string,string> };
 type Traits = { params: Record<string,string | string[]>; state: Saved | null; theme: { mode: "dark" | "light" }; capabilities: string[] };
@@ -215,7 +230,7 @@ export default {
       const state = saved?.chart ?? defaultState;
       const grouped = boundParams();
       root.render(<>{documentError && <p role="alert">{documentError}</p>}
-        <Chart params={params} state={grouped.includes("interval") ? {...state, interval:params.interval} : state}/>
+        <ChartBoundary><Chart params={params} state={grouped.includes("interval") ? {...state, interval:params.interval} : state}/></ChartBoundary>
       </>);
     };
     const traits = ["params","state","theme","capabilities"];

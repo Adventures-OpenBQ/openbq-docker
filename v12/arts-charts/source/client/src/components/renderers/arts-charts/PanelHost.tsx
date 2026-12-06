@@ -26,6 +26,15 @@ import {
 
 const SIDES: Side[] = ["left", "right"];
 
+/**
+ * The width the library reports for a price axis, or null while that side has no axis yet:
+ * lightweight-charts 5.0.8 sets a scale's `visible` at once but builds its axis widget on
+ * its next draw, and width() in between throws "Value is null" (ON-20).
+ */
+export function axisWidth(chart: IChartApi, side: Side): number | null {
+  try { return chart.priceScale(side).width(); } catch { return null; }
+}
+
 /** Which of a panel's two price scales carry a series. */
 export type PanelSides = { left: boolean; right: boolean };
 
@@ -323,7 +332,7 @@ export function PanelHost(props: PanelHostProps) {
     // The links after the clamp, and both inside the mirror's guard: a
     // scroll or a zoom is exactly what changes what a scale autoscales to,
     // so it is also when a borrowed range goes out of date.
-    const unsyncTime = syncTimeScales(created, () => { clampAll(); applyLinks(); });
+    const unsyncTime = syncTimeScales(created, clampAll, applyLinks);
     const unsyncCrosshair = syncCrosshair(created, (i) => crosshairSeries[i] ?? null);
 
     onReady(created.map((chart, i) => ({
@@ -471,7 +480,10 @@ export function PanelHost(props: PanelHostProps) {
       // pixels it was given and the text adapts. The library is the judge of what a label
       // takes -- a level is applied, painted, and its reported width read back here two
       // frames later -- and the search keeps the finest level that fits (axisAlign).
-      const widths = { left: chart.priceScale("left").width(), right: chart.priceScale("right").width() };
+      const left = axisWidth(chart, "left"), right = axisWidth(chart, "right");
+      // An axis the library has not drawn yet is measured on the next pass.
+      if (left === null || right === null) { refit = true; return { left: 0, right: 0 }; }
+      const widths = { left, right };
       const range = chart.priceScale("right").getVisibleRange() ?? chart.priceScale("left").getVisibleRange();
       // Prices an order of magnitude away need different labels: fit again from the top.
       const scale = range === null ? 0 : Math.floor(Math.log10(Math.max(Math.abs(range.from), Math.abs(range.to), 1)));
@@ -505,7 +517,7 @@ export function PanelHost(props: PanelHostProps) {
       if (plan === undefined) return;
       for (const side of SIDES) {
         // Only a change is applied: applyOptions invalidates the pane, and this runs often.
-        if (measure && (!plan[side].visible || chart.priceScale(side).width() === plan[side].minimumWidth)) continue;
+        if (measure && (!plan[side].visible || axisWidth(chart, side) === plan[side].minimumWidth)) continue;
         chart.priceScale(side).applyOptions(plan[side]);
       }
     });

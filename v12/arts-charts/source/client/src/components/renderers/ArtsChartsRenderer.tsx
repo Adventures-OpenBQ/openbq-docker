@@ -45,7 +45,7 @@ import { StudiesStrip } from "./arts-charts/StudiesStrip";
 import { ToolRail, confirmClear, type ChartTool } from "./arts-charts/ToolRail";
 import { Legend, type LegendSink, type LegendStudy, type LegendValues } from "./arts-charts/Legend";
 import { StatusBar } from "./arts-charts/StatusBar";
-import { PanelHost, type PanelApi } from "./arts-charts/PanelHost";
+import { PanelHost, axisWidth, type PanelApi } from "./arts-charts/PanelHost";
 import { chartTimeLabels, createTimeScaleBehavior } from "../../lib/chartTime";
 import { chartTheme, readChartTokens, withAlpha } from "../../lib/chart/createChartTheme";
 import { formatClock, formatDelta, formatPrice, priceDecimals } from "../../lib/chart/formats";
@@ -3037,7 +3037,8 @@ function ChartCard({
       // The axis the PRICE series is on (T6 review, finding 5), which the
       // spec's own acceptance 2 puts on the left; a left scale's pixels are
       // at the other edge of the panel.
-      const axis = created.priceScale(priceSide.current).width();
+      const axis = axisWidth(created, priceSide.current);
+      if (axis === null) return null; // no axis drawn yet, so nothing to press
       const on = (priceSide.current === "left"
         ? point.clientX - rect.left <= axis
         : point.clientX - rect.left >= rect.width - axis)
