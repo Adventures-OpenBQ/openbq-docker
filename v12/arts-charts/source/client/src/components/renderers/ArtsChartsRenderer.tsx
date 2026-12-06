@@ -109,6 +109,9 @@ const LIVE_POLL_MS = 5_000;
 /** When a US symbol's answer came without the stack's calendar, the one more ask for it (ON-13 m2): the server's
  * calendar fetch outlives its 2 s answer deadline and is cached when it lands. */
 const CALENDAR_REASK_MS = 10_000;
+/** The other view that frees an armed fixed edge before the newest-bar view arrives (ON-17 re-review 2): the clamp
+ * of the old view is the first; a zoom not landed by the third is not coming. */
+const ARMED_EVENTS = 3;
 
 /** Below this card width the range chips collapse and the legend drops Vol (spec §15 criterion 10). */
 const NARROW_WIDTH = 540;
@@ -2428,28 +2431,39 @@ function ChartCard({
   // while a Custom range is taken at its word: `2026-09-18T10:00..11:00` means
   // that hour, not that day. Read off `live`, so the three effects' dependency
   // lists stay what they were.
-  /** Whether the edge is fixed for a view of the newest bar alone (ON-17). */
-  const pinned = useRef(false);
+  /**
+   * The edge fixed for a view of the newest bar alone (ON-17): "armed" from the zoom until that view is first seen,
+   * then "on". Armed, other views do not free it -- on the next frame the library first clamps the OLD view to the
+   * fixed edge and reports that, and only then applies the zoom (re-review 2, I1) -- but only ARMED_EVENTS of them, so
+   * a zoom that never arrives cannot leave the edge fixed.
+   */
+  const pinned = useRef<{ state: "off" | "armed" | "on"; skipped: number }>({ state: "off", skipped: 0 });
   const pinEdge = (on: boolean) => {
-    pinned.current = on;
+    pinned.current = { state: on ? "armed" : "off", skipped: 0 };
     for (const p of panels.current) p.chart.timeScale().applyOptions({ fixRightEdge: on });
   };
-  // Any view but the newest bar alone -- a pan, a wheel zoom -- frees the edge (ON-17 review m1). Judged from the view
-  // itself, not a recorded one: the library applies a zoom on the next frame, and a streamed bar moves the view onto
-  // the new newest bar, which keeps it (re-review 1). Panel 1 alone hears every change: the host mirrors the others.
+  // Once seen, any view but the newest bar alone -- a pan, a wheel zoom -- frees the edge (ON-17 review m1). Judged
+  // from the view itself: a streamed bar moves it onto the new newest bar, which keeps it (re-review 1). Panel 1 alone
+  // hears every change: the host mirrors the others onto it.
   useEffect(() => {
     const scale = panels.current[0]?.chart.timeScale();
     if (scale === undefined) return;
     const moved = (r: { from: number; to: number } | null) => {
-      if (!pinned.current) return;
+      const pin = pinned.current;
+      if (pin.state === "off") return;
       const last = live.current.candles.at(-1);
       const at = last === undefined ? null : scale.timeToIndex(last.time as never, false);
       // Whole bar indexes within a hundredth: the library's width / spacing arithmetic leaves float noise.
       const on = (x: number) => at !== null && Math.abs(x - at) < 0.01;
-      if (r === null || !on(r.from) || !on(r.to)) pinEdge(false);
+      if (r !== null && on(r.from) && on(r.to)) pin.state = "on";
+      else if (pin.state === "on" || ++pin.skipped >= ARMED_EVENTS) pinEdge(false);
     };
     scale.subscribeVisibleLogicalRangeChange(moved);
-    return () => scale.unsubscribeVisibleLogicalRangeChange(moved);
+    return () => {
+      scale.unsubscribeVisibleLogicalRangeChange(moved);
+      // A rebuild's charts start with the edge free, and an unmounted card has none.
+      pinned.current = { state: "off", skipped: 0 };
+    };
   }, [chartEpoch]);
   const zoomTo = (chart: IChartApi, asked: { from: number; to: number }) => {
     const chip = presetFor(live.current.state.range);
