@@ -8,6 +8,8 @@ system "P 17";
 trades:([] time:`timestamp$();sym:`symbol$();price:`float$();size:`float$());
 snap:([sym:`symbol$()] fetched:`timestamp$();payload:());
 .openbq.tickProto:0#trades;
+/ Chart and tick reads filter one symbol out of every symbol's ticks: the index keeps them off a full scan.
+update `g#sym from `trades;
 .openbq.text:{[v;cap] if[not 10h=type v;'"KDB_ARGUMENT"];if[(0=count v)|cap<count v;'"KDB_ARGUMENT"];if[not all v in .Q.an,"_.-/^=:";'"KDB_ARGUMENT"];v};
 .openbq.sym:{`$.openbq.text[x;64]};
 .openbq.iv:{`$.openbq.text[x;16]};
@@ -38,7 +40,7 @@ snap:([sym:`symbol$()] fetched:`timestamp$();payload:());
 .openbq.drop:{[s;iv] k:.openbq.key[s;iv];qwsym:.openbq.sym s;qwiv:.openbq.iv iv;.openbq.bars:k _ .openbq.bars;delete from `.cache.cov where sym=qwsym,iv=qwiv;delete from `.cache.lru where sym=qwsym,iv=qwiv;.Q.gc[];.openbq.log[`info;`cache_eviction;enlist[`operation]!enlist `drop];::};
 .openbq.writeTicks:{[d] .openbq.validateTicks d;if[(count d)>9223372036854775807j-.chart.seq;'"KDB_LIMIT"];upd[`trades;d];.openbq.log[`debug;`tick_batch_written;`operation`principal`rows`outcome!(`writeTicks;.z.u;"j"$count d;`ok)];"j"$count d};
 .openbq.ticksPresent:{[d] .openbq.validateTicks d;if[not count d;:0j];w:select from trades where time within (min d`time;max d`time);p:count each group d;$[count w;sum (value p)&0^(count each group w) key p;0j]};
-.openbq.pruneTicks:{[qwcut] .openbq.stamp qwcut;.chart.ids::.chart.ids where trades[`time]>=qwcut;trades::delete from trades where time<qwcut;.openbq.pruned::$[null .openbq.pruned;qwcut;.openbq.pruned|qwcut];.chart.pruneH::.chart.seq;.chart.availableFrom::max (.chart.availableFrom;.openbq.pruned);.Q.gc[];"j"$count trades};
+.openbq.pruneTicks:{[qwcut] .openbq.stamp qwcut;.chart.ids::.chart.ids where trades[`time]>=qwcut;trades::delete from trades where time<qwcut;update `g#sym from `trades;.openbq.pruned::$[null .openbq.pruned;qwcut;.openbq.pruned|qwcut];.chart.pruneH::.chart.seq;.chart.availableFrom::max (.chart.availableFrom;.openbq.pruned);.Q.gc[];"j"$count trades};
 .openbq.tickSpan:{[s] qwsym:.openbq.sym s;d:select from trades where sym=qwsym;$[count d;select lo:min time,hi:max time from d;([] lo:`timestamp$();hi:`timestamp$())]};
 .openbq.latestTick:{[s] qwsym:.openbq.sym s;d:select time,price,size from trades where sym=qwsym;$[count d;select from d where time=max time;d]};
 .openbq.readTicks:{[s;n] qwsym:.openbq.sym s;.openbq.long n;if[n>1000;'"KDB_LIMIT"];n sublist `time xdesc reverse select time,price,size from trades where sym=qwsym};
