@@ -258,6 +258,9 @@ private Tailscale sidecar serves Rita on 10443 and MCP on 11443, next to ODP on
 git clone --branch v6.0.0 https://github.com/Adventures-OpenBQ/agent-rita-bdobb.git ../agent-rita-bdobb
 ../agent-rita-bdobb/scripts/build.sh
 cp rita.env.example rita.env   # then chmod 600 and fill it in
+# The worker (scheduled reports and watches) starts with Rita: build its image and fill
+# worker.env first, as docs/worker-runbook.md steps 1 and 2 say.
+cp worker.env.example worker.env   # then chmod 600 and fill it in
 docker compose -f docker-compose.yml -f docker-compose.v3.yml -f docker-compose.v6.yml config --quiet
 # MCP: builds openbq-api first, then openbq-mcp on top of it.
 docker compose -f docker-compose.yml -f docker-compose.v3.yml -f docker-compose.v6.yml build openbq-api openbq-mcp
@@ -311,3 +314,14 @@ Released in `v6.0.0`, with BDOBB v6.0.0.
 ### Component licenses
 
 The first-party key-maint component is AGPL-3.0-only. Where included, the first-party rss-ticker component is also AGPL-3.0-only. Each component carries its own LICENSE and LICENSING.md; earlier grants and third-party notices are preserved. Other components retain their stated licenses.
+
+
+## V10 regression carry
+
+Main carries the qualified V10 provider and client compatibility repairs: Danglewood Yahoo2.1.0 with its bounded discovery/compatibility overlays, EODHD9.0.5, IMF PortWatch labels, authenticated API catalogues, nested provider-MCP denial, chart-stream precision and current-session Day Chart supplementation. The direct main Rita/MCP/Temporal routes and PostgreSQL Workspace remain available under their existing opt-in settings. KDB and managed-table images retain main’s local image names.
+
+The final V10 release receipts describe the frozen release artifacts; they do not qualify every later main combination. Main source integration is verified separately.
+
+For the optional live profile, obtain the built image ID and run
+`python3 scripts/live_grid_preflight.py --release 10.0.0 --image "$LIVE_GRID_IMAGE_ID" --deploy`
+with the matching Compose overlays. See [the preflight guide](docs/v10/live-grid-preflight.md).

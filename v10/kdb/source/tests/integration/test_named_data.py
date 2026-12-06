@@ -585,3 +585,37 @@ def test_bootstrap_discards_raw_runtime_and_license_output(data_server):
     with connect() as c:
         assert rpc(c,'writeTicks',ticks()).py()==2
     assert 'secret-license-output' not in (connect.root/'server.log').read_text()
+
+
+def test_native_tick_snapshot_bulk_conversion_matches_same_result(data_server):
+    import pandas as pd
+    import pykx as kx
+    from openbq_kdb.protocol import snapshot_py
+
+    connect, _ = data_server
+    rows = 2048
+    frame = pd.DataFrame({
+        'time': pd.date_range('2026-11-22T12:00:00', periods=rows, freq='ns'),
+        'sym': ['AAPL'] * rows, 'price': [10.] * rows, 'size': [2.] * rows,
+    })
+    with connect() as writer, connect('chart') as reader:
+        assert rpc(writer, 'writeTicks', frame).py() == rows
+        view = dict(chart_view(), max_items=rows)
+        result = rpc(reader, 'readChartSnapshot', q_value(view))
+        baseline = result.py()
+        converted = snapshot_py(result)
+        assert converted == baseline
+        assert len(converted['items']['tick_id']) == rows
+        assert converted['items']['tick_id'][-1]['seq'] == str(rows).encode()
+        assert type(converted['items']['price'][0]) is float
+
+        candle = rpc(reader, 'readChartSnapshot', q_value(chart_view('candles', interval='1m')))
+        assert snapshot_py(candle) == candle.py()
+
+        if kx.licensed:
+            # A peer with mixed epochs cannot use the shared epoch shortcut.
+            mixed = kx.q(
+                '{[s] t:s`items;i:t`tick_id;i[0]:`epoch`seq!("other";"00001");'
+                't[`tick_id]:i;@[s;`items;:;t]}', result,
+            )
+            assert snapshot_py(mixed) == mixed.py()

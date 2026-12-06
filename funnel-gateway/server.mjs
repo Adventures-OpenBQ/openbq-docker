@@ -33,6 +33,7 @@ const MAX_BODY = 2 * 1024 * 1024;
 const MANIFESTS = new Set(["/api/widgets.json", "/api/apps.json", "/ref/widgets.json", "/ref/apps.json"]);
 const MANIFEST_MAX = 16 * 1024 * 1024; // ponytail: manifests are buffered and parsed (~6x their size at peak); 8 concurrent 16 MiB manifests could pass mem_limit 512m — stream them unparsed if that ever matters.
 const MAX_SOCKET = 65536;
+const MAX_NEWS_REPLY = 2 * 1024 * 1024;
 const MAX_CHART_SOCKET = 8 * 1024 * 1024;
 /**
  * A hard ceiling per grid socket on validated CLIENT frames on /grid/live_grid_ws, for as
@@ -230,7 +231,7 @@ export function connectNews(config) {
   return new WebSocket(url, {
     ...rssOptions(config), headers: { Origin: config.rssOrigin },
     handshakeTimeout: 10000, followRedirects: false,
-    maxPayload: MAX_SOCKET, perMessageDeflate: false,
+    maxPayload: MAX_NEWS_REPLY, perMessageDeflate: false,
   });
 }
 
@@ -260,7 +261,7 @@ export function connectGrid(config, path = "/live_grid_ws") {
   return new WebSocket(url, {
     headers: { Authorization: config.apiAuthorization, Origin: config.gridOrigin },
     handshakeTimeout: 10000, followRedirects: false,
-    maxPayload: path === "/chart_stream_ws" ? MAX_CHART_SOCKET : MAX_SOCKET, perMessageDeflate: false,
+    maxPayload: (url.pathname === "/chart_stream_ws" || url.pathname === "/ta_chart_ws") ? MAX_CHART_SOCKET : MAX_SOCKET, perMessageDeflate: false,
   });
 }
 
@@ -285,7 +286,9 @@ export async function getJson(path, config, signal) {
   const svg = path === LOGO, limit = raster ? LOGO_RESPONSE_BYTES : svg ? MAX_SVG : MANIFESTS.has(path) ? MANIFEST_MAX : MAX_BODY;
   return new Promise((resolve, rejectPromise) => {
     const request = send(url, { ...options, method: "GET", headers, signal }, response => {
-      const type = response.headers["content-type"] ?? "", plain = !svg && !raster && /^text\/plain(?:\s*;|$)/i.test(type);
+      const type = response.headers["content-type"] ?? "";
+      const plain = !svg && !raster && (/^text\/plain(?:\s*;|$)/i.test(type) ||
+        (path.split("?")[0] === "/ref/html_widget" && /^text\/html(?:\s*;|$)/i.test(type)));
       if (response.statusCode !== 200 ||
           (response.headers["content-encoding"] && response.headers["content-encoding"] !== "identity") ||
           Number(response.headers["content-length"] ?? 0) > limit ||
@@ -732,7 +735,7 @@ const connectNtfy = (url, authorization) => new WebSocket(url, { headers: { Auth
 /** Test dependency injection is not exposed through environment variables. */
 export function createGateway(config, { requestJson = getJson, openNews = connectNews,
   openGrid = connectGrid, openCharts = connectCharts, openNtfy = connectNtfy, openRef = connectRef, sendSubscription = sendGrid, fetchPage = getGridPage,
-  requestState = remoteState, postQuery = postRita, now = Date.now, pingMs = 30000, firstFrameMs = 10000, requestMs = 12000 } = {}) {
+  requestState = remoteState, postQuery = postRita, now = Date.now, pingMs = 30000, firstFrameMs = 10000, requestMs } = {}) {
   let inflight = 0, controlInflight = 0, sockets = 0;
   // Rita's limits: turns open now (all, and whose), and each principal's query times this hour.
   // ponytail: in memory, so a restart forgets the hour; persist it if the cap ever has to survive one.
@@ -805,7 +808,7 @@ export function createGateway(config, { requestJson = getJson, openNews = connec
     if (!principal) return reply(res, 400);
     if (route === "agents") {
       if (req.headers["transfer-encoding"] || (req.headers["content-length"] && req.headers["content-length"] !== "0")) return reply(res, 405);
-      const doc = ritaAgents(await getRitaAgents(config, AbortSignal.timeout(requestMs)), config.ritaModel);
+      const doc = ritaAgents(await getRitaAgents(config, AbortSignal.timeout(requestMs ?? 12000)), config.ritaModel);
       return doc ? reply(res, 200, doc) : reply(res, 502);
     }
     // Only a token holder can name a principal, but it can name many: past 1000, sweep the hour.
@@ -823,7 +826,7 @@ export function createGateway(config, { requestJson = getJson, openNews = connec
       const current = (ritaUse.get(principal) ?? []).filter(at => now() - at < RITA_HOUR_MS);
       if (current.length >= config.ritaPerHour) return reply(res, 429);
       ritaUse.set(principal, [...current, now()]);
-      const upstream = await postRitaFeedback(Buffer.from(JSON.stringify(body)), principal, config, AbortSignal.timeout(requestMs));
+      const upstream = await postRitaFeedback(Buffer.from(JSON.stringify(body)), principal, config, AbortSignal.timeout(requestMs ?? 12000));
       upstream.resume();
       if (upstream.statusCode !== 204) return reply(res, 502);
       res.writeHead(204, COMMON);
@@ -900,6 +903,8 @@ export function createGateway(config, { requestJson = getJson, openNews = connec
                (req.headers["content-length"] && req.headers["content-length"] !== "0")) {
       return reply(res, 405);
     }
+    // Reading a POST body yields; another request may have occupied the slot.
+    if (inflight >= config.maxConcurrent) return reply(res, 429);
     inflight++;
     try {
       const answer = await sendSubscription(route.method, route.path, body, config, AbortSignal.timeout(12000));
@@ -936,7 +941,7 @@ export function createGateway(config, { requestJson = getJson, openNews = connec
     inflight++;
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(),
-      route.kind === "png" ? CHARTS_PNG_MS : route.kind === "mcp" ? CHARTS_MCP_MS : requestMs);
+      route.kind === "png" ? CHARTS_PNG_MS : route.kind === "mcp" ? CHARTS_MCP_MS : requestMs ?? 12000);
     const disconnect = () => { if (!res.writableEnded) controller.abort(); };
     res.once("close", disconnect);
     try {
@@ -1183,7 +1188,9 @@ export function createGateway(config, { requestJson = getJson, openNews = connec
       if (inflight >= config.maxConcurrent) return reply(res, 429);
       inflight++;
       const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), /^\/grid\/(day_charts|closed_session)\?/.test(path) ? 25000 : requestMs);
+      const deadline = requestMs ?? (path.startsWith("/api/") ? config.apiTimeoutMs ?? 170000 :
+        /^\/grid\/(day_charts|closed_session)\?/.test(path) ? 25000 : 12000);
+      const timer = setTimeout(() => controller.abort(), deadline);
       const disconnect = () => { if (!res.writableEnded) controller.abort(); };
       res.once("close", disconnect);
       try {
@@ -1323,17 +1330,19 @@ export function createGateway(config, { requestJson = getJson, openNews = connec
           upstream = charts ? openCharts(config, target) : grid ? openGrid(config, target.slice("/grid".length)) : ref ? openRef(config) : openNews(config);
         } catch { close(); return false; }
         upstream.on("message", (message, isBinary) => {
-          const cap = charts ? CHARTS_FRAME_MAX : chart ? MAX_CHART_SOCKET : MAX_SOCKET;
-          const bufferedCap = charts ? 2 * CHARTS_FRAME_MAX : chart ? MAX_CHART_SOCKET : 262144;
+          const cap = charts ? CHARTS_FRAME_MAX : chart || ta ? MAX_CHART_SOCKET : !grid && !ref ? MAX_NEWS_REPLY : MAX_SOCKET;
+          const bufferedCap = charts ? 2 * CHARTS_FRAME_MAX : chart || ta ? MAX_CHART_SOCKET : !grid && !ref ? MAX_NEWS_REPLY : 262144;
           if (isBinary || message.length > cap || client.readyState !== WebSocket.OPEN ||
-              client.bufferedAmount + (chart ? message.length : 0) > bufferedCap) return close();
+              client.bufferedAmount + (chart || ta ? message.length : 0) > bufferedCap) return close();
           // The door is the only trust boundary for the wire: rss-ticker is unauthenticated on
           // the tailnet, so the door forwards the {"feeds"} reply and approved-feed articles,
           // nothing else. The grid and the reference relay as they are.
           if (!grid && !ref && !charts) {
             let out;
             try { out = JSON.parse(message.toString()); } catch { return close(); }
-            if (!(out && Object.keys(out).join() === "feeds" || approvedIds.has(out?.feed_id))) return;
+            const feedReply = out && Object.keys(out).join() === "feeds";
+            if (!feedReply && (message.length > MAX_SOCKET || client.bufferedAmount > 262144)) return close();
+            if (!(feedReply || approvedIds.has(out?.feed_id))) return;
           }
           client.send(message, { binary: false });
         });

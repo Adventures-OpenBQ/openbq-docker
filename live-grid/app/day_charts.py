@@ -100,9 +100,10 @@ def number(value):
 
 
 class DayCharts:
-    def __init__(self, history, metadata, *, now=None):
+    def __init__(self, history, metadata, *, now=None, recent_us_minutes=None):
         self.history = history
         self.metadata = metadata
+        self.recent_us_minutes = recent_us_minutes
         self.now = now or (lambda: datetime.now(timezone.utc))
         self.cache = OrderedDict()
         self.pending = {}
@@ -218,17 +219,38 @@ class DayCharts:
                 except (ValueError, TypeError):
                     continue
             daily = [dict(date=d, close=v) for d, v in closes.items()]
-        points = {}
-        for row in bars:
-            try:
-                at = naive_utc(row.get('date')).replace(tzinfo=timezone.utc)
-                value = number(row.get('close'))
-                if any(start <= at < min(now, end) for _, start, end in sessions) and value is not None:
-                    points[wire_time(at)] = value
-            except (ValueError, TypeError):
-                continue
-        ordered = [dict(time=t, value=v) for t, v in sorted(points.items())]
+
+        def session_points(rows, windows, cutoff):
+            points = {}
+            for row in rows:
+                try:
+                    at = naive_utc(row.get('date')).replace(tzinfo=timezone.utc)
+                    value = number(row.get('close'))
+                    if value is not None and any(start <= at < min(cutoff, end) for _, start, end in windows):
+                        points[wire_time(at)] = value
+                except (ValueError, TypeError):
+                    continue
+            return points
+
+        points = session_points(bars, sessions, now)
         tile = self.blank(symbol)
+        # The intraday archive can lag today's session. The same provider's
+        # recent closed-minute feed is independent of the local tick recorder.
+        if (not crypto and self.recent_us_minutes and str(now.astimezone(ZoneInfo(session['timezone'])).date()) == session['date']
+                and not any(t.startswith(session['date']) for t in points)):
+            try:
+                async with asyncio.timeout(3):
+                    recent = await self.recent_us_minutes(symbol)
+                additions = session_points(recent, sessions[-1:], now.replace(second=0, microsecond=0))
+                if additions:
+                    tile['source'] = ('eodhd+real-time minute history' if points
+                                      else 'eodhd real-time minute history')
+                    points.update(additions)
+            except (RuntimeError, TimeoutError, ValueError):
+                # Preserve completed sessions from the primary fetch if the
+                # optional feed is unavailable.
+                pass
+        ordered = [dict(time=t, value=v) for t, v in sorted(points.items())]
         if crypto and history_meta.get('rows_from_ticks', 0) > 0:
             tile['source'] = 'eodhd+kdb ticks'
         if crypto and history_meta.get('rows_from_coinbase', 0) > 0:

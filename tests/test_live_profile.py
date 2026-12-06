@@ -45,7 +45,7 @@ def test_kdb_uses_the_named_image_and_mounts_the_licence_read_only():
     # REVIEW (user ruling 2026-10-14: the kdb tier is openbq-kdb, vendored in v10/kdb/source): the service
     # is renamed kdb -> openbq-kdb and kdb-ws/ is the vendored q/; the same facts are asserted.
     kdb = SERVICES['openbq-kdb']
-    # Select the local licensed build, overridable as KDB_IMAGE.
+    # D2: a private amd64-only image, pinned by digest, overridable as KDB_IMAGE.
     assert kdb['image'] == '${KDB_IMAGE:-openbq-kdb-x:local}'
     assert '${KDB_LICENSE_DIR:-./kdb-license}:/opt/kx-license:ro' in kdb['volumes']
     assert '${KDB_LICENSE_DIR:-./kdb-license}:/opt/kx-license:ro' in SERVICES['live-grid']['volumes']
@@ -240,3 +240,6 @@ def test_matplotlib_keeps_its_config_on_the_tmp_tmpfs():
     dockerfile = (ROOT / 'live-grid/Dockerfile').read_text()
     assert 'MPLCONFIGDIR=/tmp/matplotlib' in dockerfile
     assert any(t.startswith('/tmp:') for t in SERVICES['live-grid']['tmpfs'])
+
+
+

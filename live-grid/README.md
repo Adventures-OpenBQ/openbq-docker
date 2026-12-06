@@ -95,8 +95,9 @@ Leasing a symbol that is not already fed rebuilds its EODHD feed, because the
 SDK fixes symbols at construction. That briefly interrupts ticks for other
 symbols on the same feed, which is why the TTL is generous rather than tight.
 
-Symbols route by shape: a dash means crypto (`BTC-USD`), two ISO currency
-codes mean forex (`EURUSD`), everything else is a US equity. Feed clients are
+A dash followed by a recognized quote currency selects crypto (`BTC-USD`).
+US class shares use the dash spelling (`BRK-B`, `BF-B`), optionally with
+the `.US` suffix. Two joined currency codes select forex (`EURUSD`). Feed clients are
 rebuilt (debounced ~1s) when the subscribed union changes; the SDK's
 signal-handler and grow-forever-buffer quirks are handled in `app/feeds.py`.
 
@@ -401,3 +402,16 @@ has a 10-second deadline, shares the worker bound, coalesces work, and retains a
 most 64 cached/in-flight logos (1-hour successes, 1-minute failures). Missing
 logos return 404 for a client initials fallback. Existing backend auth covers both
 routes; public ingress must retain its authenticated fixed-route relay.
+
+### Frozen V10 dependencies
+
+The source recipe installs `requirements.live-build.lock` (pip 26.2.0, setuptools
+84.0.0, wheel 0.48.0) and the complete `live-grid/requirements.lock` with mandatory
+SHA256 checks. Local kdb/live-grid source then installs without dependency resolution
+or build isolation. The lake image uses the separate `requirements.lake.lock`.
+The common API lock remains unchanged; shared runtime versions, including certifi
+2026.10.23 and exchange-calendars 4.13.2, are retained. Source tests exercised this
+closure with PyKX 4.1.0, Arrow 25.0.1, Delta Lake 1.6.6 and Polars 2.1.0.
+The effective Requests trust-bundle check also runs during both image builds.
+Host source tests do not replace the original recipe/image qualification on either
+Linux architecture or licensed q integration.

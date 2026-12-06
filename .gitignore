@@ -85,3 +85,20 @@ v11/build-inputs/
 
 # Local gateway dependency directories, including worktree dependency links.
 /funnel-gateway/node_modules
+
+# Additional V10 operator-state exclusions.
+.env.*
+!.env.example
+.venv/
+venv/
+node_modules/
+*.py[cod]
+.codegraph/
+.claude/
+.worktrees/
+ts-state*/
+.tailscale*/
+tailscaled.state
+id_rsa
+id_ed25519
+.openbq/

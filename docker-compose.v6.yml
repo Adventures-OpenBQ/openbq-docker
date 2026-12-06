@@ -8,6 +8,10 @@
 # on top of the openbq-api image that docker-compose.yml builds.
 services:
   tailscale:
+    # V10 private model TLS path-MTU recovery.
+    sysctls:
+      net.ipv4.tcp_mtu_probing: 2
+      net.ipv4.tcp_base_mss: 1024
     environment:
       TS_SERVE_CONFIG: /config/serve-v6.json
     # openbq-rita-door shares this namespace, so the door reaches it by this alias (and port 7778).
@@ -28,6 +32,7 @@ services:
     env_file: [./rita.env]
     volumes:
       - ./rita-resolv.conf:/etc/resolv.conf:ro
+      - openbq-rita-data:/data
   # The Funnel door's own Rita (funnel-gateway rita-policy.mjs, user ruling 2026-10-20): the same
   # image, Qwen only. The door forces the model on every query; this container is the second
   # layer -- its env file names only the OpenAI-compatible endpoint, which must be the Spark's
@@ -91,5 +96,22 @@ services:
     volumes:
       - openbq-mcp-data:/root/.openbb_platform
     networks: [openbq-internal]
+  # openbq-worker: scheduled reports and watches, with Rita's report on each firing. Starts with
+  # this overlay; defined once in docker-compose.worker.yml (which alone runs it without Rita).
+  # Needs worker.env and the locally built openbq-worker image (docs/worker-runbook.md).
+  openbq-worker-api:
+    extends: {file: docker-compose.worker.yml, service: openbq-worker-api}
+    environment: &worker-rita
+      # Rita shares the tailscale service's network namespace, so this name reaches her.
+      OPENBQ_WORKER_RITA_URL: http://tailscale:7777
+  openbq-worker:
+    extends: {file: docker-compose.worker.yml, service: openbq-worker}
+    environment: *worker-rita
+    depends_on: [openbq-worker-api, openbq-api, ntfy, openbq-rita]
+  ntfy:
+    extends: {file: docker-compose.worker.yml, service: ntfy}
 volumes:
   openbq-mcp-data:
+  openbq-rita-data:
+  openbq-worker-data:
+  ntfy-data:

@@ -880,6 +880,21 @@ def data_schema_to_columns_defs(  # noqa: PLR0912
                         schema_refs.append(maybe_ref)
                         break
 
+    # Free-form row models may expose neither a title nor a description.
+    # Resolve an unambiguous provider-prefixed component before losing its name.
+    components = openapi_json.get("components", {}).get("schemas", {})
+    prefix = provider.lower().replace("_", "") if provider else ""
+    provider_refs = [
+        ref for ref in dict.fromkeys(schema_refs)
+        if prefix and ref in components
+        and ref[:len(prefix)].lower() == prefix
+        and ref[len(prefix):len(prefix) + 1].isupper()
+    ]
+    if len(provider_refs) == 1:
+        candidate = components[provider_refs[0]]
+        if candidate.get("additionalProperties") is True and not candidate.get("properties"):
+            schema_refs = provider_refs
+
     # Fetch the schemas using the extracted references
     schemas = [
         openapi_json["components"]["schemas"][ref]

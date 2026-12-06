@@ -10,12 +10,6 @@ to `/workspace/bdobb_apps.json`, and `lanes/openbq_lanes.py` appends it to the b
 (`OPENBQ_EXTRA_APPS`), because openbb-api's own `/apps.json` drops apps whose cards are not backend
 widgets.
 
-`live-grid/apps.json` stays in place: live-grid bakes it into its image and serves it at its own
-`/apps.json` (`/grid/apps.json` through the gateway) in the opt-in `live` profile. BDOBB's Episode 10
-live-grid example is also in this combined file; its cards are live-grid's own widgets, which
-openbq-api's `/widgets.json` does not list, so the safety net below drops it from openbq-api's
-`/apps.json` (and logs that) unless those widgets are served there.
-
 The catalog is checked once, when it is first built: any app (example or provider) with a card that is
 neither in `/widgets.json` nor a BDOBB built-in (note, markdown, website, clock, rss, news, date_probe,
 param_echo, period_echo, local_table, linked_table, linked_chart) is dropped from `/apps.json`, and the

@@ -1,3 +1,4 @@
+import shlex
 # Copyright 2026 SecretoftheUniverse.com LLC. Licensed under the Apache License, Version 2.0.
 # SPDX-License-Identifier: Apache-2.0
 """Static checks of the API images (stdlib unittest; run: python3 -m unittest discover tests).
@@ -5,7 +6,6 @@
 Images are built on the Mac; these pin what every API Dockerfile must install and copy.
 """
 import re
-import shlex
 import unittest
 from pathlib import Path
 
@@ -18,6 +18,19 @@ def dockerfile(name):
 
 
 class ApiImages(unittest.TestCase):
+    def test_pip_is_pinned_before_builder_runtime_and_mcp_installs(self):
+        text = dockerfile("Dockerfile")
+        stages = dict(re.findall(r"(?ms)^FROM [^\n]+ AS (\S+)\n(.*?)(?=^FROM |\Z)", text))
+        for name in ("extensions-build", "odp"):
+            with self.subTest(stage=name):
+                installs = re.findall(r"python -m pip install ([^\n]+)", stages[name])
+                self.assertTrue(installs)
+                self.assertIn("pip==26.2.0", installs[0])
+        self.assertIn("RUN python -m pip install pip==26.2.0", stages["api"])
+        mcp = dockerfile("mcp/Dockerfile")
+        self.assertLess(mcp.index("python -m pip install pip==26.2.0"),
+                        mcp.index("--require-hashes"))
+
     def test_every_api_dockerfile_is_listed(self):
         found = sorted(p.name for p in ROOT.glob("Dockerfile*") if "openbq_lanes.py" in p.read_text())
         self.assertEqual(found, sorted(API_DOCKERFILES))
@@ -56,6 +69,10 @@ class ApiImages(unittest.TestCase):
                 self.assertTrue(re.search(r"(?m)^WORKDIR /workspace$", text))
 
     def test_every_api_image_builds_installs_and_gates_openbq_eodhd(self):
+        source = ROOT / "v9/eodhd/source/openbq_eodhd"
+        self.assertTrue((source / "models/earnings_vs_estimates.py").is_file())
+        for module in source.rglob("*.py"):
+            self.assertNotRegex(module.read_text(), r"(?m)^\s*(?:import|from) openbb_eodhd\b")
         # v9: the api stage installs openbq-eodhd from v9/eodhd/source; the v3 stage builds FROM api.
         for name in API_DOCKERFILES:
             text = dockerfile(name)
@@ -63,10 +80,10 @@ class ApiImages(unittest.TestCase):
                 self.assertIn("COPY v9/eodhd/source /eodhd", text)
                 self.assertIn("--wheel-dir /wheels /eodhd", text)
                 self.assertIn("python -m pip install --no-deps /tmp/ext/*.whl", text)
-                # The SDK is vendored in openbq-eodhd 9.0.4; nothing fetches or pins it separately.
+                # The SDK is vendored in openbq-eodhd 9.0.5; nothing fetches or pins it separately.
                 self.assertNotIn("EODHD-APIs-Python-Financial-Library", text)
                 self.assertNotIn("/tmp/eodhd/extra.lock", text)
-                self.assertIn("/wheels/openbq_eodhd-9.0.4-py3-none-any.whl /tmp/ext/", text)
+                self.assertIn("/wheels/openbq_eodhd-9.0.5-py3-none-any.whl /tmp/ext/", text)
                 self.assertIn("python /tmp/ext-verify/eodhd/verify.py", text)
 
     def test_the_api_service_gets_eodhd_api_key_from_the_credentials_files(self):
@@ -94,7 +111,9 @@ class ApiImages(unittest.TestCase):
         self.assertIn("build: {context: ., target: v3}\n", base)
         self.assertIn(f"image: openbq-local:{release}\n", base)
         stage = dockerfile("Dockerfile").split("FROM api AS v3\n", 1)[1]
-        self.assertIn("openbq_yfinance-3.0.0-py3-none-any.whl", stage)
+        self.assertIn("openbb_yfinance-2.1.0-py3-none-any.whl#sha256=", (ROOT / "v3/yfinance/requirements.extra.lock").read_text())
+        self.assertIn("attach_compat.py", stage)
+        self.assertNotIn("openbq_yfinance-3.0.0", stage)
         self.assertIn("openbq_routes-4.0.0-py3-none-any.whl", stage)
         self.assertNotRegex(overlay, r"(?m)^  openbq-api:")  # no second, divergent API build
         self.assertIn(f"image: openbq-episode3-demo:{release}\n", overlay)
@@ -129,6 +148,10 @@ class ApiImages(unittest.TestCase):
         self.assertNotIn("ANTHROPIC", example.replace("# ", ""))
 
 
+if __name__ == "__main__":
+    unittest.main()
+
+
 def provider_install_is_locked_or_local(args):
     tokens = shlex.split(args)
     if "--require-hashes" in tokens:
@@ -138,7 +161,6 @@ def provider_install_is_locked_or_local(args):
         ["--no-build-isolation", "--no-deps", "/tmp/calendar-core", "/tmp/calendar-routes"],
     )
     return tokens in local_installs
-
 
 class V11ProviderImage(unittest.TestCase):
     def test_local_install_policy_rejects_unlocked_index_packages(self):
@@ -161,7 +183,3 @@ class V11ProviderImage(unittest.TestCase):
         lock = (ROOT / "v11/providers.lock").read_text()
         for name in ("hatchling==1.32.4", "setuptools==84.0.0", "yfinance==1.7.0"):
             self.assertRegex(lock, rf"(?m)^{re.escape(name)} \\\n    --hash=sha256:")
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -82,3 +82,16 @@ def test_a_futures_symbol_has_no_feed_snapshot_or_feed_form():
     with pytest.raises(ValueError):
         snapshot_ticker("CL=F")
     assert normalize("CL=F") is None
+
+
+@pytest.mark.parametrize("symbol,feed,ticker", [
+    ("BRK-B", "us", "BRK-B.US"),
+    ("BF-B", "us", "BF-B.US"),
+    ("BTC-USD", "crypto", "BTC-USD.CC"),
+    ("ETH-USDT", "crypto", "ETH-USDT.CC"),
+    ("BTC-EUR", "crypto", "BTC-EUR.CC"),
+    ("ETH-BTC", "crypto", "ETH-BTC.CC"),
+])
+def test_share_classes_and_crypto_quotes(symbol, feed, ticker):
+    assert classify(symbol) == feed
+    assert snapshot_ticker(symbol) == ticker
