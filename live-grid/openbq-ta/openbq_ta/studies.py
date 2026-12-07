@@ -18,6 +18,7 @@ from __future__ import annotations
 import importlib.util
 import hashlib
 import logging
+import os
 import re
 import sys
 from collections.abc import Callable
@@ -242,6 +243,15 @@ def load_file(path: Path, stem: str | None = None) -> list[str]:
     stem = stem or path.stem
     if not STEM.fullmatch(stem):
         raise StudyError(f"{path.name}: a file name is lower-case letters, digits and _")
+    # The stem can come from an HTTP route (Art's Charts' PUT /ta_studies/{stem}): read only
+    # this folder's own file for it -- `<stem>.py`, or install()'s staged upload -- and not
+    # through a link that leaves the folder.
+    if path.name not in (f"{stem}.py", f".{stem}.py.upload"):
+        raise StudyError(f"{path.name}: not the study file for {stem}")
+    folder = os.path.realpath(path.parent)
+    real = os.path.realpath(path)
+    if not real.startswith(folder + os.sep):
+        raise StudyError(f"{path.name}: resolves outside its folder")
     # An explicit loader: spec_from_file_location infers one from the suffix
     # and returns None for install()'s `.upload` temp file.
     module_name = f"ta_custom_{stem}"
@@ -252,7 +262,7 @@ def load_file(path: Path, stem: str | None = None) -> list[str]:
     try:
         # SourceFileLoader's timestamp/size pyc cache can execute the old study
         # after a same-size edit within one second. Operator reloads use exact bytes.
-        source = path.read_bytes()
+        source = Path(real).read_bytes()
         module.__dict__["__openbq_source_digest__"] = hashlib.sha256(source).hexdigest()
         exec(compile(source, str(path), "exec"), module.__dict__)
     except (Exception, SystemExit) as exc:  # a study file's exit() is a refusal, not ours

@@ -259,3 +259,39 @@ def test_a_study_file_that_exits_is_a_refusal_not_a_crash(tmp_path, monkeypatch)
     monkeypatch.setattr(studies, "load_file", lambda p: calls.append(p) or real(p))
     studies.sync_dir(tmp_path)
     assert calls == []                              # same mtime: not re-imported
+
+
+# CodeQL py/path-injection: the stem reaches load_file from an HTTP route (Art's Charts'
+# PUT /ta_studies/{stem}), so load_file reads only its folder's own file for that stem.
+@pytest.mark.parametrize("stem", ["..", "../mid", "/etc/passwd", "Mid"])
+def test_load_file_refuses_a_stem_that_is_not_a_file_name(tmp_path, stem):
+    write(tmp_path, "mid", MID.replace("{label}", "a"))
+    with pytest.raises(StudyError, match="lower-case letters"):
+        studies.load_file(tmp_path / "mid.py", stem)
+    assert studies.installed() == {}
+
+
+def test_load_file_refuses_a_path_that_is_not_the_stems_study_file(tmp_path):
+    outside = tmp_path / "passwd"
+    outside.write_text(MID.replace("{label}", "a"))
+    with pytest.raises(StudyError, match="not the study file"):
+        studies.load_file(outside)  # an absolute path with no .py: stem "passwd", name "passwd"
+    with pytest.raises(StudyError, match="not the study file"):
+        studies.load_file(tmp_path / "studies" / ".." / "passwd", "mid")
+    assert studies.installed() == {}
+
+
+def test_load_file_refuses_a_study_file_that_links_out_of_its_folder(tmp_path):
+    folder, elsewhere = tmp_path / "studies", tmp_path / "elsewhere"
+    folder.mkdir()
+    elsewhere.mkdir()
+    (folder / "mid.py").symlink_to(write(elsewhere, "mid", MID.replace("{label}", "a")))
+    with pytest.raises(StudyError, match="outside its folder"):
+        studies.load_file(folder / "mid.py")
+    assert studies.installed() == {}
+
+
+def test_load_file_still_reads_a_valid_study_and_a_link_inside_its_folder(tmp_path):
+    write(tmp_path, "real_mid", MID.replace("{label}", "a"))
+    (tmp_path / "mid.py").symlink_to(tmp_path / "real_mid.py")
+    assert studies.load_file(tmp_path / "mid.py") == ["mid_line"]
