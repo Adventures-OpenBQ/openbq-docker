@@ -42,7 +42,8 @@ MAX_SCHEDULES = 100
 _TYPES = {"chart_ids": list, "when": str, "note": str, "enabled": bool}
 
 NY = ZoneInfo("America/New_York")
-_WHEN = re.compile(r"\s*(daily|weekdays|sessions)\s+([01]\d|2[0-3]):([0-5]\d)\s*")
+#: Matched against the stripped text, so no `\s*` sits at either end (CodeQL py/polynomial-redos).
+_WHEN = re.compile(r"(daily|weekdays|sessions)\s+([01]\d|2[0-3]):([0-5]\d)")
 NO_CALENDAR = UsEquitySessions(classify)  # every weekday is a session; the worker passes its own
 #: `sessions` follows the calendar of a US listing: XNYS, the one equity calendar here.
 _XNYS = "SPY"
@@ -53,7 +54,7 @@ class WhenError(ValueError):
 
 
 def _parse(text) -> tuple[str, time]:
-    m = _WHEN.fullmatch(text) if isinstance(text, str) else None
+    m = _WHEN.fullmatch(text.strip()) if isinstance(text, str) else None
     if m is None:
         raise WhenError("when is 'daily HH:MM', 'weekdays HH:MM' or 'sessions HH:MM' "
                         "(trading days), 24-hour New York time")

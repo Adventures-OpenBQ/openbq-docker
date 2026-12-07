@@ -33,7 +33,7 @@ from arts_charts.ta.macros import load_all as load_macros_all
 from arts_charts.ta.macros import to_wire as macro_to_wire
 from arts_charts.ta.panes import all_reqs, assign
 from arts_charts.ta.payload import (
-    ChartParams, any_repaints, bars_to_frame, build_payload, chart_subtitle, delta_start,
+    ChartParams, Unknown, any_repaints, bars_to_frame, build_payload, chart_subtitle, delta_start,
     parse_indicators, vs_of, with_anchor,
     definition_signature,
 )
@@ -229,7 +229,7 @@ def router(bars: ComposedBars, calendar: ExchangeCalendar | None = None,
         if not raw_start:
             return s, None, 0
         if re.fullmatch(r"0+[smhdw]", params.interval):
-            raise ValueError(f"interval {params.interval!r} has no length")
+            raise StudyError(f"interval {params.interval!r} has no length")
         macro = (load_macros_all().get(params.macro)
                  if params.macro and params.macro != "none" else None)
         reqs = all_reqs(assign(macro, parse_indicators(params.indicators)))
@@ -509,12 +509,21 @@ def router(bars: ComposedBars, calendar: ExchangeCalendar | None = None,
                 # A failed card fetch is a 502 below, so its vs bars are not asked for.
                 {} if isinstance(answer, BaseException) else await fetch_versus(params, wanted, s, e, fresh),
                 refused)
+        # The server's and its TA engine's own refusals say why; any other KeyError/ValueError is a fixed detail,
+        # its text only in the log (CodeQL py/stack-trace-exposure).
         except Refused as exc:
             return JSONResponse({"detail": str(exc)}, status_code=400)
-        except KeyError as exc:
+        except Unknown as exc:
             return JSONResponse({"detail": str(exc).strip("'\"")}, status_code=404)
-        except ValueError as exc:
+        except (NotConfigured, StudyError) as exc:
             return JSONResponse({"detail": str(exc)}, status_code=422)
+        except KeyError as exc:
+            log.warning("ta_snapshot %s: %r", symbol, exc)
+            return JSONResponse({"detail": "the chart request names something that does not exist"},
+                                status_code=404)
+        except ValueError as exc:
+            log.warning("ta_snapshot %s: %r", symbol, exc)
+            return JSONResponse({"detail": "the chart request is not valid"}, status_code=422)
         if bars_error is not None:
             return JSONResponse({"detail": "bars unavailable"}, status_code=502)
         payload = build_series_payload(frame, panes, params.symbol, chart_subtitle(params),
