@@ -138,7 +138,8 @@ const sideAxis = (s: Side): "x" | "y" => (s === "L" || s === "R" ? "x" : "y");
 
 /** `CR-2`, `P1R+2`, `cb` -> an Edge; anything else (a bare number, `P1`, `P1*2`) -> undefined. */
 function parseEdge(field: string): Edge | undefined {
-  const m = /^\s*(?:C|P(\d+))([LRTB])\s*([+-]\s*\d+(?:\.\d+)?)?\s*$/i.exec(field);
+  // Trimmed first, so no two `\s*` runs meet around the optional offset: linear (CodeQL js/polynomial-redos).
+  const m = /^(?:C|P(\d+))([LRTB])(?:\s*([+-]\s*\d+(?:\.\d+)?))?$/i.exec(field.trim());
   if (m === null) return undefined;
   return {
     panel: m[1] === undefined ? undefined : Number(m[1]),
