@@ -56,8 +56,12 @@ def _build_client(api_key: str, feed: str, symbols: list[str]):
     prev_int = signal.getsignal(signal.SIGINT)
     prev_term = signal.getsignal(signal.SIGTERM)
     try:
+        # max_symbols: the SDK's own guard defaults to 50, the basic plan's allowance, and
+        # refusing here took the whole feed down at the 51st symbol. LIVE_GRID_MAX_SYMBOLS
+        # (main._admit) is this service's cap and EODHD's server is the authority.
         return WebSocketClient(
-            api_key=api_key, endpoint=feed, symbols=list(symbols), store_data=True
+            api_key=api_key, endpoint=feed, symbols=list(symbols), store_data=True,
+            max_symbols=len(symbols),
         )
     finally:
         signal.signal(signal.SIGINT, prev_int)

@@ -164,7 +164,7 @@ test("configuration fails closed; secrets come from the environment", () => {
     `https://openbq.${TAILNET}`);
   const defaults = validateConfig(settings, secrets);
   assert.deepEqual([defaults.maxConcurrent, defaults.maxSockets, defaults.previewOrigin, defaults.stateDir],
-    [8, 4, null, null]);
+    [8, 24, null, null]);
   assert.equal(validateConfig({ ...settings, previewOrigin: "https://BDOBB.example.vercel.app" }, secrets).previewOrigin,
     "https://bdobb.example.vercel.app");
   assert.deepEqual([1, 32].map(maxSockets => validateConfig({ ...settings, maxSockets }, secrets).maxSockets), [1, 32]);
@@ -2222,14 +2222,14 @@ test("chart stream: validated controls relay to named live-grid endpoint", async
   assert.equal(path,"/chart_stream_ws"); assert.deepEqual(messages,[CHART_CONTROL]);
   const closed=once(ws,"close"); ws.send(JSON.stringify({...CHART_CONTROL,type:"execute",source:"delete from ticks"})); await closed;
 });
-test("chart stream: ticket lease forces fresh authenticated admission",async t=>{
- const previewOrigin='https://charts-test.vercel.app';
- const {port}=await fixture(t,{previewOrigin});
- const signed=socketTicket(TOKEN,previewOrigin+CHART,Date.now()-29800);
- const {ws,status}=await wsConnect(port,{Host:HEADERS.Host,Origin:previewOrigin},CHART+'?ticket='+signed);
- assert.equal(status,101);
- const [code]=await once(ws,'close');
- assert.equal(code,4001);
+test("chart stream: a ticketed socket outlives its ticket", async t => {
+  const previewOrigin = "https://charts-test.vercel.app";
+  const {port} = await fixture(t, {previewOrigin});
+  const signed = socketTicket(TOKEN, previewOrigin+CHART, Date.now()-29800);
+  const {ws,status} = await wsConnect(port,{Host:HEADERS.Host,Origin:previewOrigin},CHART+"?ticket="+signed);
+  assert.equal(status,101); t.after(()=>ws.terminate());
+  await new Promise(resolve=>setTimeout(resolve,600));
+  assert.equal(ws.readyState,WebSocket.OPEN);
 });
 
 // Carried V10 provider, reference HTML and News size regressions.

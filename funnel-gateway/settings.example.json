@@ -3,6 +3,6 @@
   "previewOrigin": "https://bdobb.example.vercel.app",
   "stateDir": "/var/lib/bdobb/state",
   "maxConcurrent": 8,
-  "maxSockets": 4,
+  "maxSockets": 24,
   "liveGrid": false
 }

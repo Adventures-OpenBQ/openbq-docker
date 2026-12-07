@@ -33,6 +33,10 @@ COPY scripts/verify-requests-trust-bundle.py /tmp/verify-requests-trust-bundle.p
 RUN python /tmp/verify-requests-trust-bundle.py && rm /tmp/verify-requests-trust-bundle.py
 COPY v10/kdb/source/ /srv/openbq-kdb/
 RUN python -m pip install --no-deps --no-build-isolation /srv/openbq-kdb
+# The study engine (spec 2026-11-04): an in-repo package, installed before live-grid for the
+# same reason openbq-kdb is. Its one dependency (polars) is already in the hashed lock.
+COPY live-grid/openbq-ta/ /srv/openbq-ta/
+RUN python -m pip install --no-deps --no-build-isolation /srv/openbq-ta
 
 COPY live-grid/pyproject.toml ./
 COPY live-grid/app/ app/
@@ -48,5 +52,6 @@ RUN python -m pip install --no-deps --no-build-isolation . && python -m pip chec
 # Unprivileged (D21). /data is made here, owned by that uid, so a new live-grid-data volume
 # inherits it; compose adds a read-only root, a /tmp tmpfs, cap_drop ALL and no-new-privileges.
 RUN install -d -o 10001 -g 10001 /data
+RUN install -d -o 10001 -g 10001 /studies
 USER 10001:10001
 CMD ["uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", "6903"]

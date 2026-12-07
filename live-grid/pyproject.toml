@@ -16,8 +16,9 @@ dependencies = [
     # Official EODHD SDK, pinned to a GitHub commit: the PyPI release (1.0.32)
     # can sys.exit() on API errors, has no request timeouts, and predates the
     # SDK's typed error handling.
-    "eodhd @ https://github.com/EodHistoricalData/EODHD-APIs-Python-Financial-Library/archive/f98e69d797140ca03f16fa7451046d84aab9643e.tar.gz",
+    "eodhd @ https://github.com/EodHistoricalData/EODHD-APIs-Python-Financial-Library/archive/fbcf2a298a76bae70cec20397358ac6bb8f6c4b9.tar.gz",
     "openbq-kdb",
+    "openbq-ta",
     "pandas",
     "exchange-calendars>=4.13.2,<5",
     "httpx>=0.27",
@@ -31,7 +32,7 @@ dependencies = [
 
 [project.optional-dependencies]
 # moto[server]: test_lake_readback.py runs a ThreadedMotoServer S3 fake (D26).
-dev = ["pytest", "pytest-asyncio", "httpx", "ruff==0.15.22", "moto[server]"]
+dev = ["pytest", "pytest-asyncio", "httpx", "ruff==0.15.22", "moto[server]", "jsonschema"]
 
 [tool.setuptools]
 packages = ["app"]

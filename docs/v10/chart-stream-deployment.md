@@ -65,8 +65,9 @@ must include the matching vendored HOST policy. It obtains a short-lived,
 single-use, origin-bound chart ticket from its same-origin `/socket-ticket`.
 Its WebSocket then connects directly to
 `wss://${FUNNEL_HOST}:10000/grid/chart_stream_ws`; Vercel handles session
-and ticket requests, not the long-lived socket. Expiry closes the public socket
-and reconnect obtains a new ticket and resumes its checkpoint or resnapshots.
+and ticket requests, not the long-lived socket. A ticket admits the socket and
+does not time it: the socket stays open while it answers pings. A reconnect
+obtains a new ticket and resumes its checkpoint or resnapshots.
 
 Preserve the existing Tailscale node configuration and use
 `ts-config/serve-funnel.json` (or the matching v3 Funnel file) to publish the

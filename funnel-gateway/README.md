@@ -79,8 +79,8 @@ Caller headers, cookies and credentials are never relayed.
 | any other WebSocket upgrade | — | 401 without the token, else 403 (foreign Origin) or 404 |
 | everything else | — | 404 |
 
-Caps (settings): `maxConcurrent` (8, ≤ 32) and `maxSockets` (4, ≤ 32, shared by `/news/ws/news`,
-`/ref/live_grid_ws` and the `/grid` sockets). There is no daily vendor cap and no per-minute request budget (removed
+Caps (settings): `maxConcurrent` (8, ≤ 32) and `maxSockets` (24, ≤ 32, shared by `/news/ws/news`,
+`/ref/live_grid_ws` and the `/grid` sockets). A settings file that already sets `maxSockets` keeps its value, so a stack sized for the old default of 4 must raise it for eight live Art's Charts cards (8 × 2 streams, plus the quote grid, Live Charts and headroom); where `LIVE_GRID_CHART_STREAM` is off, the framed widget polls instead, with no chart stream to relay. The cap is gateway-wide (one count for every open socket), so two users with eight live cards each exceed 24; that is not addressed here. There is no daily vendor cap and no per-minute request budget (removed
 2026-10-17; `quoteDailyLimit` and `requestsPerMinute` are refused at startup by name, so delete them
 from an older settings file). Counters are in memory and reset on restart; keep one instance.
 
@@ -193,6 +193,15 @@ GitHub session) signs a ticket and the browser opens
   `Origin` and no `Authorization`. A preview ticket (signed over `<target>`, which begins with
   `/`) never verifies as a desktop ticket, nor the reverse. Desktop tickets need no
   `previewOrigin`. The gateway logs neither the ticket nor the token.
+
+## `/charts` and `/ntfy` (v12)
+
+Opt-in: `"charts": true` in settings.json (and `"ntfyTopic"` for `/ntfy`), with the `charts-v12` profile running and `v12/compose.gateway.yaml` applied. `policy.mjs` is unchanged; the contract is `charts-policy.mjs`, the same additive shape as `temporal-policy.mjs`. Unset, every charts-shaped request gets exactly what it got before.
+
+- Door paths are arts-charts' own paths at the door's root, forwarded verbatim (`/charts`, `/charts/{id}`, `/charts/events`, `/charts/mcp`, the companion widgets (`/charts/widgets.json`, `/charts/widgets/{documents,alerts}`), snapshots, `/series`, `/ta_registry`, `/ta_macros`, `/ta_snapshot`, `/inbox`, `/watches`, `/schedules`, and the `/ta_series_ws` socket with `/charts/ws_ticket`). Each needs the gateway token; the gateway presents the stack's Basic pair on the bridge. Queries are re-serialised from the pairs that passed.
+- Three token-only routes carry a signed token instead of the gateway token and are forwarded with no credential: `GET /inbox/{id}?t=`, `GET /inbox/{id}/snapshots/{n}.png?t=` and `POST /watches/action`.
+- Only JSON bodies and the statuses 200 201 202 204 400 401 404 409 413 415 422 428 429 503 are relayed; anything else is a 502. On the token-only routes an upstream 401 with no JSON body (a forged or expired link token) is relayed as 401; on credentialed routes it is a 502. `POST /watches/action` is capped at 8 KiB; other charts bodies at 1 MiB. `/charts/mcp` is limited to 600 calls an hour per principal.
+- `/ntfy/<topic>/json` and `/ntfy/<topic>/ws` (GET only) are matched before the lock and forward the caller's single Authorization header to ntfy, which holds the account; the door injects nothing. Publishing stays on the bridge. ntfy sees every door caller as the gateway's address (one visitor).
 
 ## Configuration
 

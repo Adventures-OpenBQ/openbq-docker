@@ -600,6 +600,16 @@ export function chartStreamControl(data) {
   return exact(f,keys) ? JSON.stringify(f) : null;
 }
 
+/** Read-only shared-study projection: fixed paths, no query-selected upstream. */
+export function studyRoute(url, method) {
+  if (url.search || url.hash) return null;
+  if (url.pathname === "/grid/study_catalog" && method === "GET" ||
+      url.pathname === "/grid/study_results" && method === "POST") {
+    return {path:url.pathname,method};
+  }
+  return null;
+}
+
 /** Raster-only logo contract shared by both authenticated HTTP relays. */
 export const LOGO_RESPONSE_BYTES = 256 * 1024;
 export function rasterType(bytes, contentType) {
@@ -609,5 +619,6 @@ export function rasterType(bytes, contentType) {
   if (type === "image/jpeg" && signature([255,216,255])) return type;
   if (type === "image/gif" && (signature([71,73,70,56,55,97]) || signature([71,73,70,56,57,97]))) return type;
   if (type === "image/webp" && bytes.length >= 12 && signature([82,73,70,70]) && signature([87,69,66,80],8)) return type;
+
   return null;
 }

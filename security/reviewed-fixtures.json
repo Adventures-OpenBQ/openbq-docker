@@ -132,6 +132,12 @@
     "reason": "Public canonical chart-stream protocol example view_key values are SHA256 of the JSON normalized advertised views; recomputation verified for every checkpoint. They are data identity hashes, not credentials."
   },
   {
+    "path": "v12/arts-charts/source/client/src/lib/accepted/contract/chart-stream-v1.examples.json",
+    "rule": "generic-api-key",
+    "content_sha256": "2fe846f2ad2ef578a7c84e4471243e7c2f6186d22be925b4321953ee7f0a3c97",
+    "reason": "Public canonical chart-stream protocol example view_key values are SHA256 of the JSON normalized advertised views; recomputation verified for every checkpoint. They are data identity hashes, not credentials."
+  },
+  {
     "path": "v10/kdb/source/tests/integration/test_auth_bootstrap.py",
     "rule": "generic-api-key",
     "content_sha256": "b3719a1f6490e979107c5779eefe9289285122f5e451bd4af9e79eb15c3a52d9",
@@ -196,6 +202,18 @@
     "rule": "generic-api-key",
     "content_sha256": "35bdc68003897ab8069c12a81190cd7c1ff1d1a9472d7d181fca734192f769a6",
     "reason": "Reviewed source-integrity manifest after adopting the OpenBB domain extensions: all 169 values are null (12, absent from the pristine packages as declared) or 64-hex SHA256 digests (157, each independently verified against a fresh install of requirements.lock) of the published openbb 2.0.x originals under openbb_ paths. Prior entries keep their exact values; the 12 added values are digests of the SEC, TMX, ECB and USDA files this change overlays. No credential. Exact whole-file hash, path and rule only; no wildcard."
+  },
+  {
+    "path": "funnel-gateway/gateway.test.mjs",
+    "rule": "generic-api-key",
+    "content_sha256": "354df5fcef4afd8d40c00dd00b256e7d22506bf322e8a5e53167dc9c2ec6cb38",
+    "reason": "Whole-file review: the flagged Sec-WebSocket-Key is the RFC6455 public sample nonce (decoded text: the sample nonce), not a credential; used only by the offline upgrade-rejection fixture. This revision changes only the default maxSockets expectation (4 to 24). Exact whole-file hash, path and rule only; no wildcard."
+  },
+  {
+    "path": "funnel-gateway/gateway.test.mjs",
+    "rule": "generic-api-key",
+    "content_sha256": "ac33793adf18b771396c907f82ec8f710896d01018df9ae7081a31f6a57ede63",
+    "reason": "Whole-file review: the flagged Sec-WebSocket-Key is the RFC6455 public sample nonce, not a credential; used only by the offline upgrade-rejection fixture, line unchanged. This revision only replaces the ticket-lease test with one asserting a ticketed socket outlives its ticket. Exact whole-file hash, path and rule only; no wildcard."
   },
   {
     "path": "source-map/sha256/7753d7557d0928743100cf1845615aa8be186b031a44b96a54cb642ae59bd897",
@@ -1678,5 +1696,11 @@
     "rule": "generic-api-key",
     "content_sha256": "3417686021cd34fbfb9a7cd6e3761fc78965b2653825c98c7ca3f75396ea83c4",
     "reason": "Exact union of both public provider preimage manifests. Every value is null for a new module or a64-digit SHA256 of a source file; values exactly match public main/V10 records. Not API credentials."
+  },
+  {
+    "path": "funnel-gateway/gateway.test.mjs",
+    "rule": "generic-api-key",
+    "content_sha256": "3735a65b4b2a0ba9e54f0f57693708ab64373dc43cac2db15905de753a941578",
+    "reason": "Merge of main into the arts-charts backend branch. The match at the Sec-WebSocket-Key header is the RFC 6455 sample key (base64 of 'the sample nonce'), public text used for a refused-upgrade assertion; same literal as the existing reviewed entries. Exact normalized merged test file only; approved by the owner 2026-12-06."
   }
 ]

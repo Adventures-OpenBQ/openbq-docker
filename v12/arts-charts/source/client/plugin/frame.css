@@ -1,0 +1,5 @@
+/* SPDX-License-Identifier: BUSL-1.1 */
+.optional-arts-chart { display:flex; flex-direction:column; height:100%; min-height:0; background:var(--bg-card); color:var(--text); font:13px system-ui,sans-serif; }
+.optional-arts-chart > .arts-charts { flex:1; min-height:0; }
+.chart-settings-toggle { align-self:flex-end; background:var(--bg-panel); color:var(--text); border:1px solid var(--border); border-radius:4px; padding:3px 8px; }
+.optional-chart-controls { overflow:auto; max-height:45%; }
