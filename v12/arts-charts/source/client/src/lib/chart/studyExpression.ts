@@ -125,8 +125,9 @@ export function referenceLabel(url: string): string {
   } catch {
     return "Reference";
   }
-  if (host.endsWith("wikipedia.org")) return "Wikipedia";
-  if (host.endsWith("investopedia.com")) return "Investopedia";
+  const on = (site: string) => host === site || host.endsWith("." + site); // not a look-alike like evilwikipedia.org
+  if (on("wikipedia.org")) return "Wikipedia";
+  if (on("investopedia.com")) return "Investopedia";
   return host;
 }
 

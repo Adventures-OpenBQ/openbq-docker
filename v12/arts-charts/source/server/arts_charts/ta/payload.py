@@ -103,6 +103,11 @@ def with_anchor(indicators: str, anchor: str | None) -> str:
     return f"{spec},{indicators}" if indicators else spec
 
 
+class Unknown(KeyError):
+    """A study or macro the request names that does not exist: the server's own words, which
+    a route may show the caller (any other KeyError's text stays in the log)."""
+
+
 def parse_indicators(raw: str) -> list[Req]:
     """`"rsi:period=14,sma:period=200"` -> resolved requests."""
     reqs: list[Req] = []
@@ -121,13 +126,19 @@ def parse_indicators(raw: str) -> list[Req]:
                 pairs[-1] += ":" + part
         params = {}
         units: dict[str, str] = {}
-        defaults = get(name.strip()).params
+        try:
+            defaults = get(name.strip()).params
+        except KeyError as exc:  # the registry's "unknown indicator 'x'"
+            raise Unknown(*exc.args) from None
         for pair in pairs:
             if "=" not in pair:
                 continue
             key, value = pair.split("=", 1)
             key = key.strip()
-            params[key], unit = _coerce(defaults.get(key), value.strip())
+            try:
+                params[key], unit = _coerce(defaults.get(key), value.strip())
+            except ValueError:  # float()'s own text is not ours to show
+                raise StudyError(f"{key}: {value.strip()!r} is not a number") from None
             if unit is not None:
                 units[key] = unit
         # `source` rides in the same colon grammar but is NOT an indicator
@@ -138,15 +149,18 @@ def parse_indicators(raw: str) -> list[Req]:
         # payload then labels as the vendor's.
         source = params.pop("source", None)
         if source is not None and source not in ("local", "eodhd"):
-            raise ValueError(
+            raise StudyError(
                 f"source must be 'local' or 'eodhd', got {source!r}")
         # `units` collides with resolve()'s own named argument the same way
         # `source` would -- reject it here instead of letting resolve() raise
         # a "multiple values for argument" TypeError that means nothing to
         # whoever reads the log.
         if "units" in params:
-            raise ValueError("'units' is a reserved key, not an indicator parameter")
-        reqs.append(resolve(name.strip(), source, units, **params))
+            raise StudyError("'units' is a reserved key, not an indicator parameter")
+        try:
+            reqs.append(resolve(name.strip(), source, units, **params))
+        except ValueError as exc:  # the engine's own refusal of a parameter: its words, its type
+            raise StudyError(*exc.args) from None
     return reqs
 
 
@@ -272,7 +286,7 @@ def prepared_panes(params: ChartParams, requests: list[Req] | None = None) -> li
     if params.macro and params.macro != "none":
         macros = load_all()
         if params.macro not in macros:
-            raise KeyError(f"no such macro {params.macro!r}")
+            raise Unknown(f"no such macro {params.macro!r}")
         macro = macros[params.macro]
     return assign(macro, parse_indicators(params.indicators) if requests is None else requests)
 

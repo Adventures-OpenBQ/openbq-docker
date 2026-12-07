@@ -42,8 +42,9 @@ WATCHABLE = ("1m", "2m", "5m", "15m", "30m", "60m", "90m", "1h", "1d", "1w")
 SETTLE = timedelta(seconds=60)
 #: Sessions with no calendar loaded: every weekday is a full session. The worker passes its own.
 NO_CALENDAR = UsEquitySessions(classify)
-_SPLIT = (re.compile(r"\s*(.+?)\s+(crosses_above|crosses_below)\s+(.+?)\s*"),
-          re.compile(r"\s*([^<>]+?)\s*([<>])\s*([^<>]+?)\s*"))
+#: The crossing word between whitespace. One `\s` each side and the text stripped first, so no two
+#: whitespace runs meet and the search is linear (CodeQL py/polynomial-redos).
+_CROSS = re.compile(r"\s(crosses_above|crosses_below)\s")
 _TERM = re.compile(r"([A-Za-z_][A-Za-z0-9_]*)(?:\(([^()]*)\))?(?:\.([A-Za-z_][A-Za-z0-9_]*))?")
 _NUMBER = re.compile(r"[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?")
 _WINDOW = re.compile(r"\d+bd", re.I)
@@ -84,15 +85,31 @@ def _term(text: str) -> Term:
                 column=name if name in PRICES else None)
 
 
+def _split(text: str) -> tuple[str, str, str] | None:
+    """(left, op, right): the first crossing word, else the one `<`/`>`; None when neither."""
+    text = text.strip()
+    m = _CROSS.search(text)
+    if m is not None:
+        left, right = text[:m.start()].rstrip(), text[m.end():].lstrip()
+        if "\n" not in left and "\n" not in right:  # a crossing's series never spans lines
+            return left, m.group(1), right
+    if text.count("<") + text.count(">") == 1:
+        at = max(text.find("<"), text.find(">"))
+        left, right = text[:at].strip(), text[at + 1:].strip()
+        if left and right:
+            return left, text[at], right
+    return None
+
+
 def parse(text) -> Condition:
     """The condition's parts; ConditionError when it is not the grammar."""
     if not isinstance(text, str) or not 0 < len(text) <= MAX_LEN:
         raise ConditionError(f"a condition is 1-{MAX_LEN} characters")
-    m = _SPLIT[0].fullmatch(text) or _SPLIT[1].fullmatch(text)
-    if m is None:
+    parts = _split(text)
+    if parts is None:
         raise ConditionError("a condition is <series> <op> <value|series>, op one of "
                              "> < crosses_above crosses_below")
-    left, op, right = _term(m.group(1)), m.group(2), _term(m.group(3))
+    left, op, right = _term(parts[0]), parts[1], _term(parts[2])
     if left.number is not None:
         raise ConditionError("the left side is a series, not a number")
     return Condition(left, op, right)

@@ -34,6 +34,16 @@ def load_pack() -> None:
         load_file(PACK, PACK_STEM)
 
 
+def _in_folder(directory: Path, name: str) -> Path:
+    """`directory/name`, normalised and refused unless it is inside `directory`: the stem in
+    `name` comes from a route (PUT/DELETE /ta_studies/{stem})."""
+    folder = os.path.normpath(os.path.abspath(directory))
+    path = os.path.normpath(os.path.join(folder, name))
+    if not path.startswith(folder + os.sep):
+        raise StudyError(f"{name}: not a file in the studies folder")
+    return Path(path)
+
+
 def install(directory: Path, stem: str, source: str) -> list[str]:
     """Write `source` as `<stem>.py` and load it, replacing that stem's studies.
 
@@ -45,7 +55,7 @@ def install(directory: Path, stem: str, source: str) -> list[str]:
         raise StudyError("a study file name is lower-case letters, digits and _")
     directory = Path(directory)
     directory.mkdir(parents=True, exist_ok=True)
-    final, temp = directory / f"{stem}.py", directory / f".{stem}.py.upload"
+    final, temp = _in_folder(directory, f"{stem}.py"), _in_folder(directory, f".{stem}.py.upload")
     temp.write_text(source)
     unload(stem)
     try:
@@ -60,8 +70,10 @@ def install(directory: Path, stem: str, source: str) -> list[str]:
 
 
 def remove(directory: Path, stem: str) -> list[str]:
+    if not STEM.fullmatch(stem):
+        return []  # no study file can have that name: the route answers 404
     names = unload(stem)
-    (Path(directory) / f"{stem}.py").unlink(missing_ok=True)
+    _in_folder(directory, f"{stem}.py").unlink(missing_ok=True)
     return names
 
 
