@@ -7,7 +7,9 @@
 # The snapshot renderer's page: the real card, built once, served to Chromium in-process.
 FROM node:24-bookworm-slim@sha256:55fb5f5a527ea2c5c4a95f963e48ef90aa38c7b346054fdc8ee9957a2b55d205 AS render
 WORKDIR /src
-COPY source/client/package.json source/client/pnpm-lock.yaml client/
+COPY source/client/package.json source/client/pnpm-lock.yaml source/client/pnpm-workspace.yaml client/
+# The lock's patchedDependencies (klinecharts) must find their patch, or the frozen install fails.
+COPY source/client/patches client/patches
 RUN corepack enable && cd client && pnpm install --frozen-lockfile
 COPY source/client client
 COPY source/dev/tokens.css dev/tokens.css
@@ -39,8 +41,8 @@ RUN pip install --no-deps /srv/server && pip check
 RUN playwright install --with-deps --only-shell chromium && chmod -R a+rX /ms-playwright
 COPY --from=render /src/client/render/dist /srv/render
 COPY source/LICENSE source/client/ARTS_CHARTS_TERMS.md source/client/THIRD_PARTY_NOTICES.md /srv/licenses/
-COPY --from=plugin /c/dist/arts-charts-2.0.0.zip /srv/plugin/arts-charts-2.0.0.zip
-ENV ARTS_CHARTS_PLUGIN_ZIP=/srv/plugin/arts-charts-2.0.0.zip
+COPY --from=plugin /c/dist/arts-charts-2.1.0.zip /srv/plugin/arts-charts-2.1.0.zip
+ENV ARTS_CHARTS_PLUGIN_ZIP=/srv/plugin/arts-charts-2.1.0.zip
 ENV ARTS_CHARTS_RENDER_DIR=/srv/render ARTS_CHARTS_DB=sqlite:////data/arts-charts.db
 # Unprivileged; /data is the arts-charts-data volume (a new volume inherits this owner).
 RUN install -d -o 10001 -g 10001 /data

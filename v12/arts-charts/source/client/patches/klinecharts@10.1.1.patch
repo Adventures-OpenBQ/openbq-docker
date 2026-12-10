@@ -1,0 +1,39 @@
+diff --git a/dist/index.esm.js b/dist/index.esm.js
+index 3753650930d786bf5465d40c2108a5c2861924b5..3123573eb73f098c0fecc267c90cc5d3dbdc0950 100644
+--- a/dist/index.esm.js
++++ b/dist/index.esm.js
+@@ -3,6 +3,9 @@
+      * KLineChart v10.1.1
+      * Copyright (c) 2019 lihu.
+      * Licensed under Apache License 2.0 https://www.apache.org/licenses/LICENSE-2.0
++     *
++     * This file was modified by SecretoftheUniverse.com LLC for Art's Charts (2026-12-09):
++     * XAxisImp.createTicksImp extends its time tick cache when bars are appended.
+      */
+ /******************************************************************************
+ Copyright (c) Microsoft Corporation.
+@@ -11270,7 +11273,23 @@ var XAxisImp = /** @class */ (function (_super) {
+             var endDataIndex = Math.max(dataCount + visibleBarCount, minCacheEndDataIndex + visibleBarCount);
+             var ticksByWeight = Array.from({ length: TimeWeight.Year + 1 }, function () { return []; });
+             var previousDateTime = null;
+-            for (var dataIndex = 0; dataIndex < endDataIndex; dataIndex++) {
++            var startDataIndex = 0;
++            // Modified by SecretoftheUniverse.com LLC for Art's Charts (2026-12-09): when bars were only appended to
++            // the same list, keep the ticks of the bars already classified and classify the new ones, instead of
++            // re-reading the calendar date of every bar. The list is the same array only after an update (a new
++            // list is made on every load), so its earlier bars are unchanged.
++            if (isValid(sourceCache) && sourceCache.dataList === dataList && sourceCache.dateTimeFormat === dateTimeFormat && sourceCache.dataCount > 0 && dataCount >= sourceCache.dataCount && sourceCache.firstTimestamp === firstTimestamp && dataList[sourceCache.dataCount - 1].timestamp === sourceCache.lastTimestamp) {
++                startDataIndex = sourceCache.dataCount;
++                ticksByWeight = sourceCache.ticksByWeight;
++                for (var w = 0; w < ticksByWeight.length; w++) {
++                    var kept = ticksByWeight[w];
++                    while (kept.length > 0 && kept[kept.length - 1].dataIndex >= startDataIndex) {
++                        kept.pop();
++                    }
++                }
++                previousDateTime = formatTimestampToDateTime(dateTimeFormat, sourceCache.lastTimestamp);
++            }
++            for (var dataIndex = startDataIndex; dataIndex < endDataIndex; dataIndex++) {
+                 var timestamp = chartStore.dataIndexToTimestamp(dataIndex);
+                 if (isNumber(timestamp)) {
+                     var dateTime = formatTimestampToDateTime(dateTimeFormat, timestamp);

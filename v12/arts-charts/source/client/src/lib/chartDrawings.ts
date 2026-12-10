@@ -64,6 +64,32 @@ export function pointsOf(drawing: ChartDrawing, at: number): ChartPoint[][] {
       return fibPrices(drawing.a, drawing.b).map(({ price }) =>
         [{ time: from, value: price }, { time: far, value: price }]);
     }
+    case "channel":
+    case "price-channel": {
+      // The baseline and the parallel through c (price-channel adds the line midway between them). A baseline with
+      // no width in time is vertical: the parallel is the same line moved to c's time.
+      const { a, b, c } = drawing;
+      const dt = b.time - a.time;
+      const slope = (b.value - a.value) / dt;
+      const parallel: ChartPoint[] = dt === 0
+        ? [{ time: c.time, value: a.value }, { time: c.time, value: b.value }]
+        : [a, b].map((p) => ({ time: p.time, value: c.value + slope * (p.time - c.time) }));
+      const lines: ChartPoint[][] = [[a, b], parallel];
+      if (drawing.kind === "price-channel") {
+        lines.push([a, b].map((p, i) => ({ time: (p.time + parallel[i]!.time) / 2, value: (p.value + parallel[i]!.value) / 2 })));
+      }
+      return lines;
+    }
+    case "hray":
+      // To the live edge, level: floored like "ray" so it always runs forward from its start.
+      return [[drawing.a, { time: Math.max(at, drawing.a.time + 1), value: drawing.a.value }]];
+    // No segment to draw: a vertical line, a vertical ray and the two labels are figures of the kline overlay
+    // (kline/drawings.ts); distanceTo measures them directly.
+    case "vline":
+    case "vray":
+    case "text":
+    case "tag":
+      return [];
   }
 }
 
@@ -96,6 +122,15 @@ export function distanceTo(
   drawing: ChartDrawing, point: ChartPoint, at: number,
   scale: { price: number; time: number },
 ): number {
-  return Math.min(...pointsOf(drawing, at).map(([a, b]) =>
-    distanceToSegment(point, a, b, scale)));
+  const along = (time: number) => Math.abs(point.time - time) / scale.time;
+  const to = (a: ChartPoint) => Math.hypot((point.time - a.time) / scale.time, (point.value - a.value) / scale.price);
+  switch (drawing.kind) {
+    case "vline": return along(drawing.time);
+    case "vray": return point.value >= drawing.a.value ? along(drawing.a.time) : to(drawing.a);
+    case "text":
+    case "tag": return to(drawing.a);
+    default:
+      return Math.min(...pointsOf(drawing, at).map(([a, b]) =>
+        distanceToSegment(point, a, b, scale)));
+  }
 }

@@ -241,13 +241,15 @@ def _naive_utc(at: datetime) -> datetime:
     return at.astimezone(timezone.utc).replace(tzinfo=None)
 
 
-def bar_end(symbol: str, interval: str, start: datetime, sessions=NO_CALENDAR) -> datetime:
+def bar_end(symbol: str, interval: str, start: datetime, sessions=NO_CALENDAR,
+            clock: bool = False) -> datetime:
     """When the bar stamped `start` (naive UTC; a daily bar's date at 00:00) is over, naive UTC.
 
     A US symbol's day ends at the New York close (16:00, DST-aware, from the
     given sessions: holidays and early closes once the calendar is loaded); an intraday bar ends at its width or at the
     regular open, the close or the extended close, whichever comes first. A symbol with no
-    exchange calendar runs by the UTC day.
+    exchange calendar runs by the UTC day. With `clock`, an intraday bar instead ends at the next
+    clock boundary (the symbol's local midnight plus a whole number of widths), same caps.
     """
     zone = sessions.zone(symbol)
     if interval == "1d":
@@ -265,6 +267,12 @@ def bar_end(symbol: str, interval: str, start: datetime, sessions=NO_CALENDAR) -
             last -= timedelta(days=1)
         return _naive_utc(sessions.open_close(symbol, last)[1])
     end = start + interval_step(interval)
+    if clock and zone != "UTC":
+        tz, width = ZoneInfo(zone), interval_step(interval)
+        local = start.replace(tzinfo=timezone.utc).astimezone(tz).replace(tzinfo=None)  # wall time
+        midnight = local.replace(hour=0, minute=0, second=0, microsecond=0)
+        wall = midnight + (local - midnight) // width * width + width
+        end = wall.replace(tzinfo=tz).astimezone(timezone.utc).replace(tzinfo=None)
     if zone != "UTC":
         day = start.replace(tzinfo=timezone.utc).astimezone(ZoneInfo(zone)).date()
         regular = sessions.open_close(symbol, day)
@@ -275,15 +283,15 @@ def bar_end(symbol: str, interval: str, start: datetime, sessions=NO_CALENDAR) -
 
 
 def complete_index(candles: list[dict], symbol: str, interval: str, now: datetime,
-                   sessions=NO_CALENDAR) -> int | None:
+                   sessions=NO_CALENDAR, clock: bool = False) -> int | None:
     """The index of the latest candle complete at `now` (aware), or None.
 
     Only the last three candles are looked at: the bar being formed, the one
     just completed, and one more for a bar that is late to appear.
     """
-    clock = _naive_utc(now)
+    at = _naive_utc(now)
     for i in range(len(candles) - 1, max(-1, len(candles) - 4), -1):
         start = datetime.fromisoformat(candles[i]["time"])
-        if bar_end(symbol, interval, start, sessions) + SETTLE <= clock:
+        if bar_end(symbol, interval, start, sessions, clock) + SETTLE <= at:
             return i
     return None

@@ -39,7 +39,7 @@ function seconds(date: string): number {
  * A row whose date will not parse, or whose open/high/low/close is not a
  * finite number, is dropped rather than drawn at NaN or blanking the chart
  * (volume stays lenient); a duplicate time keeps the LAST row --
- * lightweight-charts needs the times unique and ascending, the same
+ * the chart needs the times unique and ascending, the same
  * discipline the tick cache follows.
  */
 export function parseBars(payload: unknown): Candle[] {
@@ -79,6 +79,9 @@ export type SeriesMeta = {
   /** `"venue"`: today's bars are live and their volume is one venue's trades only (user ruling 2026-10-26). */
   liveVolume: "venue" | null;
   forming: number | null;
+  /** A folded answer's source width, and the date of its first bar when it starts later than asked. Present only on a folded answer. */
+  sourceWidth?: string | null;
+  reachFrom?: string | null;
 };
 
 function parseMeta(payload: unknown): SeriesMeta {
@@ -94,6 +97,9 @@ function parseMeta(payload: unknown): SeriesMeta {
     liveReason: c.live_reason === "not_covered" || c.live_reason === "unavailable" || c.live_reason === "no_session" ? c.live_reason : null,
     liveVolume: c.live_volume === "venue" ? "venue" : null,
     forming: Number.isFinite(forming) ? forming : null,
+    // Only a folded answer carries these; leaving them off otherwise keeps every other card's meta as it was.
+    ...(typeof c.source_width === "string" ? { sourceWidth: c.source_width } : {}),
+    ...(typeof c.reach_from === "string" ? { reachFrom: c.reach_from } : {}),
   };
 }
 
@@ -119,7 +125,7 @@ function parseMeta(payload: unknown): SeriesMeta {
  * counts the requests and minds.
  */
 export function useSeriesBars({
-  backend, symbol, interval, provider, start, end, enabled, pollMs = POLL_MS, chartsFetch, session,
+  backend, symbol, interval, provider, start, end, enabled, pollMs = POLL_MS, chartsFetch, session, barStart,
 }: {
   backend: BackendConfig;
   symbol: string;
@@ -134,6 +140,8 @@ export function useSeriesBars({
   chartsFetch?: ChartsFetch;
   /** The card's session, sent when given: the chart server's seam depends on it (step 1 ruling 2). */
   session?: string;
+  /** The bar start; sent as `bar_start` only when "clock" (absent and "open" ask as before). */
+  barStart?: string;
 }): { candles: Candle[]; status: TickStatus; error: string | null; meta: SeriesMeta | null } {
   const [candles, setCandles] = useState<Candle[]>([]);
   const [status, setStatus] = useState<TickStatus>("idle");
@@ -192,7 +200,7 @@ export function useSeriesBars({
       // A one-shot read that never settled held `busy`, so the card never asked again: it has a deadline, after
       // which it counts as a failure and is asked again under the backoff (ON-3 T3).
       try {
-        const query = { symbol, interval, provider, start, end, ...(session === undefined ? {} : { session }) };
+        const query = { symbol, interval, provider, start, end, ...(session === undefined ? {} : { session }), ...(barStart === "clock" ? { bar_start: "clock" } : {}) };
         const read = (signal?: AbortSignal) => chartsFetch ? getSeries(chartsFetch, query, signal) : fetchWidgetPath(backendRef.current, "series", query);
         const payload = pollRef.current === 0
           ? await withDeadline(read, `history read timed out after ${READ_DEADLINE_MS / 1000} s`)
@@ -281,7 +289,7 @@ export function useSeriesBars({
     // being in the dep array.
   }, [
     backend.id, backend.baseUrl, backend.headerName, backend.headerValue, backend.authLocation,
-    symbol, interval, provider, start, end, enabled, chartsFetch, session,
+    symbol, interval, provider, start, end, enabled, chartsFetch, session, barStart,
   ]);
   useEffect(() => {
     if (seenPoll.current === pollMs) return;

@@ -108,6 +108,8 @@ class FeedManager:
         self._active: dict[str, frozenset[str]] = {}  # feed -> wanted set last synced
         # feed -> wanted symbols the feed cannot take (L1): left out of the client, warned once
         self._rejected: dict[str, set[str]] = {feed: set() for feed in FEEDS}
+        # feed -> EODHD's refusal message while its subscription stands refused, else None
+        self._refused: dict[str, str | None] = {feed: None for feed in FEEDS}
         self.bad_messages = 0  # feed messages apply_tick raised on, skipped (L4)
         self._rebuild_pending = False
         self._last_rebuild = float("-inf")
@@ -215,6 +217,7 @@ class FeedManager:
                 "last_tick_age_s": (
                     round(now - self._last_tick[feed], 1) if feed in self._last_tick else None
                 ),
+                "refused": self._refused[feed],
             }
             for feed in FEEDS
         }
@@ -284,6 +287,7 @@ class FeedManager:
     def _drain_all(self) -> None:
         """Parse new SDK buffer entries, apply to quotes, mark subscribers dirty."""
         for feed, client in list(self._clients.items()):
+            self._check_refusal(feed, client)
             buf = getattr(client, "data_list", None)
             if not buf:
                 continue
@@ -318,6 +322,32 @@ class FeedManager:
                 for sym in changed:
                     self.mark_dirty(sym, feed=feed)
 
+    def _check_refusal(self, feed: str, client) -> None:
+        """Track EODHD's refusal of a feed's subscription.
+
+        The SDK keeps control frames ({"status_code": ...}, and the {"status": ...} auth
+        refusal) out of data_list, but every raw frame lands in client.message. A refused
+        subscription gets no ticks after it, so the refusal stays the last frame. A 200 ack is
+        neither: a rebuilt client's connect ack must not end a refusal it is about to repeat.
+        """
+        try:
+            frame = json.loads(getattr(client, "message", None))
+        except (TypeError, ValueError):
+            return
+        if not isinstance(frame, dict):
+            return
+        code = frame.get("status_code", frame.get("status"))
+        if code is None:
+            if self._refused[feed] is not None:
+                self._refused[feed] = None
+                log.info("EODHD %s feed recovered: ticks are arriving", feed)
+        elif code != 200:
+            message = str(frame.get("message") or f"status {code}")[:200]
+            if message != self._refused[feed]:
+                self._refused[feed] = message
+                log.warning("EODHD %s feed refused: %s; keeping its %d symbols, retrying every %.0fs",
+                            feed, message, len(self._active.get(feed, ())), STALE_AFTER)
+
     async def _check_liveness(self, when: datetime | None = None) -> None:
         """Detect a zombie feed: connected, 'running', delivering nothing.
 
@@ -340,7 +370,8 @@ class FeedManager:
             return
         self._last_liveness = now
         for feed in list(self._clients):
-            if not _expect_ticks(feed, when):
+            # A refused feed is retried at any hour: the refusal, not the market, keeps it silent.
+            if not (_expect_ticks(feed, when) or self._refused[feed]):
                 continue
             # Terminal stop (e.g. connection limit): rebuilding would loop; a watchlist change still retries.
             if getattr(self._clients[feed], "stopped_reason", None):

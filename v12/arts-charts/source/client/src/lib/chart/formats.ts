@@ -11,6 +11,7 @@
  */
 
 import { getFormatter } from "../format";
+import { clockText, localPartsFn } from "./kline/axisTicks";
 
 const MAX_DECIMALS = 8;
 
@@ -71,20 +72,21 @@ export function formatDelta(
 }
 
 /**
- * The bar's clock for the legend head ("@ 16:59"): HH:MM in the given zone,
- * with seconds only for sub-minute bars, and the date alone for daily
- * bars, whose time is midnight by construction. Mirrors chartTimeLabels'
- * axis rules so the legend and the axis never disagree about a bar.
+ * The bar's clock for the legend head ("@ 4:59PM"): the axis's own 12-hour text
+ * (kline/axisTicks.ts clockText) in the given zone, with seconds only for
+ * sub-minute bars, and the date alone for daily bars, whose time is midnight
+ * by construction. One text rule, so the legend and the axis never disagree.
  */
+const partsByZone = new Map<string, ReturnType<typeof localPartsFn>>();
+
 export function formatClock(time: number, intervalSeconds: number, timeZone?: string): string {
-  const at = new Date(time * 1000);
   if (intervalSeconds >= 86400) {
-    return new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" }).format(at);
+    return new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" }).format(new Date(time * 1000));
   }
-  return new Intl.DateTimeFormat("en-US", {
-    hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone,
-    ...(intervalSeconds < 60 ? { second: "2-digit" } : {}),
-  }).format(at);
+  const zone = timeZone ?? new Intl.DateTimeFormat().resolvedOptions().timeZone;
+  let parts = partsByZone.get(zone);
+  if (parts === undefined) partsByZone.set(zone, (parts = localPartsFn(zone)));
+  return clockText(parts(time * 1000), intervalSeconds < 60);
 }
 
 /**

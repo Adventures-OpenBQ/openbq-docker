@@ -28,7 +28,7 @@ from arts_charts import studies
 from arts_charts.catalog import catalog
 from arts_charts.calendar import XNYS, ExchangeCalendar, UsEquitySessions
 from arts_charts.classify import classify
-from arts_charts.odp_bars import NotConfigured, Refused, check_interval
+from arts_charts.odp_bars import NotConfigured, Refused, check_width, servable_interval, wants_clock
 from arts_charts.ta.macros import load_all as load_macros_all
 from arts_charts.ta.macros import to_wire as macro_to_wire
 from arts_charts.ta.panes import all_reqs, assign
@@ -88,7 +88,11 @@ def refuse(params: ChartParams) -> None:
     if params.provider not in PROVIDERS:
         raise Refused(f"provider {params.provider!r} is not served; served: "
                       f"{', '.join(PROVIDERS)}")
-    check_interval(params.interval, params.provider)
+    if params.bar_start not in ("open", "clock"):
+        raise Refused(f"bar_start {params.bar_start!r} is not served; served: open, clock")
+    check_width(params.interval)
+    servable_interval(params.interval, params.provider,
+                      wants_clock(params.interval, params.symbol, params.bar_start))
     macro = (load_macros_all().get(params.macro)
              if params.macro and params.macro != "none" else None)
     for req in all_reqs(assign(macro, parse_indicators(params.indicators))):
@@ -152,15 +156,17 @@ def router(bars: ComposedBars, calendar: ExchangeCalendar | None = None,
     calculations = SharedCalculations()
 
     async def fetch(symbol: str, interval: str, start: str, end: str, provider: str,
-                    session: str = "extended", fresh: bool = False):
-        return await bars(symbol, interval, start, end, provider, session=session, fresh=fresh)
+                    session: str = "extended", fresh: bool = False, bar_start: str = "open"):
+        return await bars(symbol, interval, start, end, provider, session=session, fresh=fresh,
+                          bar_start=bar_start)
 
     async def fetch_versus(params: ChartParams, tickers: list[str], start: str, end: str,
                            fresh: bool = False) -> dict[str, object]:
         """Each `vs` ticker's (bars, meta), or the exception its fetch raised: the card's
         interval, window, provider and session (spec 2026-11-13 cross-symbol §3)."""
         got = await asyncio.gather(
-            *(fetch(t, params.interval, start, end, params.provider, params.session, fresh)
+            *(fetch(t, params.interval, start, end, params.provider, params.session, fresh,
+                  params.bar_start)
               for t in tickers), return_exceptions=True)
         return dict(zip(tickers, got))
 
@@ -317,10 +323,11 @@ def router(bars: ComposedBars, calendar: ExchangeCalendar | None = None,
     @api.get("/series")
     async def series(symbol: str = "AAPL", interval: str = "1d", start: str | None = None,
                      end: str | None = None, provider: str | None = None,
-                     session: str = "extended"):
+                     session: str = "extended", bar_start: str = "open"):
         provider = provider or default_provider
         try:
-            refuse(ChartParams(symbol=symbol, interval=interval, provider=provider))
+            refuse(ChartParams(symbol=symbol, interval=interval, provider=provider,
+                               bar_start=bar_start))
             bars.check(provider, interval)
         except Refused as exc:
             raise HTTPException(400, str(exc)) from exc
@@ -328,7 +335,7 @@ def router(bars: ComposedBars, calendar: ExchangeCalendar | None = None,
             raise HTTPException(422, str(exc)) from exc
         s, e = window(start, end)
         try:
-            rows, meta = await fetch(symbol, interval, s, e, provider, session)
+            rows, meta = await fetch(symbol, interval, s, e, provider, session, bar_start=bar_start)
         except Exception as exc:  # noqa: BLE001
             log.warning("series failed for %s: %s", symbol, exc)
             return JSONResponse(
@@ -341,7 +348,7 @@ def router(bars: ComposedBars, calendar: ExchangeCalendar | None = None,
 
     @api.websocket("/ta_series_ws")
     async def ta_series_ws(ws: WebSocket) -> None:
-        """The lightweight-charts client's study feed (live-grid, ported)."""
+        """The chart client's study feed (live-grid, ported)."""
         await ws.accept()
         await study_feed(ws.query_params, ws.send_json, ws.close)
 
@@ -355,6 +362,7 @@ def router(bars: ComposedBars, calendar: ExchangeCalendar | None = None,
             start=s, end=e, provider=query.get("provider") or default_provider,
             basis=query.get("basis", "adjusted"),
             session=query.get("session", "extended"),
+            bar_start=query.get("bar_start", "open"),
         )
 
     def checked(params: ChartParams):
@@ -424,7 +432,8 @@ def router(bars: ComposedBars, calendar: ExchangeCalendar | None = None,
                 # The card's bars and each vs ticker's are fetched together; an exception is the
                 # answer (a bars outage degrades, it does not end the stream).
                 fetched, fetched_versus = await asyncio.gather(
-                    fetch(params.symbol, params.interval, s, e, params.provider, params.session),
+                    fetch(params.symbol, params.interval, s, e, params.provider, params.session,
+                          bar_start=params.bar_start),
                     fetch_versus(params, wanted, s, e), return_exceptions=True)
                 # The source hands back the SAME answer (or the same failure) until
                 # something moved (composed.py): otherwise nothing is pushed. A vs
@@ -480,7 +489,8 @@ def router(bars: ComposedBars, calendar: ExchangeCalendar | None = None,
                           anchor: str | None = None, start: str | None = None,
                           end: str | None = None, provider: str | None = None,
                           basis: str = "adjusted", session: str = "extended",
-                          warmup: str = "none", fresh: bool = False) -> JSONResponse:
+                          warmup: str = "none", fresh: bool = False,
+                          bar_start: str = "open") -> JSONResponse:
         """`/ta_series_ws`'s first frame over plain HTTP, plus what it was built from.
 
         No "degrade and keep going": a refusal is a 400, an unknown macro or
@@ -490,7 +500,7 @@ def router(bars: ComposedBars, calendar: ExchangeCalendar | None = None,
         """
         s, e = window(start, end)
         params = ChartParams(symbol, interval, source, macro, with_anchor(indicators, anchor),
-                             s, e, provider or default_provider, basis, session)
+                             s, e, provider or default_provider, basis, session, bar_start)
         try:
             refuse(params)
             bars.check(params.provider, params.interval)  # NotConfigured: the 422 below
@@ -501,7 +511,7 @@ def router(bars: ComposedBars, calendar: ExchangeCalendar | None = None,
             wanted, refused = versus(params)
             try:
                 answer: object = await fetch(symbol, interval, s, e, params.provider,
-                                             params.session, fresh)
+                                             params.session, fresh, params.bar_start)
             except Exception as exc:  # noqa: BLE001 - becomes the 502 below, never the upstream text
                 answer = exc
             panes, frame, annotations, meta, bars_error = await series_state(

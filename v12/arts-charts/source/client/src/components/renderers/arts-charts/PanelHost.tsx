@@ -1,23 +1,25 @@
 // Copyright 2026 SecretoftheUniverse.com LLC. Licensed under the Business Source License 1.1.
 // SPDX-License-Identifier: BUSL-1.1
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { createChartEx } from "lightweight-charts";
-import type {
-  IChartApi, IHorzScaleBehavior, ISeriesApi, SeriesType, Time, UTCTimestamp,
-} from "lightweight-charts";
+import {
+  ART_PANE_ID, applyScale, collapseBuiltInPrice, disposeKline, initKline, registerArtsKline, releaseCandleData,
+  releaseScaleSource, releaseTimeAxis, setDateWindow,
+  type Chart, type DeepPartial, type ScaleMode, type Styles, type ValueAt, type YAxis,
+} from "../../../lib/chart/kline";
 import type { ChartTheme } from "../../../lib/chart/createChartTheme";
 import { TIME_AXIS_PX, encodePanels, fitPanels, panelRect, type PanelDef } from "../../../lib/chart/panels";
-import { axisPlans, labelFormatter, newLabelSearch, stepLabelSearch, type LabelSearch } from "../../../lib/chart/axisAlign";
+import { axisPlans, labelFormatter, newLabelSearch, stepLabelSearch, type AxisPlan, type LabelSearch } from "../../../lib/chart/axisAlign";
 import { watermarkStyle } from "../../../lib/chart/watermark";
+import { logOnce } from "../../../lib/logger";
 import {
-  applyYLinks, clampRange, syncCrosshair, syncTimeScales, type Range, type Side,
+  applyYLinks, clampRange, syncPanels, type CrosshairValue, type Range, type Side,
 } from "../../../lib/chart/panelSync";
 
 /**
- * The panel host (v12.4.0, spec: panels and series). A card's chart is no
- * longer ONE lightweight-charts instance with stacked panes: it is one
- * instance per panel, each absolutely positioned by percentages of the card
- * body, sharing a time axis and a crosshair through `panelSync`. This
+ * The panel host (v12.4.0, spec: panels and series). A card's chart is not
+ * ONE KLineChart with stacked panes: it is one instance per panel, each
+ * absolutely positioned by percentages of the card body, sharing a time axis
+ * and a crosshair through `panelSync` (kline/sync.ts `linkCharts`). This
  * component owns exactly that -- the divs, the instances, the sync, the
  * `xs`/`xe` sub-windows and the `ymin`/`ymax` links. It draws no series of
  * its own: the renderer receives the live handles through `onReady` and
@@ -26,13 +28,39 @@ import {
 
 const SIDES: Side[] = ["left", "right"];
 
+/** The id of the left price axis the host adds (the pane's own axis is the right one). */
+export const LEFT_AXIS = "art_left";
+
+/** A price axis as the library holds it: `position` and `id` exist at run time but not in its typings. */
+type PriceAxis = YAxis & { id: string; position?: Side };
+
+/** The panel's price axis on `side`, or null when it has none (or the pane does not exist yet). */
+function axisOf(chart: Chart, side: Side): PriceAxis | null {
+  const axes = chart.getYAxes({ paneId: ART_PANE_ID }) as PriceAxis[];
+  return axes.find((axis) => (axis.position ?? "right") === side) ?? null;
+}
+
+let measurer: CanvasRenderingContext2D | null | undefined;
+const textWidth = (text: string, font: string): number => {
+  if (measurer === undefined) measurer = typeof document === "undefined" ? null : document.createElement("canvas").getContext("2d") ?? null;
+  if (measurer === null) return text.length * 7; // no canvas (jsdom): a rough figure, never used in a browser
+  measurer.font = font;
+  return measurer.measureText(text).width;
+};
+
 /**
- * The width the library reports for a price axis, or null while that side has no axis yet:
- * lightweight-charts 5.0.8 sets a scale's `visible` at once but builds its axis widget on
- * its next draw, and width() in between throws "Value is null" (ON-20).
+ * The width the labels of a price axis need, or null while the pane has no axis at all (not created
+ * yet). A side with no axis needs 0. KLineChart's own width is a fixed `yAxis.size` once the host
+ * sets one, so this measures the tick texts the way the library does (text + tick line + margins).
  */
-export function axisWidth(chart: IChartApi, side: Side): number | null {
-  try { return chart.priceScale(side).width(); } catch { return null; }
+export function axisWidth(chart: Chart, side: Side): number | null {
+  if (chart.getYAxes({ paneId: ART_PANE_ID }).length === 0) return null;
+  const axis = axisOf(chart, side);
+  if (axis === null) return 0;
+  const { axisLine, tickLine, tickText } = chart.getStyles().yAxis;
+  const font = `${tickText.weight} ${tickText.size}px ${tickText.family}`;
+  const widest = Math.max(0, ...axis.getTicks().map((tick) => textWidth(tick.text, font)));
+  return Math.ceil(widest + (axisLine.show ? axisLine.size : 0) + (tickLine.show ? tickLine.length : 0) + tickText.marginStart + tickText.marginEnd);
 }
 
 /** Which of a panel's two price scales carry a series. */
@@ -56,10 +84,10 @@ export function normaliseSides(usedSides: PanelSides[], count: number): PanelSid
 export type PanelApi = {
   /** 1-based, as `P<n>` and a series' `panel` field count. */
   index: number;
-  chart: IChartApi;
+  chart: Chart;
   def: PanelDef;
-  /** The series this panel hangs the mirrored crosshair on; `null` removes it. */
-  setCrosshairSeries: (series: ISeriesApi<SeriesType> | null) => void;
+  /** This panel's own value at a bar, which a follower crosshair's horizontal line sits on; `null` leaves the vertical line alone. */
+  setCrosshairSeries: (valueAt: CrosshairValue | null) => void;
   /**
    * This panel's pixel rect inside the card body, read off the LIVE DOM.
    *
@@ -78,11 +106,25 @@ export type PanelApi = {
    * Re-impose EVERY panel's `ymin`/`ymax` link, reading each referenced
    * panel's price scale as it stands. The host runs this itself after every
    * shared range change; the renderer calls it after a pass that changed
-   * what a scale would autoscale to (a `setData`, a series added or
+   * what a scale would autoscale to (a data change, a series added or
    * removed). Idempotent and host-wide: calling it on one handle is calling
    * it for the card.
    */
   applyLinks: () => void;
+  /**
+   * Re-apply every panel's scale (log / percent / linear, from `scaleFor`) -- call it once the bars
+   * are in and whenever they change (a value at or below zero arriving after log was applied would
+   * otherwise give NaN). Host-wide, like `applyLinks`. Returns what each applied, with the library's
+   * reason when a log scale was refused.
+   */
+  applyScales: () => { panel: number; side: Side; applied: ScaleMode; refused?: string }[];
+  /** The id of this panel's price axis on a side (for the renderer's `applyScale`/indicator calls), or null while it has none. */
+  axisId: (side: Side) => string | null;
+  /**
+   * How a side's tick labels are written when its series have a unit of their own (a percent for performance, K/M for
+   * volume); null leaves the host's own label fit. A log or percent SCALE writes its own text and ignores this.
+   */
+  tickFormat: (side: Side, format: ((value: number) => string) | null) => void;
 };
 
 export type PanelHostProps = {
@@ -90,16 +132,18 @@ export type PanelHostProps = {
   /** Per panel, in panel order: which price scales any series actually uses. */
   usedSides: PanelSides[];
   theme: ChartTheme;
+  /** `klineStyles(tokens)`: the library's own colours and fonts; a change is carried onto the live charts. */
+  styles?: DeepPartial<Styles>;
   /** The theme's mode, which is what a flip changes: every chart is rebuilt on it. */
   mode: "light" | "dark";
-  /** The shared local-time tick weighting; called once per chart. */
-  timeScaleBehavior: () => IHorzScaleBehavior<Time>;
   /** `scaleOrder(panels).order`: a panel absent from it autoscales (it is on a cycle, or downstream of one). */
   order: number[];
   /** The loaded window, the fallback for an `xs`/`xe` that resolves to nothing. */
   window: { start: number | null; end: number | null };
   /** An `xs`/`xe` date expression to unix seconds, or null when it names nothing. */
   resolve: (expr: string) => number | null;
+  /** A panel's scale on a side (`scaleOf`) and the value of its first series at a bar (log needs it to check, percent for its base); absent: linear. */
+  scaleFor?: (panel: number, side: Side) => { mode: ScaleMode; valueAt?: ValueAt };
   onReady: (apis: PanelApi[]) => void;
   onDispose: () => void;
   /** A short card: one time axis under the stack, and a study pane too thin to read is hidden (fitPanels). */
@@ -117,6 +161,24 @@ function ChartWatermark({ mode, theme }: { mode: "light" | "dark"; theme: ChartT
   return <img className="chart-watermark" src={src} alt="" aria-hidden="true" style={{ opacity, padding }} />;
 }
 
+/** First bar at or after `ms`, `data.length` when none. */
+function firstAtOrAfter(data: { timestamp: number }[], ms: number): number {
+  const at = data.findIndex((bar) => bar.timestamp >= ms);
+  return at === -1 ? data.length : at;
+}
+
+/** Last bar at or before `ms`, -1 when none. */
+function lastAtOrBefore(data: { timestamp: number }[], ms: number): number {
+  for (let i = data.length - 1; i >= 0; i -= 1) if (data[i].timestamp <= ms) return i;
+  return -1;
+}
+
+const VIEW_EVENTS = ["onScroll", "onZoom", "onVisibleRangeChange"] as const;
+
+/** A range forced onto a linear axis. */
+const forced = (from: number, to: number) => ({ defaultRange: d }: { defaultRange: object }) =>
+  ({ ...d, from, to, range: to - from, realFrom: from, realTo: to, realRange: to - from, displayFrom: from, displayTo: to, displayRange: to - from });
+
 export function PanelHost(props: PanelHostProps) {
   const { panels, usedSides, theme, mode } = props;
   // Every prop the effects below read at CALL time rather than at effect
@@ -129,7 +191,12 @@ export function PanelHost(props: PanelHostProps) {
 
   const root = useRef<HTMLDivElement | null>(null);
   const elements = useRef<(HTMLDivElement | null)[]>([]);
-  const charts = useRef<IChartApi[]>([]);
+  const charts = useRef<Chart[]>([]);
+  /** Index of the panel under the pointer: the chart that leads the sync. */
+  const hovered = useRef<number | null>(null);
+  /** The view each chart had when the card body last changed WIDTH, to put back after the resize. */
+  const carry = useRef<{ from: number; to: number }[] | null>(null);
+  const measuredWidth = useRef(0);
   const [body, setBody] = useState<{ w: number; h: number }>({ w: 0, h: 0 });
   // React attaches a ref before it runs the effects of the same commit, so
   // the creation effect below normally finds every panel div waiting for
@@ -155,6 +222,8 @@ export function PanelHost(props: PanelHostProps) {
   // changes, not when the renderer happens to hand over a new array.
   /** `queueAlign`, reachable from the build closure below (declared after it). */
   const queueAlignRef = useRef<() => void>(() => {});
+  /** The `applyWindow`/`applyScales` of the charts as built, for the resize effect. */
+  const windowsRef = useRef<() => void>(() => {});
   const key = useMemo(() => encodePanels(panels), [panels]);
   const sides = useMemo(() => normaliseSides(usedSides, count), [usedSides, count]);
   // Where each panel is DRAWN. Only positions and axis visibility follow it; the
@@ -173,45 +242,31 @@ export function PanelHost(props: PanelHostProps) {
   );
 
   // One chart per panel, plus everything whose lifetime is exactly this set
-  // of charts: the sides a y-link currently holds, the crosshair series and
+  // of charts: the sides a y-link currently holds, the crosshair values and
   // the sub-window bounds. All locals, so nothing can outlive the instances
   // it describes.
   useEffect(() => {
-    const { panels: defs, theme: born, timeScaleBehavior, onReady } = latest.current;
+    const { panels: defs, styles: born, onReady } = latest.current;
     const nodes = defs.map((_def, i) => elements.current[i]);
     if (nodes.some((node) => node === null || node === undefined)) { awaiting.current = true; return; }
-    // The TradingView credit does not ride on the canvas any more: it reads in
-    // the card's status line as "Rendered by TradingView", linking to the
-    // Lightweight Charts page. The licence asks for a link on the page
-    // available to users and names `attributionLogo` as one way to satisfy
-    // that, not the only one -- so the credit is still there, it just no
-    // longer floats over panel 1's bars. StatusBar.tsx owns it now, and
-    // src/lib/chart/attribution.test.ts is what keeps it honest.
-    const created = nodes.map((node) => createChartEx(
-      node as HTMLDivElement,
-      timeScaleBehavior(),
-      // minBarSpacing (v12.4.11): the library will not draw a bar narrower than
-      // this, and its default of 0.5px caps a 1,200px card at ~2,400 bars --
-      // so the 1m chip loaded a month of 5m bars (~4,000 with extended hours)
-      // and showed the last nineteen days of it. Small enough for a month of
-      // 1m bars (~20,000); the library draws sub-pixel bars as a solid band.
-      // entireTextOnly (D5): a corner tick label half cut by its pane edge sat against the next
-      // pane's labels across the boundary ("100.00" over volume's tag); the library drops it instead.
-      // lockVisibleTimeRangeOnResize (ON-3 T4): a plot narrowed by its price axis keeps its bars, not its bar
-      // spacing -- a returning pane's axis widened by the alignment pass moved its range, and panel sync copied it.
-      // maxBarSpacing (ON-16): the library's default cap, half the plot, drew a range of one bar as two -- the view
-      // kept a slot for the bar before. 4096 lets one bar fill any card's plot, and is how far a wheel zoom goes in.
-      { ...born.chart, timeScale: { ...born.chart.timeScale, minBarSpacing: 0.01, maxBarSpacing: 4096, lockVisibleTimeRangeOnResize: true },
-        layout: { ...born.chart.layout, attributionLogo: false },
-        leftPriceScale: { ...born.chart.leftPriceScale, entireTextOnly: true },
-        rightPriceScale: { ...born.chart.rightPriceScale, entireTextOnly: true } },
-    ) as IChartApi);
+    registerArtsKline();
+    // minBarSpace 0.01 / max 4096 (v12.4.11, ON-16): the default 1-50 px cannot show a month of 1m bars
+    // (~20,000) in a 1,200 px card, nor let one bar fill a plot. There is no third-party attribution logo;
+    // the `chart-watermark` mark below is the card's own.
+    const created = nodes.map((node) => {
+      const chart = initKline(node as HTMLDivElement, { styles: born, layout: { barSpaceLimit: { min: 0.01, max: 4096 } } });
+      if (chart === null) throw new Error("klinecharts could not start on a panel");
+      // klineStyles are in (init) BEFORE the built-in price pane is collapsed.
+      collapseBuiltInPrice(chart);
+      return chart;
+    });
     charts.current = created;
+    hovered.current = null;
 
-    const crosshairSeries: (ISeriesApi<SeriesType> | null)[] = defs.map(() => null);
+    const crosshairValues: (CrosshairValue | null)[] = defs.map(() => null);
     // `${panel}:${side}` for every scale a link currently holds. A held
-    // scale has its autoscale OFF (setVisibleRange turns it off), so this
-    // is also the list of scales to hand back when a link goes away.
+    // scale has a forced range, so this is also the list of scales to hand
+    // back when a link goes away.
     const held = new Set<string>();
 
     /** The sides this panel actually carries a series on, in `SIDES` order. */
@@ -232,51 +287,73 @@ export function PanelHost(props: PanelHostProps) {
 
     /**
      * A panel's y-range as its chart reports it: the library unions every
-     * series on the scale for us, which is what a `P<n>` reference means by
+     * indicator on the axis for us, which is what a `P<n>` reference means by
      * "panel n's min and max". A scale with nothing on it reports nothing.
      */
     const rangeOf = (i: number): Range | null => {
       const chart = created[i];
       const side = linkSide(i);
-      if (chart === undefined || side === null) return null;
-      const range = chart.priceScale(side).getVisibleRange();
-      return range === null ? null : { minValue: range.from, maxValue: range.to };
+      const axis = chart === undefined || side === null ? null : axisOf(chart, side);
+      if (axis === null) return null;
+      const { from, to } = axis.getRange();
+      return Number.isFinite(from) && Number.isFinite(to) ? { minValue: from, maxValue: to } : null;
     };
 
+    const linked = (): boolean => latest.current.panels.some((def) => def.ymin !== undefined || def.ymax !== undefined);
+    let linking = false;
     const applyLinks = (): void => {
       // Whatever brought us here (new bars, a zoom, a pan) can have changed a label's width.
       queueAlignRef.current();
-      const { panels: current, order } = latest.current;
-      // Every held scale goes back to autoscale FIRST, before anything is
-      // read: a held scale reports the range it was forced to, so a panel
-      // that borrows one edge and keeps its own on the other would freeze
-      // at the first value it ever took. Releasing also IS the answer for a
-      // link that has gone away (an edited `panels`, or a reference whose
-      // panel has no range yet).
-      // ponytail: the release is only as fresh as the library's own
-      // invalidation -- a scale nothing has invalidated since (no new bars,
-      // no zoom) reports its last range whatever its autoScale says. Every
-      // caller of this runs on exactly such a change, so the case is
-      // theoretical; a truly current read would need a recalculate the
-      // library does not expose.
-      for (const slot of held) {
-        const [n, side] = slot.split(":");
-        created[Number(n) - 1]?.priceScale(side as Side).applyOptions({ autoScale: true });
+      if (linking || (held.size === 0 && !linked())) return;
+      linking = true;
+      try {
+        const { panels: current, order } = latest.current;
+        // Every held scale goes back to autoscale FIRST, before anything is
+        // read: a held scale reports the range it was forced to, so a panel
+        // that borrows one edge and keeps its own on the other would freeze
+        // at the first value it ever took. Releasing also IS the answer for a
+        // link that has gone away (an edited `panels`, or a reference whose
+        // panel has no range yet). The library re-lays the axis at once, so
+        // the read below is current.
+        for (const slot of held) {
+          const [n, side] = slot.split(":");
+          const chart = created[Number(n) - 1];
+          const axis = chart === undefined ? null : axisOf(chart, side as Side);
+          if (chart !== undefined && axis !== null) chart.overrideYAxis({ paneId: ART_PANE_ID, id: axis.id, createRange: ({ defaultRange }) => defaultRange });
+        }
+        held.clear();
+        const own = new Map<number, Range | null>(current.map((_def, i) => [i + 1, rangeOf(i)]));
+        const next = applyYLinks(current, order, own);
+        current.forEach((_def, i) => {
+          // A panel missing from `applyYLinks` is one `order` left out -- on a
+          // reference cycle or downstream of one -- and autoscales, which the
+          // release above already left it doing.
+          const range = next.get(i + 1) ?? null;
+          const chart = created[i];
+          const side = linkSide(i);
+          const axis = chart === undefined || side === null ? null : axisOf(chart, side);
+          // ponytail: only a linear axis is forced; a log or percent one keeps autoscaling (its
+          // real-space range is not the value range). Map the range through the scale when that is wanted.
+          if (range === null || chart === undefined || side === null || axis === null || axis.name !== "normal") return;
+          chart.overrideYAxis({ paneId: ART_PANE_ID, id: axis.id, createRange: forced(range.minValue, range.maxValue) });
+          held.add(`${i + 1}:${side}`);
+        });
+      } finally {
+        linking = false;
       }
-      held.clear();
-      const own = new Map<number, Range | null>(current.map((_def, i) => [i + 1, rangeOf(i)]));
-      const next = applyYLinks(current, order, own);
-      current.forEach((_def, i) => {
-        // A panel missing from `applyYLinks` is one `order` left out -- on a
-        // reference cycle or downstream of one -- and autoscales, which the
-        // release above already left it doing.
-        const range = next.get(i + 1) ?? null;
-        const chart = created[i];
-        const side = linkSide(i);
-        if (range === null || chart === undefined || side === null) return;
-        chart.priceScale(side).setVisibleRange({ from: range.minValue, to: range.maxValue });
-        held.add(`${i + 1}:${side}`);
+    };
+
+    const applyScales = () => {
+      const out: { panel: number; side: Side; applied: ScaleMode; refused?: string }[] = [];
+      created.forEach((chart, i) => {
+        for (const side of SIDES) {
+          const axis = axisOf(chart, side);
+          if (axis === null) continue;
+          const { mode: wanted, valueAt } = latest.current.scaleFor?.(i + 1, side) ?? { mode: "linear" as const };
+          out.push({ panel: i + 1, side, ...applyScale(chart, ART_PANE_ID, axis.id, wanted, valueAt, side) });
+        }
       });
+      return out;
     };
 
     // An `xs`/`xe` that resolves to nothing falls back to the loaded
@@ -300,46 +377,70 @@ export function PanelHost(props: PanelHostProps) {
       to: def.xe === undefined ? null : edgeOf("xe", def.xe, new Set()),
     });
 
+    // Bounds are unix seconds, bars are milliseconds. setDateWindow does nothing before the first
+    // layout (no plot width yet), so this is run again after layout, on every resize and with new bars.
     const applyWindow = (i: number): void => {
       const def = latest.current.panels[i];
       const chart = created[i];
       if (def === undefined || chart === undefined) return;
       const { from, to } = boundsOf(def);
       if (from === null && to === null) return;
-      const visible = chart.timeScale().getVisibleRange();
-      const start = from ?? (visible === null ? null : Number(visible.from));
-      const end = to ?? (visible === null ? null : Number(visible.to));
-      if (start === null || end === null || start >= end) return;
-      chart.timeScale().setVisibleRange({ from: start as UTCTimestamp, to: end as UTCTimestamp });
+      const data = chart.getDataList();
+      if (data.length === 0) return;
+      const visible = chart.getVisibleRange();
+      const first = from === null ? visible.from : firstAtOrAfter(data, from * 1000);
+      const last = to === null ? visible.to - 1 : lastAtOrBefore(data, to * 1000);
+      if (first <= last) setDateWindow(chart, first, last);
     };
 
-    // Run after every mirrored range change, inside syncTimeScales' guard:
-    // a sub-windowed panel pulls itself back into its subset, and that
-    // correction is not mirrored back out to the panels showing it all.
+    // Run after the leader's view moved and the others followed: a sub-windowed panel pulls itself back
+    // into its subset (clampRange), and the correction is its own, not the pointer's.
     const clampAll = (): void => {
       created.forEach((chart, i) => {
         const def = latest.current.panels[i];
         if (def === undefined) return;
         const { from, to } = boundsOf(def);
         if (from === null && to === null) return;
-        const visible = chart.timeScale().getVisibleRange();
-        if (visible === null) return;
-        const next = clampRange({ from: Number(visible.from), to: Number(visible.to) }, { from, to });
-        if (next !== null) chart.timeScale().setVisibleRange({ from: next.from as UTCTimestamp, to: next.to as UTCTimestamp });
+        const data = chart.getDataList();
+        const visible = chart.getVisibleRange();
+        const [head, tail] = [data[Math.max(visible.from, 0)], data[Math.min(visible.to, data.length) - 1]];
+        if (head === undefined || tail === undefined) return;
+        const next = clampRange({ from: head.timestamp / 1000, to: tail.timestamp / 1000 }, { from, to });
+        if (next === null) return;
+        const [first, last] = [firstAtOrAfter(data, next.from * 1000), lastAtOrBefore(data, next.to * 1000)];
+        if (first <= last) setDateWindow(chart, first, last);
       });
     };
 
-    // The links after the clamp, and both inside the mirror's guard: a
-    // scroll or a zoom is exactly what changes what a scale autoscales to,
-    // so it is also when a borrowed range goes out of date.
-    const unsyncTime = syncTimeScales(created, clampAll, applyLinks);
-    const unsyncCrosshair = syncCrosshair(created, (i) => crosshairSeries[i] ?? null);
+    // The clamp, then the links, after the LEADER's own view event (linkCharts, subscribed first, has
+    // already moved every follower by then): a scroll or a zoom is exactly what changes what a scale
+    // autoscales to. A follower's events are the echo of that and are skipped; so is any event raised
+    // by this pass itself.
+    let settling = false;
+    const subs: [Chart, (typeof VIEW_EVENTS)[number], () => void][] = [];
+    const leaderOf = (): Chart | null => (hovered.current === null ? null : created[hovered.current] ?? null);
+    const unlink = syncPanels(created, leaderOf, (i) => crosshairValues[i] ?? null);
+    created.forEach((chart) => {
+      const afterView = () => {
+        if (settling || leaderOf() !== chart) return;
+        settling = true;
+        // The library calls this from inside the call that moved the view: a throw here -- a panel mid-swap
+        // or already removed -- would surface there and unmount the card (ON-19). Each step is tried alone.
+        for (const step of [clampAll, applyLinks]) {
+          try { step(); } catch (err) { void logOnce("chart-callback:panel sync", `panel sync failed: ${err instanceof Error ? err.message : String(err)}`); }
+        }
+        settling = false;
+      };
+      for (const type of VIEW_EVENTS) { chart.subscribeAction(type, afterView); subs.push([chart, type, afterView]); }
+    });
+
+    windowsRef.current = () => { created.forEach((_chart, i) => { applyWindow(i); }); };
 
     onReady(created.map((chart, i) => ({
       index: i + 1,
       chart,
       def: defs[i],
-      setCrosshairSeries: (series: ISeriesApi<SeriesType> | null) => { crosshairSeries[i] = series; },
+      setCrosshairSeries: (valueAt: CrosshairValue | null) => { crosshairValues[i] = valueAt; },
       rect: () => {
         const panel = elements.current[i];
         const host = root.current;
@@ -350,32 +451,49 @@ export function PanelHost(props: PanelHostProps) {
       },
       applyWindow: () => { applyWindow(i); },
       applyLinks,
+      applyScales,
+      axisId: (side: Side) => axisOf(chart, side)?.id ?? null,
+      tickFormat: (side: Side, format) => {
+        const held = (tickFormats.current[i] ??= { left: null, right: null });
+        if (held[side] === format) return;
+        held[side] = format;
+        // forget the level shown, so the next fit pass writes the new text
+        labelApplied.current[i] = undefined;
+        queueAlignRef.current();
+      },
     })));
     // Once for the charts as built: a card whose panels are already linked
     // must not wait for the first scroll.
     applyLinks();
 
     return () => {
-      // BEFORE the charts go: the renderer detaches its primitives (the
-      // watermark, the band fills) in here, and
-      // detachPrimitive against a removed chart throws. Read through the
+      // BEFORE the charts go: the renderer detaches its handles (the
+      // band fills, axis labels, guide lines, drawings) in here, and
+      // detaching against a disposed chart throws. Read through the
       // ref like every other prop, so a renderer that hands over a fresh
       // closure each render still gets the current one.
       latest.current.onDispose();
-      unsyncTime();
-      unsyncCrosshair();
-      for (const chart of created) chart.remove();
+      unlink();
+      for (const [chart, type, cb] of subs) chart.unsubscribeAction(type, cb);
+      windowsRef.current = () => {};
+      for (const chart of created) {
+        // the module stores that outlive a chart otherwise
+        releaseCandleData(chart);
+        releaseScaleSource(chart);
+        releaseTimeAxis(chart);
+        disposeKline(chart);
+      }
       charts.current = [];
+      hovered.current = null;
     };
   }, [key, mode, mounted]);
 
   // A theme edit that is NOT a mode flip -- an accent, the grid, a font --
-  // rebuilds nothing, so this is what carries it onto the live charts. The
-  // adapter memoises its output, so this runs when the theme actually
-  // changed.
+  // rebuilds nothing, so this is what carries it onto the live charts.
   useEffect(() => {
-    for (const chart of charts.current) chart.applyOptions(theme.chart);
-  }, [theme]);
+    if (props.styles === undefined) return;
+    for (const chart of charts.current) chart.setStyles(props.styles);
+  }, [props.styles]);
 
   // The card body's pixel size, which is all `panelRect` needs. jsdom (and
   // any browser predating it) defines no ResizeObserver, so the first
@@ -389,6 +507,20 @@ export function PanelHost(props: PanelHostProps) {
     // layout until a real one arrives.
     const measure = (w: number, h: number): void => {
       if (!Number.isFinite(w) || !Number.isFinite(h)) return;
+      // The SAME BARS stay on screen across a resize (user, 2026-09-27: "bringing back the toolbar
+      // obscured part of the chart and did not redraw"). The library keeps its bar SPACING when the plot
+      // narrows, so a narrower plot holds fewer bars and the leftmost fall out of view. The view is read
+      // HERE, before the panels' divs change size (they follow `body`), and put back after the resize.
+      // Only on a WIDTH change from a width the chart actually had: the first measure is 0 -> W, where
+      // there were no bars on screen to preserve. Height is not carried: a shorter plot holds the same bars.
+      // An empty chart has no view to carry.
+      if (measuredWidth.current > 0 && measuredWidth.current !== w) {
+        carry.current = charts.current.map((chart) => {
+          const { from, to } = chart.getVisibleRange();
+          return chart.getDataList().length === 0 ? { from: 0, to: 0 } : { from, to };
+        });
+      }
+      measuredWidth.current = w;
       setBody((prev) => (prev.w === w && prev.h === h ? prev : { w, h }));
     };
     const rect = element.getBoundingClientRect();
@@ -403,45 +535,20 @@ export function PanelHost(props: PanelHostProps) {
   }, []);
 
   // Each chart fills its own div, which the render below has already
-  // positioned; a re-measure moves the divs and resizes the charts in one
-  // commit.
+  // positioned; a re-measure moves the divs, and `resize()` makes the
+  // library lay out to them in the same commit. The layout is what
+  // `setDateWindow` needs, so the windows and the scales are re-applied after it.
   useEffect(() => {
+    const before = carry.current;
+    carry.current = null;
     charts.current.forEach((chart, i) => {
-      const def = fitRef.current.defs[i];
       // A hidden pane keeps the size it had: resized to nothing, its bars would be lost.
-      if (def === undefined || fitRef.current.hidden[i]) return;
-      const rect = panelRect(def, body.w, body.h);
-      // The SAME BARS stay on screen across a resize (user, 2026-09-27:
-      // "bringing back the toolbar obscured part of the chart and did not
-      // redraw"). The library keeps its bar SPACING when the plot narrows, so
-      // a narrower plot simply holds fewer bars and the leftmost ones fall out
-      // of view -- which is what showing the 48px rail did to the chart beside
-      // it. Nothing put them back: the card's range is imposed by the
-      // renderer's seed effect and by a range change, and a container resize
-      // is neither.
-      //
-      // The LOGICAL range is the right thing to carry over, not the card's
-      // range: it is in bar indices, so restoring it restores exactly the bars
-      // that were showing -- including a pan or zoom the user made by hand,
-      // which re-imposing the card's range would have thrown away on every
-      // dashboard resize.
-      //
-      // Null when the chart holds no bars yet, and the time scale of an empty
-      // chart is not a thing to touch -- setVisibleRange on one throws "Value
-      // is null" (v12.3 defect, chart-range-chips). Skipped, and the seed
-      // effect sets the view when the bars arrive.
-      // Only on a WIDTH change from a width the chart actually had. Restoring
-      // a range the chart already has still notifies the library's
-      // subscribers, so the mount pass would broadcast one through the panel
-      // mirror for nothing -- and the first measure is 0 -> W, where there
-      // were no bars on screen to preserve in the first place. Height is not
-      // carried: a shorter plot holds the same bars.
-      const carry = widthBefore.current !== null && widthBefore.current > 0 && widthBefore.current !== body.w;
-      const before = carry ? chart.timeScale().getVisibleLogicalRange() : null;
-      chart.resize(rect.w, rect.h);
-      if (before !== null) chart.timeScale().setVisibleLogicalRange(before);
+      if (fitRef.current.defs[i] === undefined || fitRef.current.hidden[i]) return;
+      chart.resize();
+      const view = before?.[i];
+      if (view !== undefined && view.to > view.from) setDateWindow(chart, view.from, view.to - 1);
     });
-    widthBefore.current = body.w;
+    windowsRef.current();
     // A resize re-lays the price scale's ticks, which can change a label's width.
     queueAlignRef.current();
   }, [body, key, mode, fitKey]);
@@ -450,49 +557,64 @@ export function PanelHost(props: PanelHostProps) {
   // not for the panel alone (axisPlans): panels on one x axis must take the same pixels
   // off each side, or their time ticks cannot line up -- the owner's requirement.
   // `xmargin` says whether this panel carries the time axis at all.
-  // ponytail: `xmargin` is read as visible/not, not as a height -- the
-  // library has no setter for the time axis' height. The panel div is
-  // `panelRect` tall and the axis takes its own height out of it; a real
-  // height needs either a custom axis or the library growing one.
+  // ponytail: `xmargin` is read as visible/not, not as a height -- the library sizes the time
+  // axis itself (`TIME_AXIS_PX` is the figure the layout budgets for it).
   //
-  // `alignAxes` is the same plan with the widths the library ACTUALLY gave each axis fed
-  // back in: `minimumWidth` is a floor, and an axis whose labels need more grows past it
-  // on its own panel only. Those widths exist only once the library has painted, so the
-  // pass is queued two frames out, and re-queued by everything that can change a label's
-  // width: this effect, a resize, and every `applyLinks` (new bars, a zoom, a pan).
-  /** The width the charts were last sized to; null until the first measure. */
-  const widthBefore = useRef<number | null>(null);
+  // KLineChart has one `yAxis.size` and one `show` per chart, not per side: a panel's axes are
+  // sized to the wider side of its plan, and hidden only when neither side is shown. A side a
+  // stack uses but this panel does not gets an empty left axis (LEFT_AXIS) so the plots start at
+  // the same x; the right gutter is the pane's own axis.
+  //
+  // `alignAxes` is the same plan with the widths the labels ACTUALLY need fed back in (axisWidth).
+  // Those exist only once the library has laid out, so the pass is queued two frames out, and
+  // re-queued by everything that can change a label's width: this effect, a resize, and every
+  // `applyLinks` (new bars, a zoom, a pan).
   /** Per chart, the search for the finest price labels that fit its margin (axisAlign stepLabelSearch). */
   const labelSearches = useRef<LabelSearch[]>([]);
   /** Per chart, the label level the chart is actually SHOWING (undefined: unknown, so it is set before measuring). */
   const labelApplied = useRef<(number | undefined)[]>([]);
+  /** Per chart and side, the renderer's tick text for a unit of its own (PanelApi.tickFormat). */
+  const tickFormats = useRef<Record<Side, ((value: number) => string) | null>[]>([]);
   /** Per chart, the order of magnitude its labels were fitted at: a new one re-opens the search. */
   const labelScale = useRef<number[]>([]);
+  /** Per chart, the `show/size` last given to the library, so only a change is written. */
+  const axisApplied = useRef<string[]>([]);
   const alignAxes = useCallback((measure: boolean): void => {
     const { panels: current, usedSides: used } = latest.current;
     // Fresh charts, or a new margin: every panel starts again from the exact labels.
-    if (!measure) { labelSearches.current = current.map(() => newLabelSearch()); labelScale.current = []; labelApplied.current = []; }
+    if (!measure) { labelSearches.current = current.map(() => newLabelSearch()); labelScale.current = []; labelApplied.current = []; axisApplied.current = []; }
     let refit = false;
     const measured = charts.current.map((chart, i) => {
       const def = current[i];
       if (!measure || def === undefined || def.ymargin <= 0) return { left: 0, right: 0 };
       // FIT THE LABELS TO THE MARGIN (the owner's choice, 2026-09-21): the axis is the
-      // pixels it was given and the text adapts. The library is the judge of what a label
-      // takes -- a level is applied, painted, and its reported width read back here two
-      // frames later -- and the search keeps the finest level that fits (axisAlign).
+      // pixels it was given and the text adapts. A level is applied, laid out, and the width its
+      // labels need read back here two frames later -- and the search keeps the finest level that fits (axisAlign).
       const left = axisWidth(chart, "left"), right = axisWidth(chart, "right");
-      // An axis the library has not drawn yet is measured on the next pass.
-      if (left === null || right === null) { refit = true; return { left: 0, right: 0 }; }
+      // A pane with no axis yet is measured on a later pass (the renderer's `applyLinks` queues one).
+      if (left === null || right === null) return { left: 0, right: 0 };
       const widths = { left, right };
-      const range = chart.priceScale("right").getVisibleRange() ?? chart.priceScale("left").getVisibleRange();
+      const axes = SIDES.flatMap((side) => { const axis = axisOf(chart, side); return axis === null ? [] : [{ side, axis }]; });
+      const own = (axisOf(chart, "right") ?? axisOf(chart, "left"))?.getRange();
+      const range = own === undefined || !Number.isFinite(own.from) || !Number.isFinite(own.to) ? null : { from: own.from, to: own.to };
       // Prices an order of magnitude away need different labels: fit again from the top.
       const scale = range === null ? 0 : Math.floor(Math.log10(Math.max(Math.abs(range.from), Math.abs(range.to), 1)));
       let search = labelSearches.current[i] ?? newLabelSearch();
       if (labelScale.current[i] !== scale) { search = newLabelSearch(); labelScale.current[i] = scale; }
       const apply = (level: number): void => {
-        chart.applyOptions({ localization: { priceFormatter: labelFormatter(level, range) } });
+        const format = labelFormatter(level, range);
+        for (const { side, axis } of axes) {
+          // a log or percent axis writes its own text
+          if (axis.name !== "normal") continue;
+          // a unit of its own (percent, K/M) is written whole and is not fitted to the margin
+          const unit = tickFormats.current[i]?.[side] ?? format;
+          chart.overrideYAxis({
+            paneId: ART_PANE_ID, id: axis.id,
+            createTicks: ({ defaultTicks }) => (unit === undefined || unit === null ? defaultTicks : defaultTicks.map((tick) => ({ ...tick, text: unit(Number(tick.value)) }))),
+          });
+        }
         labelApplied.current[i] = level;
-        refit = true; // what it takes is only known once it has been painted
+        refit = true; // what it takes is only known once it has been laid out
       };
       // The chart is not showing the level under test yet: show it, measure next pass.
       if (labelApplied.current[i] !== search.level) {
@@ -515,11 +637,13 @@ export function PanelHost(props: PanelHostProps) {
     charts.current.forEach((chart, i) => {
       const plan = plans[i];
       if (plan === undefined) return;
-      for (const side of SIDES) {
-        // Only a change is applied: applyOptions invalidates the pane, and this runs often.
-        if (measure && (!plan[side].visible || axisWidth(chart, side) === plan[side].minimumWidth)) continue;
-        chart.priceScale(side).applyOptions(plan[side]);
-      }
+      ensureLeftAxis(chart, plan, normaliseSides(used, current.length)[i] ?? RIGHT_ONLY);
+      const shown = SIDES.filter((side) => plan[side].visible).map((side) => plan[side].minimumWidth);
+      const wanted = shown.length === 0 ? "hide" : `show:${Math.max(...shown)}`;
+      // Only a change is applied: setStyles re-lays the chart, and this runs often.
+      if (axisApplied.current[i] === wanted) return;
+      axisApplied.current[i] = wanted;
+      chart.setStyles({ yAxis: shown.length === 0 ? { show: false } : { show: true, size: Math.max(...shown) } });
     });
     if (refit) queueAlignRef.current();
   }, []);
@@ -534,19 +658,23 @@ export function PanelHost(props: PanelHostProps) {
     alignAxes(false);
     charts.current.forEach((chart, i) => {
       const def = fitRef.current.defs[i];
-      if (def !== undefined) chart.timeScale().applyOptions({ visible: def.xmargin > 0 });
+      if (def !== undefined) chart.setStyles({ xAxis: { show: def.xmargin > 0 } });
     });
     queueAlign();
   }, [key, mode, sidesKey, alignAxes, queueAlign, fitKey]);
 
+  /** The pointer left the card: no panel leads, and every follower crosshair goes. */
+  const leave = (): void => {
+    hovered.current = null;
+    for (const chart of charts.current) chart.executeAction("onCrosshairChange", undefined as never);
+  };
+
   return (
-    <div className="chart-panels" ref={root} style={{ position: "relative", width: "100%", height: "100%" }}>
+    <div className="chart-panels" ref={root} onPointerLeave={leave} style={{ position: "relative", width: "100%", height: "100%" }}>
       {/* The mark, centred on the WHOLE card (owner, 2026-09-27), behind every
-          panel. It used to be a pane primitive on panel 1's chart, which is
-          the only place a pane primitive can be since each panel became its
-          own chart. It reads through because the chart layout background is
-          transparent by design. aria-hidden and pointer-events: none -- it is
-          decoration, and the charts above it own every gesture. */}
+          panel. It reads through because the chart background is transparent
+          by design. aria-hidden and pointer-events: none -- it is decoration,
+          and the charts above it own every gesture. */}
       <ChartWatermark mode={mode} theme={theme} />
       {fit.defs.map((def, i) => {
         const rect = panelRect(def, body.w, body.h);
@@ -558,10 +686,25 @@ export function PanelHost(props: PanelHostProps) {
             role="presentation"
             data-panel={i + 1}
             ref={attach[i]}
+            onPointerEnter={() => { hovered.current = i; }}
             style={{ position: "absolute", left: rect.x, top: rect.y, width: rect.w, height: rect.h, display: fit.hidden[i] ? "none" : undefined }}
           />
         );
       })}
     </div>
   );
+}
+
+/**
+ * The empty left axis that reserves a left gutter for a panel that plots nothing on that side (see
+ * `alignAxes`), and the removal of it when nothing needs it. A pane that does not exist yet has no axes: nothing to do.
+ */
+function ensureLeftAxis(chart: Chart, plan: Record<Side, AxisPlan>, used: PanelSides): void {
+  if (chart.getYAxes({ paneId: ART_PANE_ID }).length === 0) return;
+  const left = axisOf(chart, "left");
+  if (plan.left.visible || used.left) {
+    if (left === null) chart.createYAxis({ paneId: ART_PANE_ID, id: LEFT_AXIS, position: "left" });
+  } else if (left?.id === LEFT_AXIS) {
+    chart.removeYAxis({ paneId: ART_PANE_ID, id: LEFT_AXIS });
+  }
 }

@@ -356,3 +356,13 @@ def test_class_shares_use_two_us_slots_and_accept_the_us_suffix(tmp_path, monkey
     assert manager._union("us") == {"BRK-B", "BF-B"}
     assert not manager._union("crypto")
     assert client.post("/subscribe", json={"symbols": ["BRK-B.CC"]}).status_code == 422
+
+
+def test_a_refused_feed_lists_its_symbols_under_refused(tmp_path, monkeypatch):
+    """The chart server reads `refused` to tell a card its live feed was turned away."""
+    client = _client(tmp_path, monkeypatch)
+    assert client.get("/api/subscriptions").json()["refused"] == []
+    manager = client.app.state.manager
+    manager._active["us"] = frozenset({"MSFT", "BRK-B"})
+    manager._refused["us"] = "Symbols limit reached"
+    assert client.get("/api/subscriptions").json()["refused"] == ["BRK-B", "MSFT"]

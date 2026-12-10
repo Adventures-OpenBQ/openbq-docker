@@ -3,16 +3,31 @@
 
 # Third-party notices
 
-Art's Charts renders through **Lightweight Charts™** by TradingView (Apache-2.0). TradingView asks to be
-named as the product's creator and linked from a page users can reach; the attribution logo on every
-chart is that link and must stay on (see ARTS_CHARTS_TERMS.md, section 2).
+Art's Charts renders through **KLineChart** (Apache-2.0), which carries code derived from TradingView's
+Lightweight Charts (also Apache-2.0); the library's own NOTICE says so and is reproduced below.
 
-### lightweight-charts 5.0.8
+### klinecharts 10.1.1
 
-Licence: Apache-2.0 · https://www.tradingview.com/lightweight-charts/
+Licence: Apache-2.0 · https://github.com/klinecharts/KLineChart
+
+Modified: Art's Charts builds this library with one change, kept as `client/patches/klinecharts@10.1.1.patch` and
+marked in the file it changes (`dist/index.esm.js`): the time axis extends its tick cache when bars are appended
+instead of re-reading every bar's date. A host that supplies its own klinecharts runs the unmodified library.
+
+NOTICE:
 
 ```
-Apache License
+KLineChart
+Copyright (c) 2019 lihu
+
+TradingView Lightweight Charts
+Copyright (с) 2019 TradingView, Inc. https://www.tradingview.com
+```
+
+LICENSE:
+
+```
+                                 Apache License
                            Version 2.0, January 2004
                         http://www.apache.org/licenses/
 
@@ -200,7 +215,7 @@ Apache License
       same "printed page" as the copyright notice for easier
       identification within third-party archives.
 
-   Copyright 2023 TradingView, Inc.
+   Copyright lihu
 
    Licensed under the Apache License, Version 2.0 (the "License");
    you may not use this file except in compliance with the License.

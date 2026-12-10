@@ -170,7 +170,7 @@ export type Series = {
    * Absent draws them all, and an empty list is read as absent, so nothing
    * can compute a study and then draw none of it.
    */
-  style?: { width?: number; shade?: string; fillOpacity?: number; fill?: boolean; pen?: string; fillPattern?: string; axisValue?: boolean; outputs?: string[] };
+  style?: { width?: number; shade?: string; fillOpacity?: number; fill?: boolean; pen?: string; fillPattern?: string; axisValue?: boolean; candle?: "hollow"; outputs?: string[] };
   expr: string;
 };
 
@@ -202,7 +202,15 @@ export type ChartDrawing =
   | { kind: "segment"; a: ChartPoint; b: ChartPoint }
   | { kind: "ray"; a: ChartPoint; slope: number }
   | { kind: "fib"; a: ChartPoint; b: ChartPoint }
-  | { kind: "gann"; a: ChartPoint; slopes: GannSlopes };
+  | { kind: "gann"; a: ChartPoint; slopes: GannSlopes }
+  // The seven kinds added with the kline overlays.
+  | { kind: "channel"; a: ChartPoint; b: ChartPoint; c: ChartPoint }
+  | { kind: "price-channel"; a: ChartPoint; b: ChartPoint; c: ChartPoint }
+  | { kind: "hray"; a: ChartPoint }
+  | { kind: "vline"; time: number }
+  | { kind: "vray"; a: ChartPoint }
+  | { kind: "text"; a: ChartPoint; text: string }
+  | { kind: "tag"; a: ChartPoint; text: string };
 
 export type ChartLevel = { price: number; origin?: "rita" | "eodhd" };
 
@@ -216,6 +224,8 @@ export type ChartCardState = {
   anchors?: string[];
   levels?: ChartLevel[];
   drawings?: ChartDrawing[];
+  /** Per panel-axis scale, keyed "<panel>:<left|right>"; absent means linear. */
+  scales?: Record<string, "log" | "percent">;
   /**
    * What the user added, oldest first: undo's stack. Saved with the card, so
    * undo survives a relaunch or a tab switch. Capped in the renderer.
@@ -293,6 +303,11 @@ export type ChartCardState = {
    * says what the card chose, the bar says what the chart is doing.
    */
   session?: "extended" | "regular" | "24hr";
+  /**
+   * Where intraday bars start (bar-fold spec): "open" folds from the session open, "clock" on
+   * the wall clock. Absent reads as "open", so a card that never chose is saved as it was.
+   */
+  barStart?: "open" | "clock";
   /**
    * Whether this card's drawing rail (the left toolbar) is hidden (spec
    * 2026-09-24, D8). Absent on every card saved before this version, which

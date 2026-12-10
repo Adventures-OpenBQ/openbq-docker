@@ -3,7 +3,7 @@
 
 /**
  * The `panels` widget parameter (spec: panels and series): a percentage
- * layout of a card's chart panels, one lightweight-charts instance per
+ * layout of a card's chart panels, one chart instance per
  * panel. The wire/UI text is `;`-joined rows, each row six comma-joined
  * numbers -- `top,left,width,height` as a percent of the card body, then
  * `xmargin,ymargin` in pixels, or `P<n>` to INHERIT panel n's -- followed by any number of `key=value`
@@ -18,7 +18,7 @@
  * sorts panels by their `ymin`/`ymax` references so the renderer can scale
  * a borrowed axis only after its source panel has been scaled, and reports
  * any reference cycle instead of looping forever, plus any panel that is
- * merely downstream of one. Nothing here touches lightweight-charts or
+ * merely downstream of one. Nothing here touches the chart library or
  * React -- that is T3's job.
  *
  * The four geometry fields also accept EXPRESSIONS (user, 2026-09-26), which
@@ -791,7 +791,7 @@ export function panelRect(p: PanelDef, bodyW: number, bodyH: number): { x: numbe
   return { x: (p.left / 100) * bodyW, y: (p.top / 100) * bodyH, w: (p.width / 100) * bodyW, h: (p.height / 100) * bodyH };
 }
 
-/** The time axis' height in lightweight-charts 5.0.8 at the card's font (measured: 28 px). */
+/** The time axis' height in the previous chart library at the card's font (measured: 28 px). */
 export const TIME_AXIS_PX = 28;
 /**
  * The least plot a study pane is given: less is a strip nobody can read. 48 because 22 px of it go
@@ -860,7 +860,7 @@ export function fitPanels(panels: PanelDef[], bodyH: number, short: boolean, mai
 
 /**
  * Clear space at each edge of a pane's price scale (D5/D6): half a last-value tag (20 px tall in
- * lightweight-charts 5.0.8 at the card's font, measured off the axis canvas) plus 1 px. The library
+ * the previous chart library at the card's font, measured off the axis canvas) plus 1 px. The library
  * centres a tag on its value and keeps every value inside the margins, so with this much margin no
  * tag or edge tick is cut by the pane edge, and the labels of two stacked panes cannot touch.
  */

@@ -4,7 +4,8 @@ import { getHost } from "../../../host";
 import { Fragment, useId, type ReactNode } from "react";
 
 /** "panning" keeps its v12.2 name; the rail calls it Crosshair. */
-export type ChartTool = "panning" | "anchor" | "segment" | "ray" | "fib" | "gann" | "level" | "measure";
+export type ChartTool = "panning" | "anchor" | "segment" | "ray" | "fib" | "gann" | "level" | "measure"
+  | "channel" | "price-channel" | "hray" | "vline" | "vray" | "text" | "tag";
 
 /**
  * The rail's icons (layout pack, 2026-09-17): 16px line drawings on a 16-unit
@@ -32,6 +33,17 @@ const TOOLS: { tool: ChartTool; icon: ReactNode; title: string }[] = [
   { tool: "anchor", icon: <Icon><path d="M8 2v8" /><circle cx="8" cy="2.6" r="1.3" /><path d="M4.5 7.5c0 3 1.6 4.6 3.5 4.6s3.5-1.6 3.5-4.6M3.2 6.6l1.3 1.4 1.4-1.3M12.8 6.6l-1.3 1.4-1.4-1.3" /></Icon>, title: "VWAP anchor — V. Click to anchor an AVWAP at that time; stays armed" },
   // The pack has no level tool; a plain horizontal line is its own drawing.
   { tool: "level", icon: <Icon><path d="M2 8h12" /><circle cx="4" cy="8" r="1.3" fill="currentColor" stroke="none" /></Icon>, title: "Level — L. One click drops a support/resistance line" },
+];
+
+/** The kline port's extra drawing tools, after Measure and Magnet's group. */
+const MORE_TOOLS: { tool: ChartTool; icon: ReactNode; title: string }[] = [
+  { tool: "channel", icon: <Icon w={1.4}><path d="M2 12L13 5M2 8L13 1M2 15L13 8" /></Icon>, title: "Channel — Drag a baseline, then click to set the parallel's width" },
+  { tool: "price-channel", icon: <Icon w={1.4}><path d="M2 4h12M2 12h12M2 8h12" opacity=".5" /></Icon>, title: "Price channel — Drag a baseline, then click to set the parallel's offset in price" },
+  { tool: "hray", icon: <Icon w={1.6}><path d="M3 8h11" strokeDasharray="2.5 2.5" /><circle cx="3" cy="8" r="1.4" fill="currentColor" stroke="none" /></Icon>, title: "Horizontal ray — One click starts a horizontal line that runs to the live edge" },
+  { tool: "vline", icon: <Icon><path d="M8 2v12" /></Icon>, title: "Vertical line — One click marks a bar's time" },
+  { tool: "vray", icon: <Icon w={1.6}><path d="M8 13V2" strokeDasharray="2.5 2.5" /><circle cx="8" cy="13" r="1.4" fill="currentColor" stroke="none" /></Icon>, title: "Vertical ray — One click starts a vertical line that runs upward" },
+  { tool: "text", icon: <Icon><path d="M3 4V2.5h10V4M8 2.5v11M6 13.5h4" /></Icon>, title: "Text — One click places a note" },
+  { tool: "tag", icon: <Icon><path d="M2 3h7l5 5-5 5H2z" /><circle cx="5" cy="8" r="1" fill="currentColor" stroke="none" /></Icon>, title: "Tag — One click places a short label" },
 ];
 
 /** Clear asks only past this many drawings (spec §7.2). */
@@ -125,6 +137,8 @@ export function ToolRail({
       <button type="button" aria-pressed={magnet} aria-label="Magnet" {...hint("magnet", "Magnet — ⌘M. Drawing endpoints snap to the nearest bar's open, high, low or close").props} onClick={onMagnet}>
         <Icon><path d="M4 2v5.5a4 4 0 008 0V2" /><path d="M4 2h2.5M9.5 2H12" /></Icon>
       </button>{hint("magnet", "Magnet — ⌘M. Drawing endpoints snap to the nearest bar's open, high, low or close").node}
+      <div className="chart-rail-sep" />
+      {MORE_TOOLS.map(button)}
       <div className="chart-rail-spacer" />
       {/* Rita's proposed levels, shown or hidden; Keep and Discard stay below either way. */}
       <button type="button" aria-pressed={hasRita && !hideRita} aria-label="Rita levels" disabled={!hasRita} {...hint("rita", "Show or hide Rita's proposed levels on the chart").props} onClick={onToggleRita}>

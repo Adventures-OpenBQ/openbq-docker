@@ -27,11 +27,17 @@ from openbq_ta.registry import REGISTRY
 SCHEMA = "chart/1"
 FLAGS = ("studyValues", "seriesPills", "snapshotHeader", "adjusted", "railHidden")
 KEYS = {"schema", "symbol", "symbols", "provider", "interval", "range", "series", "session",
-        "anchors", "levels", "drawings", "panels", *FLAGS}
+        "barStart", "anchors", "levels", "drawings", "panels", "scales", *FLAGS}
 ORIGINS = ("rita", "eodhd")
 #: The drawing kinds and the geometry each records (bdobb-v2 ChartDrawing).
 DRAWINGS = {"segment": {"a": "point", "b": "point"}, "ray": {"a": "point", "slope": "number"},
-            "fib": {"a": "point", "b": "point"}, "gann": {"a": "point", "slopes": "slopes"}}
+            "fib": {"a": "point", "b": "point"}, "gann": {"a": "point", "slopes": "slopes"},
+            "channel": {"a": "point", "b": "point", "c": "point"},
+            "price-channel": {"a": "point", "b": "point", "c": "point"},
+            "hray": {"a": "point"}, "vline": {"time": "number"}, "vray": {"a": "point"},
+            "text": {"a": "point", "text": "label"}, "tag": {"a": "point", "text": "label"}}
+#: A text or tag drawing's label length (characters).
+MAX_LABEL = 200
 
 
 #: The card's series types (bdobb-v2 SeriesType) and the keys a series may carry; `expr`
@@ -49,6 +55,7 @@ LIST_REF = re.compile(r"list:([1-9]\d{0,5})")
 SYMBOL_REF = re.compile(rf"\$ymbol|\$group:.{{1,64}}|{LIST_REF.pattern}"
                         r"|(?![Ll][Ii][Ss][Tt]:)[^$,][^,]{0,63}")
 SESSIONS = ("extended", "regular", "24hr")
+BAR_STARTS = ("open", "clock")
 #: A series' own colour, and a banded study's shade: `#RRGGBB` (bdobb-v2 Series.color).
 COLOR = re.compile(r"#[0-9a-fA-F]{6}")
 #: The line styles and band hatches the card draws (client/src/lib/chart/pen.ts).
@@ -101,6 +108,8 @@ def _drawing(i: int, d) -> None:
             _point(f"{where}.{key}", d[key])
         elif kind == "number" and not _number(d[key]):
             raise BodyError(f"{where}.{key} must be a finite number")
+        elif kind == "label" and not _text(d[key], MAX_LABEL):
+            raise BodyError(f"{where}.{key} must be 1-{MAX_LABEL} characters")
         elif kind == "slopes" and not (isinstance(d[key], list) and len(d[key]) == 3
                                        and all(_number(s) for s in d[key])):
             raise BodyError(f"{where}.{key} must be three finite numbers")
@@ -119,6 +128,7 @@ STYLE = {
     "pen": lambda v: v in PENS,
     "fillPattern": lambda v: v in FILL_PATTERNS,
     "axisValue": lambda v: isinstance(v, bool),
+    "candle": lambda v: v == "hollow",  # absent is filled
     "outputs": lambda v: isinstance(v, list) and len(v) <= 16 and all(_text(o, 64) for o in v),
 }
 
@@ -233,6 +243,8 @@ def validate(body) -> None:
             raise BodyError(f"{key} must be text")
     if "interval" not in body:
         raise BodyError("interval is required")
+    if "barStart" in body and body["barStart"] not in BAR_STARTS:  # `in` on a list: no TypeError for [..]
+        raise BodyError(f"barStart must be one of {', '.join(BAR_STARTS)}")
     series = _list(body, "series")
     if len(series) > MAX_SERIES:
         raise BodyError(f"series holds at most {MAX_SERIES}")
@@ -241,7 +253,8 @@ def validate(body) -> None:
     try:
         refuse(ChartParams(symbol=symbol, interval=body["interval"],
                            provider=body.get("provider", default_provider()),
-                           indicators=indicators(series)))
+                           indicators=indicators(series),
+                           bar_start=body.get("barStart", BAR_STARTS[0])))
     except Refused as exc:
         raise BodyError(str(exc)) from None
     except (KeyError, ValueError) as exc:  # the registry's verdict on a study
@@ -266,6 +279,17 @@ def validate(body) -> None:
         _drawing(i, d)
     if "panels" in body and not isinstance(body["panels"], str):
         raise BodyError("panels must be text")
+    if "scales" in body:
+        scales = body["scales"]
+        if not isinstance(scales, dict):
+            raise BodyError("scales must be an object")
+        for key, value in scales.items():
+            panel, _, side = key.partition(":")
+            if not (panel.isascii() and panel.isdigit() and len(panel) <= 8  # int() of 4,300+ digits raises
+                    and 1 <= int(panel) <= MAX_PANEL and side in ("left", "right")):
+                raise BodyError(f"scales key {key!r} must be '<panel 1-{MAX_PANEL}>:left' or ':right'")
+            if value not in ("log", "percent"):
+                raise BodyError(f"scales[{key!r}] must be 'log' or 'percent'")
     for flag in FLAGS:
         if flag in body and not isinstance(body[flag], bool):
             raise BodyError(f"{flag} must be true or false")

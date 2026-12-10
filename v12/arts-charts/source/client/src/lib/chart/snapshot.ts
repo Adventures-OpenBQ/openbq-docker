@@ -1,6 +1,8 @@
 // Copyright 2026 SecretoftheUniverse.com LLC. Licensed under the Business Source License 1.1.
 // SPDX-License-Identifier: BUSL-1.1
 
+import { exportPanelImage, type Chart } from "./kline";
+
 /** `{symbol}_{timeframe}_{YYYYMMDD-HHmm}.png` (spec §4.6), in the viewer's clock. */
 /**
  * How much bigger than the screen a snapshot is RENDERED (owner, 2026-09-27:
@@ -18,9 +20,7 @@ export function snapshotName(symbol: string, interval: string, at: Date = new Da
 }
 
 /**
- * The chart's own canvas as PNG bytes. chart.takeScreenshot() composes every
- * pane and the watermark (a same-origin data URI, so the canvas is untainted)
- * into one canvas; toBlob is the async, memory-friendly encoder.
+ * A composed canvas as PNG bytes; toBlob is the async, memory-friendly encoder.
  */
 export function canvasBytes(canvas: HTMLCanvasElement): Promise<Uint8Array> {
   return new Promise((resolve, reject) => {
@@ -89,7 +89,7 @@ export function composeLayout(
  * Every panel's screenshot stitched into one canvas (owner, 2026-09-27: "the
  * PNG renderer only exports panel1").
  *
- * Since v12.4.0 a card is one chart PER PANEL, and `takeScreenshot()` composes
+ * Since v12.4.0 a card is one chart PER PANEL, and the library's export covers
  * the panes of ONE chart -- so the export had been panel 1 alone, losing the
  * volume and every study pane. The library cannot compose across instances,
  * so this does it: each panel's canvas drawn into an offscreen one at the
@@ -105,7 +105,7 @@ export function composeLayout(
  * The card's watermark, ready to draw into the export.
  *
  * The on-screen mark is a DOM element behind the panels now (watermark.ts), and
- * `takeScreenshot` captures the chart canvas alone -- it knows nothing about
+ * the export covers the chart canvases alone -- it knows nothing about
  * the DOM around it -- so the export would otherwise lose it. Same data URI,
  * so the two cannot drift; null if it will not decode, and the export simply
  * goes without rather than failing over decoration.
@@ -176,61 +176,36 @@ export function composePanels(
   return out;
 }
 
-/** The little of a chart `shootAt` touches; structural so a test needs no library. */
-export type Shootable = {
-  resize: (width: number, height: number) => void;
-  takeScreenshot: () => HTMLCanvasElement;
-  options: () => { layout: { fontSize: number } };
-  applyOptions: (options: { layout: { fontSize: number } }) => void;
-  timeScale: () => {
-    getVisibleLogicalRange: () => { from: number; to: number } | null;
-    setVisibleLogicalRange: (range: { from: number; to: number }) => void;
-  };
-};
+/** The built-in candle pane is held at 1 CSS px during an export (kline/export.ts); that row is not part of the card. */
+const COLLAPSED_ROW = 1;
 
 /**
- * One panel's screenshot, RENDERED at `scale` times its on-screen size.
- *
- * Why re-render rather than enlarge the image: `takeScreenshot()` copies the
- * bitmap the chart has already drawn, at its CSS size times the device pixel
- * ratio, so drawing that canvas bigger interpolates and adds no detail at all.
- * The only way to more pixels of actual chart is to make the chart bigger and
- * let the library draw it again.
- *
- * Two things are restored around the shot, and both matter:
- *
- * `fontSize` is scaled with the chart. Axis labels and time ticks are placed
- * by how many fit in the pixels available, so a chart made twice as wide at an
- * unchanged 12px font simply shows twice as many labels -- a DIFFERENT chart,
- * not a sharper one. Scaling the font keeps the density, so the export is the
- * picture on screen with more pixels in it.
- *
- * The visible LOGICAL range is captured and re-imposed after each resize.
- * lightweight-charts keeps its bar SPACING across a resize, so a chart made
- * twice as wide shows twice as many bars unless the range is put back -- the
- * same trap PanelHost's own resize effect carries a range across.
- *
- * `finally` restores the size, the font and the range whatever happens: a
- * throw mid-shot must not leave the user's card rendering at twice its box.
+ * The panels' rects without the collapsed candle row, to pair with the canvases `shootAt` returns.
+ * Every panel loses one row, so a panel moves up by one row per panel stacked above it (overlapping
+ * horizontally): stacked panels abut with no seam, side-by-side panels keep their shared top edge.
  */
-export function shootAt(chart: Shootable, rect: Rect, scale: number): HTMLCanvasElement | null {
-  if (!(rect.w > 0) || !(rect.h > 0) || !(scale > 0)) return null;
-  const range = chart.timeScale().getVisibleLogicalRange();
-  const restore = (): void => {
-    if (range !== null) chart.timeScale().setVisibleLogicalRange(range);
-  };
-  if (scale === 1) return chart.takeScreenshot();
-  const fontSize = chart.options().layout.fontSize;
-  try {
-    chart.resize(rect.w * scale, rect.h * scale);
-    chart.applyOptions({ layout: { fontSize: fontSize * scale } });
-    restore();
-    return chart.takeScreenshot();
-  } finally {
-    chart.resize(rect.w, rect.h);
-    chart.applyOptions({ layout: { fontSize } });
-    restore();
-  }
+export function trimCollapsed(rects: readonly Rect[]): Rect[] {
+  return rects.map((r) => {
+    const above = rects.filter((o) => o.y + o.h <= r.y + 0.5 && o.x < r.x + r.w && r.x < o.x + o.w).length;
+    return { ...r, y: r.y - above * COLLAPSED_ROW, h: r.h - COLLAPSED_ROW };
+  });
+}
+
+/**
+ * One panel's picture, rendered by the library at `scale` times its on-screen size (exportPanelImage), minus the
+ * collapsed candle row at the top. Null when there is no 2D context to draw with.
+ */
+export async function shootAt(chart: Chart, background: string, scale: number): Promise<HTMLCanvasElement | null> {
+  const image = await exportPanelImage(chart, background, scale);
+  // exportOne holds the built-in candle pane at 1 px (always present: klinecharts creates CANDLE_PANE_ID), so that row is always there to drop.
+  const row = Math.round(COLLAPSED_ROW * scale);
+  const out = document.createElement("canvas");
+  out.width = image.width;
+  out.height = image.height - row;
+  const ctx = out.getContext("2d");
+  if (ctx === null) return null;
+  ctx.drawImage(image, 0, row, out.width, out.height, 0, 0, out.width, out.height);
+  return out;
 }
 
 /**
