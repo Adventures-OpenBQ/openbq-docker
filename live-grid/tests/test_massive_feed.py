@@ -69,6 +69,30 @@ def test_follows_next_url_and_resends_header(monkeypatch):
     assert [h for _, h in seen] == ["Bearer K", "Bearer K"]
 
 
+def test_next_url_on_other_host_is_not_followed(monkeypatch):
+    seen = []
+
+    def handler(request):
+        seen.append(request.url.host)
+        return httpx.Response(200, json={
+            "results": [{"id": 37, "update_rules": _rule(False, False)}],
+            "next_url": "https://evil.example/v3/reference/conditions?cursor=abc"})
+    _patch(monkeypatch, handler)
+    assert mf.fetch_trade_drop_codes("K") == frozenset({37})
+    assert seen == ["api.massive.com"]
+
+
+def test_condition_pages_are_capped(monkeypatch):
+    seen = []
+
+    def handler(request):
+        seen.append(1)
+        return httpx.Response(200, json={"results": [], "next_url": "https://api.massive.com/x?c=1"})
+    _patch(monkeypatch, handler)
+    mf.fetch_trade_drop_codes("K")
+    assert len(seen) == mf.MAX_CONDITION_PAGES
+
+
 def test_missing_or_short_update_rules_is_updating(monkeypatch):
     payload = {"results": [
         {"id": 1},
@@ -264,6 +288,17 @@ def test_start_runs_thread_and_stop_ends_it(fake_app):
     c.stop()
     assert not c._thread.is_alive() and c.running is False
     c.stop()  # idempotent
+
+
+def test_start_does_no_network_on_calling_thread(fake_app, monkeypatch):
+    threads = []
+    monkeypatch.setattr(mf, "fetch_trade_drop_codes",
+                        lambda key: threads.append(threading.current_thread()) or frozenset({37}))
+    c = mf.MassiveFeedClient("K", "us", ["AAPL"])
+    c.start()
+    c._thread.join(0.2)
+    c.stop()
+    assert threads == [c._thread] and c._drop == frozenset({37})
 
 
 def test_stop_before_start_is_safe():

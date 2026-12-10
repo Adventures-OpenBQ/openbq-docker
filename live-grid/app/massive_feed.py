@@ -9,6 +9,7 @@ import json
 import logging
 import threading
 import time
+from urllib.parse import urlparse
 
 import httpx
 import websocket
@@ -19,6 +20,8 @@ from app.gapfill import _stamp
 log = logging.getLogger("live-grid")
 
 MASSIVE_REST = "https://api.massive.com"
+MASSIVE_HOST = "api.massive.com"
+MAX_CONDITION_PAGES = 10
 MASSIVE_WS = "wss://socket.massive.com/stocks"
 RECONNECT_SECONDS = 5
 # Form T / Extended Hours: pre/post-market trades are kept even though they do not update the day's high/low/open/close.
@@ -49,7 +52,9 @@ def fetch_trade_drop_codes(api_key: str) -> frozenset[int]:
     params = {"asset_class": "stocks", "data_type": "trade", "limit": 1000}
     try:
         with _client() as client:
-            while url:
+            for _ in range(MAX_CONDITION_PAGES):
+                if not url:
+                    break
                 response = client.get(url, params=params, headers=_bearer(api_key))
                 if response.status_code != 200:
                     log.warning("massive conditions fetch failed: HTTP %s", response.status_code)
@@ -62,6 +67,8 @@ def fetch_trade_drop_codes(api_key: str) -> frozenset[int]:
                         continue
                     codes.add(item["id"])
                 url, params = body.get("next_url"), None  # next_url already carries the cursor
+                if url and urlparse(url).hostname != MASSIVE_HOST:  # never send the key elsewhere
+                    break
     except Exception as exc:  # fail open
         log.warning("massive conditions fetch failed: %s", type(exc).__name__)
         return frozenset()
@@ -132,7 +139,6 @@ class MassiveFeedClient:
         self.stopped_reason: str | None = None
 
     def start(self) -> None:
-        self._drop = fetch_trade_drop_codes(self._api_key)
         self._ws = websocket.WebSocketApp(
             MASSIVE_WS, on_open=self._on_open, on_message=self._on_message,
             on_error=self._on_error, on_close=self._on_close)
@@ -140,6 +146,8 @@ class MassiveFeedClient:
         self._thread.start()
 
     def _run(self) -> None:
+        # fetched here, not in start(): a blocking GET must stay off the event loop
+        self._drop = fetch_trade_drop_codes(self._api_key)
         try:
             # websocket-client 1.9.2 re-runs on_open on every reconnect and keeps looping while
             # keep_running; ws.close() (stop or terminal status) clears it, so no reconnect follows.

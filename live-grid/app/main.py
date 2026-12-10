@@ -37,7 +37,6 @@ from app import feeds
 from app.feeds import FeedManager
 from app.figure import build_figure
 from app.leases import DEFAULT_TTL, MAX_LEASE_TTL_S, LeaseRegistry
-from app.massive_feed import MassiveSnapshotClient, SeedDispatcher
 from app.openbb_client import fetch_series, us_feed
 from app.quotes import QuoteTable
 from app.quote_fanout import QuoteFanout
@@ -167,7 +166,7 @@ async def fill_gaps(symbol, interval, ticks, lo, hi, store, key, meta, provider=
     """
     from openbq_kdb.aggregate import aggregate_ticks, bucket_ns
 
-    from app import gapfill, massive_feed
+    from app import gapfill
     from app.classify import classify
     from app.series import _row_dt, resample
 
@@ -180,6 +179,8 @@ async def fill_gaps(symbol, interval, ticks, lo, hi, store, key, meta, provider=
     try:
         if kind == "us":
             if us_feed() == "massive":
+                from app import massive_feed
+
                 fill = await massive_feed.recent_minutes(symbol, os.getenv("MASSIVE_API_KEY", ""))
             else:
                 fill = await gapfill.recent_minutes(symbol, key)
@@ -523,6 +524,8 @@ def create_app(*, api_key: str | None = None, seed_client=None, client_factory=N
                         status_code=500,
                         detail="MASSIVE_API_KEY is not set (LIVE_GRID_US_FEED=massive).",
                     )
+                from app.massive_feed import MassiveSnapshotClient, SeedDispatcher
+
                 return SeedDispatcher(MassiveSnapshotClient(massive_key), eodhd)  # not cached: env is read per call
             seed_client = eodhd()
         return seed_client
@@ -632,8 +635,9 @@ def create_app(*, api_key: str | None = None, seed_client=None, client_factory=N
 
     from app.gapfill import recent_minutes
 
-    from app import massive_feed
     if us_feed() == "massive":
+        from app import massive_feed
+
         recent_us = lambda symbol: massive_feed.recent_minutes(symbol, os.getenv("MASSIVE_API_KEY", ""))  # noqa: E731
     else:
         recent_us = (lambda symbol: recent_minutes(symbol, key)) if key else None

@@ -267,7 +267,8 @@ from EODHD. Unset, live-grid behaves exactly as before.
   shows `us_feed`, `feeds.us.running` false and `feeds.us.stopped_reason`. The
   wire string the client matches for that limit (`max_connections`) is the
   former-Polygon value and is not confirmed against Massive's docs. A
-  watchlist change retries.
+  watchlist change retries. An authentication failure is also a terminal stop (no
+  reconnect): fix the key and restart, or change the watchlist.
 - History and day charts call `/api/v1/massive/...` on the API image
   (the separately vendored `openbq-massive` package) and are unavailable until
   that image serves it.

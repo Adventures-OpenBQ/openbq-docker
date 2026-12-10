@@ -36,3 +36,12 @@ def test_history_route_unchanged_when_unset(monkeypatch):
 def test_history_route_futures_still_yfinance(monkeypatch):
     monkeypatch.setenv("LIVE_GRID_US_FEED", "massive")
     assert oc.history_route("CL=F", "kdb") == ("yfinance/futures/historical", "yfinance")
+
+
+def test_default_path_does_not_import_massive_feed():
+    import os
+    import subprocess
+    import sys
+    env = {k: v for k, v in os.environ.items() if k != "LIVE_GRID_US_FEED"}
+    code = "import sys, app.main; sys.exit('app.massive_feed' in sys.modules)"
+    assert subprocess.run([sys.executable, "-c", code], env=env).returncode == 0
