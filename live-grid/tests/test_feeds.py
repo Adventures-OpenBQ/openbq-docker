@@ -256,7 +256,7 @@ class TestLifecycle:
         m = make_manager(fake_ws_client_factory)
         status = m.status()
         assert set(status.keys()) == {"us", "crypto", "forex"}
-        assert status["us"] == {"symbols": [], "running": False, "last_tick_age_s": None}
+        assert status["us"] == {"symbols": [], "running": False, "last_tick_age_s": None, "refused": None}
 
 
 class TestLiveness:
@@ -474,3 +474,104 @@ def test_a_restarted_run_rebuilds_the_feeds_its_crash_stopped(fake_ws_client_fac
 
     asyncio.run(scenario())
     assert [c.symbols for c in fake_ws_client_factory.built] == [["AAPL"], ["AAPL"]]
+
+
+class TestRefusal:
+    """EODHD refuses a subscription with a control frame. The pinned SDK keeps control frames
+    out of data_list but leaves each raw frame in client.message, as this fake does."""
+
+    KEY = "synthetic_refusal_key_only_for_tests"
+    LIMIT = json.dumps({"status_code": 422, "message": "Symbols limit reached"})
+    AUTHORIZED = json.dumps({"status_code": 200, "message": "Authorized"})
+
+    def make(self, factory, symbols=("AAPL",)):
+        t = {"now": 1000.0}
+        m = FeedManager(self.KEY, QuoteTable(), client_factory=factory, rebuild_delay=0.0,
+                        clock=lambda: t["now"])
+        m.register("c1", list(symbols))
+        asyncio.run(m._sync_feeds())
+        return m, t
+
+    @staticmethod
+    def control(client, frame):
+        client.message = frame
+
+    @staticmethod
+    def tick(client, msg):
+        client.message = json.dumps(msg)
+        client.data_list.append(client.message)
+
+    def test_a_422_marks_the_feed_refused_with_one_warning_and_no_key(self, fake_ws_client_factory, caplog):
+        m, _ = self.make(fake_ws_client_factory)
+        self.control(fake_ws_client_factory.built[0], self.LIMIT)
+        with caplog.at_level("INFO", logger="live-grid"):
+            for _ in range(3):
+                m._drain_all()
+        assert m.status()["us"]["refused"] == "Symbols limit reached"
+        warnings = [r for r in caplog.records if r.levelname == "WARNING"]
+        assert len(warnings) == 1 and "Symbols limit reached" in warnings[0].getMessage()
+        assert self.KEY not in caplog.text and "wss://" not in caplog.text
+
+    def test_the_status_shaped_auth_refusal_is_a_refusal_too(self, fake_ws_client_factory):
+        m, _ = self.make(fake_ws_client_factory)
+        self.control(fake_ws_client_factory.built[0], json.dumps({"status": 403, "message": "Server error"}))
+        m._drain_all()
+        assert m.status()["us"]["refused"] == "Server error"
+
+    def test_authorized_then_nothing_is_not_refused(self, fake_ws_client_factory, caplog):
+        m, _ = self.make(fake_ws_client_factory)
+        self.control(fake_ws_client_factory.built[0], self.AUTHORIZED)
+        with caplog.at_level("INFO", logger="live-grid"):
+            m._drain_all()
+        assert m.status()["us"]["refused"] is None
+        assert not caplog.records
+
+    def test_a_tick_after_a_refusal_clears_it_and_logs_recovered(self, fake_ws_client_factory, caplog):
+        m, _ = self.make(fake_ws_client_factory)
+        client = fake_ws_client_factory.built[0]
+        self.control(client, self.LIMIT)
+        m._drain_all()
+        self.tick(client, {"s": "AAPL", "p": 1.0, "t": 1})
+        caplog.clear()
+        with caplog.at_level("INFO", logger="live-grid"):
+            m._drain_all()
+        assert m.status()["us"]["refused"] is None
+        assert [r.levelname for r in caplog.records] == ["INFO"] and "recovered" in caplog.text
+
+    def test_an_unreadable_last_frame_is_not_a_refusal_and_never_raises(self, fake_ws_client_factory):
+        m, _ = self.make(fake_ws_client_factory)
+        client = fake_ws_client_factory.built[0]
+        for frame in (None, "not json", b"\xff", 42, "[1]", "null", MagicMock(),
+                      json.dumps({"status_code": 422, "message": None})):
+            client.message = frame
+            m._drain_all()
+        del client.message
+        m._drain_all()
+        assert m.status()["us"]["refused"] in (None, "status 422")
+
+    def test_a_refused_feed_is_rebuilt_outside_market_hours(self, fake_ws_client_factory):
+        m, t = self.make(fake_ws_client_factory)
+        self.control(fake_ws_client_factory.built[0], self.LIMIT)
+        m._drain_all()
+        m._rebuild_pending = False
+        t["now"] += feeds_mod.STALE_AFTER + 1
+        asyncio.run(m._check_liveness(when=TestLiveness.MARKET_CLOSED))
+        assert m._rebuild_pending
+        asyncio.run(m._sync_feeds())
+        assert len(fake_ws_client_factory.built) == 2
+
+    def test_the_same_refusal_across_two_rebuilds_warns_once(self, fake_ws_client_factory, caplog):
+        m, t = self.make(fake_ws_client_factory)
+        with caplog.at_level("INFO", logger="live-grid"):
+            for cycle in range(2):
+                client = fake_ws_client_factory.built[cycle]
+                self.control(client, self.AUTHORIZED)  # the connect ack comes first ...
+                m._drain_all()
+                self.control(client, self.LIMIT)  # ... then the subscribe is refused
+                m._drain_all()
+                t["now"] += feeds_mod.STALE_AFTER + 1
+                asyncio.run(m._check_liveness(when=TestLiveness.MARKET_CLOSED))
+                asyncio.run(m._sync_feeds())
+        assert len(fake_ws_client_factory.built) == 3
+        assert [r.levelname for r in caplog.records if "refused" in r.getMessage()] == ["WARNING"]
+        assert "recovered" not in caplog.text
