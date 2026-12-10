@@ -12,9 +12,9 @@ import type { Candle } from "../../hooks/useTickCache";
  */
 
 /**
- * One frozen point per source object, so an unchanged bar hands the series updater the very point it
- * holds and the updater need not compare it (seriesUpdates.ts). Sound because no producer mutates a bar
- * or study point in place: a changed one is always a new object (tick cache, stream reader, parsers).
+ * One frozen point per source object, so an unchanged bar yields the very same point on every pass. Sound
+ * because no producer mutates a bar or study point in place: a changed one is always a new object (tick
+ * cache, stream reader, parsers).
  */
 export function keptPoints<S extends object, P extends object>(derive: (source: S) => P): (source: S) => Readonly<P> {
   const cache = new WeakMap<S, Readonly<P>>();

@@ -1,4 +1,5 @@
-// Copyright 2026 SecretoftheUniverse.com LLC. SPDX-License-Identifier: BUSL-1.1
+// Copyright 2026 SecretoftheUniverse.com LLC. Licensed under the Business Source License 1.1.
+// SPDX-License-Identifier: BUSL-1.1
 // The card's core:data:stream reader: the host's two msg:custom events in, one immutable view out.
 // Wire: the chart server's /arts_chart_ws (server stream.py), relayed by the host in batches.
 import type { Candle } from "../hooks/useTickCache";
@@ -166,6 +167,7 @@ const STREAM_PARAMS = ["symbol", "interval", "indicators", "macro"];
  */
 export function streamServes(query: Record<string, string>, params: Record<string, string>): boolean {
   if (params.start || params.end) return false;
+  if (query.bar_start === "clock") return false; // the stream's studies are open-anchored; a poll sends bar_start
   const streamed: Record<string, string> = { ...params, symbol: streamSymbol(params) };
   return Object.entries(STUDY_DEFAULTS).every(
     ([key, fallback]) => (query[key] || fallback) === ((STREAM_PARAMS.includes(key) ? streamed[key] : "") || fallback),

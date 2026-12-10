@@ -25,6 +25,7 @@ type ChartSpec = {
   panels: string;
   series: Series[];
   drawings: ChartDrawing[];
+  scales?: ChartCardState["scales"];
 };
 
 /**
@@ -46,6 +47,7 @@ export function buildChartSpec(
     panels,
     series: state.series ?? [],
     drawings: state.drawings ?? [],
+    ...(state.scales && Object.keys(state.scales).length ? { scales: state.scales } : {}),
   };
 }
 
@@ -64,7 +66,7 @@ export function specJson(spec: ChartSpec): string {
 }
 
 // `panes` is no longer a field, but a spec saved by v12.3.x carries it: it is a known key, read as nothing.
-const KEYS = new Set(["symbol", "timeframe", "range", "session", "panels", "series", "studies", "drawings", "panes"]);
+const KEYS = new Set(["symbol", "timeframe", "range", "session", "panels", "series", "studies", "drawings", "scales", "panes"]);
 
 const SERIES_TYPES: readonly SeriesType[] = ["candlestick", "ohlc", "line", "area", "volume", "performance", "study"];
 
@@ -126,6 +128,10 @@ function isDrawing(d: unknown): d is ChartDrawing {
     case "segment": case "fib": return isPoint(d.a) && isPoint(d.b);
     case "ray": return isPoint(d.a) && typeof d.slope === "number";
     case "gann": return isPoint(d.a) && Array.isArray(d.slopes) && d.slopes.length === 3 && d.slopes.every((s) => typeof s === "number");
+    case "channel": case "price-channel": return isPoint(d.a) && isPoint(d.b) && isPoint(d.c);
+    case "hray": case "vray": return isPoint(d.a);
+    case "vline": return typeof d.time === "number" && Number.isFinite(d.time);
+    case "text": case "tag": return isPoint(d.a) && typeof d.text === "string" && d.text.length >= 1 && d.text.length <= 200;
     default: return false;
   }
 }
@@ -202,6 +208,10 @@ export function parseChartSpec(
     const bad = raw.drawings.findIndex((d) => !isDrawing(d));
     if (bad !== -1) return { patch: null, error: `drawings[${bad}] is not a segment, ray, fib or gann` };
   }
+  if (raw.scales !== undefined && !(isRecord(raw.scales) && Object.entries(raw.scales).every(
+    ([k, v]) => /^[1-9]\d*:(left|right)$/.test(k) && (v === "log" || v === "percent")))) {
+    return { patch: null, error: 'scales must map "<panel>:<left|right>" to "log" or "percent"' };
+  }
   const patch: Partial<ChartCardState> & { interval?: string; panels?: string } = {};
   if (typeof raw.timeframe === "string") patch.interval = raw.timeframe;
   // `panels` is a widget PARAMETER, not card state: it rides back on the
@@ -219,5 +229,6 @@ export function parseChartSpec(
   if (raw.session !== undefined) (patch as { session?: string }).session = raw.session as string;
   if (raw.studies !== undefined) (patch as { studies?: unknown[] }).studies = raw.studies as unknown[];
   if (raw.drawings !== undefined) patch.drawings = raw.drawings as ChartDrawing[];
+  if (raw.scales !== undefined) patch.scales = raw.scales as ChartCardState["scales"];
   return { patch, error: null };
 }

@@ -51,10 +51,12 @@ export type ChartBody = {
   provider?: string;
   range?: { from: TimeValue; to: TimeValue };
   session?: NonNullable<ChartCardState["session"]>;
+  barStart?: "open" | "clock";
   series?: ChartSeries[];
   anchors?: TimeValue[];
   levels?: ChartLevel[];
   drawings?: ChartDrawing[];
+  scales?: ChartCardState["scales"];
   panels?: string;
 } & { [F in Flag]?: boolean };
 
@@ -77,6 +79,7 @@ const STYLE_OK: Record<keyof SeriesStyle, (v: unknown) => boolean> = {
   pen: isPen,
   fillPattern: isFillPattern,
   axisValue: (v) => typeof v === "boolean",
+  candle: (v) => v === "hollow",
   outputs: (v) => Array.isArray(v) && v.length <= 16 && v.every((o) => text(o, 64)),
 };
 
@@ -172,10 +175,12 @@ export function bodyFromCard(params: Record<string, string>, state: ChartCardSta
     body.range = { from: stamped(state.range.from, window?.from), to: stamped(state.range.to, window?.to) };
   }
   if (state.session) body.session = state.session;
+  if (state.barStart === "clock") body.barStart = "clock";
   body.series = series.map((s) => entryOf(s, lookup, stamp));
   if (state.anchors?.length) body.anchors = state.anchors.map((a) => stamped(a, stamp?.at(a)));
   if (state.levels?.length) body.levels = state.levels;
   if (state.drawings?.length) body.drawings = state.drawings;
+  if (state.scales && Object.keys(state.scales).length) body.scales = state.scales;
   body.panels = panelsText;
   for (const flag of FLAGS) if (typeof state[flag] === "boolean") body[flag] = state[flag];
   return body;
@@ -212,9 +217,11 @@ export function cardFromBody(body: ChartBody, lookup: Lookup): { state: Partial<
     interval: body.interval,
     range,
     session: body.session,
+    barStart: body.barStart === "clock" ? "clock" : undefined,
     anchors,
     levels: body.levels ?? [],
     drawings: body.drawings ?? [],
+    scales: body.scales,
     series,
     // The deprecated inputs the series were migrated from: dead once `series` is written.
     studies: undefined,

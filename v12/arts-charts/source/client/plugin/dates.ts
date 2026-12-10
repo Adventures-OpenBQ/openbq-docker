@@ -1,4 +1,5 @@
-// Copyright 2026 SecretoftheUniverse.com LLC. SPDX-License-Identifier: BUSL-1.1
+// Copyright 2026 SecretoftheUniverse.com LLC. Licensed under the Business Source License 1.1.
+// SPDX-License-Identifier: BUSL-1.1
 import { CalendarDate, Time, fromDate, getLocalTimeZone, toCalendarDateTime, toZoned, type ZonedDateTime } from "@internationalized/date";
 import type { ArtsChartsHost } from "../src";
 import type { Anchor, AnchorName, Expression, Unit } from "../src/host/dates";

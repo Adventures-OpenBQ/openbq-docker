@@ -3,30 +3,9 @@
 
 import { Fragment } from "react";
 
-import { getHost } from "../../../host";
 
 import type { TickStatus } from "../../../hooks/useTickCache";
 import { formatClock, zoneAbbreviation } from "../../../lib/chart/formats";
-
-/**
- * TradingView's attribution, and where it points.
- *
- * Lightweight Charts is Apache-2.0 and its README asks for the NOTICE text
- * plus "a link to <https://www.tradingview.com/> to the page of your website
- * or mobile application that is available to your users". The on-chart
- * `attributionLogo` is offered as one way that "will satisfy the link
- * requirement" -- a convenience, not the mandated placement. So the credit
- * reads here, in the card's own status line, once per card.
- *
- * The href is the Lightweight Charts product page rather than the site root:
- * it is the thing actually being credited, and it is a tradingview.com URL,
- * so it satisfies the link either way.
- *
- * Text, not their logo mark. Apache-2.0 §6 grants no trademark rights, and
- * `attributionLogo` is TradingView drawing their OWN mark; redrawing it
- * ourselves would be using the trademark outside what they sanctioned.
- */
-const TRADINGVIEW_URL = "https://www.tradingview.com/lightweight-charts/";
 
 const STATE_LABEL: Record<TickStatus, string> = {
   live: "Live",
@@ -189,30 +168,6 @@ export function StatusBar({
           {session === "regular" && exchange !== null ? `regular · ${exchange}` : session === "24hr" ? "24 hours" : "extended hours"}
         </span>}
         <span>{series} series · {tools} tools</span>
-        {/* Unconditional: the licence is about the library that drew the bars,
-            so it does not come and go with the feed's state. */}
-        <span className="chart-status-credit">
-          Rendered by{" "}
-          <a
-            href={TRADINGVIEW_URL}
-            onClick={(event) => {
-              // Same shape as every other external link in the app: a real
-              // href so it reads and copies as a link, but opened through the
-              // opener, because letting the webview follow it would navigate
-              // the running app away to tradingview.com.
-              event.preventDefault();
-              event.stopPropagation();
-              // A plain browser build (the Vercel preview) has no Tauri to
-              // invoke, and this link in particular must not silently do
-              // nothing -- it is the attribution the licence asks for.
-              void getHost().openUrl(TRADINGVIEW_URL).catch(() => {
-                window.open(TRADINGVIEW_URL, "_blank", "noopener,noreferrer");
-              });
-            }}
-          >
-            TradingView
-          </a>
-        </span>
       </span>
     </div>
   );

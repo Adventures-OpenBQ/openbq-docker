@@ -1,4 +1,5 @@
-// Copyright 2026 SecretoftheUniverse.com LLC. SPDX-License-Identifier: BUSL-1.1
+// Copyright 2026 SecretoftheUniverse.com LLC. Licensed under the Business Source License 1.1.
+// SPDX-License-Identifier: BUSL-1.1
 import { Component, useState, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { ArtsChartsRenderer, configureArtsCharts, type ChartCardState } from "../src";

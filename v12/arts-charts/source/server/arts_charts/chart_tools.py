@@ -128,6 +128,8 @@ def ticker_query(body: dict, ticker: str, today: date | None = None,
              "basis": "raw" if body.get("adjusted") is False else "adjusted", "warmup": "auto"}
     if "provider" in body:
         query["provider"] = body["provider"]
+    if body.get("barStart") == "clock":
+        query["bar_start"] = "clock"
     # The card's path (ta/session.regular_only) filters on the same decision.
     if body.get("session") == "regular" and has_regular_session(body["symbol"], interval):
         query["session"] = "regular"

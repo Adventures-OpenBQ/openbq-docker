@@ -25,6 +25,7 @@ def fake_ws_client_factory():
         client.feed = feed
         client.symbols = list(symbols)
         client.data_list = []
+        client.message = None  # the SDK's last raw frame, None until one arrives
         client.running = True
         built.append(client)
         return client

@@ -34,30 +34,30 @@ printed, or embedded.
 removal of the Arts Charts mark. Enquiries are welcome — see `README.md` for
 contact details. Removal without such terms is not permitted by this licence.
 
-## 2. The TradingView attribution logo — what their licence asks
+## 2. The KLineChart and TradingView notices — what their licence asks
 
-Arts Charts renders through **Lightweight Charts™**, © 2023 TradingView, Inc.,
-which is licensed to this project under Apache-2.0 and is **not** covered by
-section 1 above. SecretoftheUniverse.com LLC has no authority over TradingView's
-mark and grants no rights in it.
+Arts Charts renders through **KLineChart** 10.1.1, © 2019 lihu, built with one
+patch (see `THIRD_PARTY_NOTICES.md`). KLineChart carries code derived from
+**Lightweight Charts™**, © 2019 TradingView, Inc. Both are licensed to this
+project under Apache-2.0 and are **not** covered by section 1 above.
+SecretoftheUniverse.com LLC has no authority over TradingView's mark and
+grants no rights in it.
 
-TradingView's own terms, as published with the library, ask that you:
+The Apache-2.0 licence, as published with the library, asks that a
+redistribution:
 
-> add the "attribution notice" from the NOTICE file and a link to
-> <https://www.tradingview.com/> to the page of your website or mobile
-> application that is available to your users
+> include a readable copy of the attribution notices contained
+> within such NOTICE file
 
-and offer the library's `attributionLogo` layout option as one way to satisfy
-the link. That option **defaults to enabled**, and this project keeps it
-enabled (`src/components/renderers/arts-charts/PanelHost.tsx`). The credit
-itself is carried in `THIRD_PARTY_NOTICES.md` and shown in the application
-under **Help ▸ Credits**.
+KLineChart's NOTICE credits KLineChart (© 2019 lihu) and TradingView
+Lightweight Charts (© 2019 TradingView, Inc.). KLineChart draws no attribution
+logo and has no option for one. The credit itself is carried in
+`THIRD_PARTY_NOTICES.md` and shown in the application under **Help ▸ Credits**.
 
-Note what this is and is not. It is a request for attribution and a link on a
-user-reachable page — **not** a watermark requirement, and not a term this
-project can impose, waive, or license on TradingView's behalf. If you want to
-disable the attribution logo, that is a matter between you and TradingView, and
-you should approach them directly.
+Note what this is and is not. It is a request for attribution — **not** a
+watermark requirement, and not a term this project can impose, waive, or license
+on lihu's or TradingView's behalf. If you want to omit those notices, that is a
+matter between you and them, and you should approach them directly.
 
 ## 3. Interpretation
 

@@ -1,7 +1,7 @@
 // Copyright 2026 SecretoftheUniverse.com LLC. Licensed under the Business Source License 1.1.
 // SPDX-License-Identifier: BUSL-1.1
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { intervalLabel, parseIntervalDuration } from "../../../lib/chart/intervalLabel";
+import { intervalLabel, offersClock, parseIntervalDuration } from "../../../lib/chart/intervalLabel";
 
 /**
  * Custom… for the interval (spec 2026-09-25, G8/G9), built on the same shape
@@ -15,16 +15,25 @@ import { intervalLabel, parseIntervalDuration } from "../../../lib/chart/interva
  * opening the box on a `5m` chip shows `5min` and applying unchanged is a
  * round-trip, not a surprise edit.
  */
-export function IntervalPopover({ interval, onApply, onClose }: {
+export function IntervalPopover({ interval, barStart = "open", utcDayMarket = false, onApply, onClose }: {
   interval: string;
-  onApply: (wire: string) => void;
+  /** Where bars start now (bar-fold spec): the card's stored choice. */
+  barStart?: "open" | "clock";
+  /** Crypto, forex or an unclassified symbol: no sessions, so no clock choice. */
+  utcDayMarket?: boolean;
+  /** One argument for the default start; `"clock"` only when it is chosen (and offered). */
+  onApply: (wire: string, barStart?: "clock") => void;
   onClose: () => void;
 }) {
   const [typed, setTyped] = useState(() => intervalLabel(interval));
+  const [chosen, setChosen] = useState(barStart);
   const id = useId();
   const parsed = useMemo(() => parseIntervalDuration(typed), [typed]);
   const valid = !("error" in parsed);
-  const apply = () => { if (valid) { onApply(parsed.wire); onClose(); } };
+  // The choice is offered only for widths that can differ; a hidden control never reports "clock",
+  // so switching from 1h/clock to 15m does not carry a stale clock onto a width that ignores it.
+  const offered = valid && offersClock(parsed.wire, utcDayMarket);
+  const apply = () => { if (valid) { if (offered && chosen === "clock") onApply(parsed.wire, "clock"); else onApply(parsed.wire); onClose(); } };
   const onKey = (event: React.KeyboardEvent) => { if (event.key === "Enter") { event.preventDefault(); apply(); } };
   // The reference's result-card dialog (spec 2026-09-25, J12): a title + prose,
   // a labelled expression field, a computed-interval card, a help line, example
@@ -102,6 +111,13 @@ export function IntervalPopover({ interval, onApply, onClose }: {
         </strong>
         {valid && <code className="chart-interval-result-wire">{parsed.wire}</code>}
       </div>
+      {offered && (
+        <fieldset className="chart-interval-start">
+          <legend>Bars start</legend>
+          <label><input type="radio" name={`${id}-start`} checked={chosen === "open"} onChange={() => setChosen("open")} /> Open</label>
+          <label><input type="radio" name={`${id}-start`} checked={chosen === "clock"} onChange={() => setChosen("clock")} /> Clock</label>
+        </fieldset>
+      )}
       <details className="chart-interval-context">
         <summary>Resolution context &amp; preview limits</summary>
         <p>The interval is sent to the backend as its wire value ({valid ? parsed.wire : "—"}). A duration the tick store cannot bucket is served from the provider or refused; the chart keeps its last bars if the backend declines it.</p>

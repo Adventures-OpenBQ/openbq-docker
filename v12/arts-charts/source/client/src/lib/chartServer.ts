@@ -234,7 +234,7 @@ export async function getSeries(f: ChartsFetch, query: Record<string, string>, s
 }
 
 /** The query parameters `/ta_series_ws` reads (server/arts_charts/router.py). */
-const STUDY_SOCKET_KEYS = ["symbol", "interval", "source", "macro", "indicators", "anchor", "start", "end", "provider", "basis", "session", "warmup"];
+const STUDY_SOCKET_KEYS = ["symbol", "interval", "source", "macro", "indicators", "anchor", "start", "end", "provider", "basis", "session", "warmup", "bar_start"];
 
 /**
  * A live card's study socket on the chart server: `base` (the host's

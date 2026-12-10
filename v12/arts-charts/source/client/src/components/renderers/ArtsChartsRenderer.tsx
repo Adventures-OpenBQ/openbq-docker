@@ -4,22 +4,25 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type MutableRefObject, type ReactNode } from "react";
 import type { Stamp } from "../../lib/chartDocument";
 import {
-  AreaSeries, BarSeries, CandlestickSeries, CrosshairMode, HistogramSeries, LineSeries, LineStyle, LineType,
-} from "lightweight-charts";
-import type { IChartApi, IPriceLine, ISeriesApi, SeriesDefinition, SeriesType as PlotSeriesType } from "lightweight-charts";
+  ART_CANDLES_NAME, ART_PANE_ID, DEFAULT_SHADE_OPACITY, addSeries as addPaneSeries, addTimeBounds, attachBandFill, attachTimeAxis,
+  drawExisting, guideLines, klineStyles, priceAxisLabel, refreshSeries, seatView, setCandleColors, setCandleData,
+  setCandleStyle, setDateWindow, viewOffset,
+  type Chart, type DrawingColors, type Ohlc, type OverlayHandle, type SeriesHandle, type SeriesKind, type SeriesLook, type SeriesPoint,
+  type YAxis,
+} from "../../lib/chart/kline";
 import { configureArtsCharts, getHost, type ArtsChartsHost } from "../../host";
 import { useTickCache, type AvwapSeries, type Candle } from "../../hooks/useTickCache";
 import { chartTickRelay } from "../../lib/chartTickRelay";
 import { useSeriesBars } from "../../hooks/useSeriesBars";
 import { createChartStream, streamServes, streamSymbol } from "../../lib/chartStream";
-import { useStudySeries, type StudyFeed, type StudyPane, type StudyPoint, type StudySeries } from "../../hooks/useStudySeries";
+import { useStudySeries, type StudyFeed, type StudyPane, type StudySeries } from "../../hooks/useStudySeries";
 import { useTaRegistry } from "../../hooks/useTaRegistry";
 import { useChartDocument } from "../../hooks/useChartDocument";
 import { useWatches } from "../../hooks/useWatches";
-import { type FillPattern, isFillPattern, lineStyleOf } from "../../lib/chart/pen";
+import { type FillPattern, isFillPattern, penDash } from "../../lib/chart/pen";
 import { useResolvedTheme } from "../../hooks/useResolvedTheme";
 import { buildWidgetWsUrl, fetchWidgetPath } from "../../lib/dataClient";
-import { distanceTo, gannSlopes, pointsOf, slopeBetween } from "../../lib/chartDrawings";
+import { distanceTo, gannSlopes, slopeBetween } from "../../lib/chartDrawings";
 import { isRecord } from "../../lib/isRecord";
 import { logOnce, reportError } from "../../lib/logger";
 import { saveBinaryFile } from "../../lib/saveTextFile";
@@ -29,7 +32,7 @@ import {
   type ChartFavorite,
 } from "../../lib/chartFavoritesFile";
 import { cardFromLayout, layoutMatches } from "../../lib/chart/layouts";
-import { INTERVAL_WIRE_VALUES } from "../../lib/chart/intervalLabel";
+import { INTERVAL_WIRE_VALUES, offersClock } from "../../lib/chart/intervalLabel";
 import { useChartLayoutsStore } from "../../stores/chartLayoutsStore";
 import type {
   BackendConfig, ChartAddition, ChartCardState, ChartDrawing, ChartLevel, ChartPoint, DashboardCard, ParamGroup, Series,
@@ -45,17 +48,15 @@ import { StudiesStrip } from "./arts-charts/StudiesStrip";
 import { ToolRail, confirmClear, type ChartTool } from "./arts-charts/ToolRail";
 import { Legend, type LegendSink, type LegendStudy, type LegendValues } from "./arts-charts/Legend";
 import { StatusBar } from "./arts-charts/StatusBar";
-import { PanelHost, axisWidth, type PanelApi } from "./arts-charts/PanelHost";
-import { chartTimeLabels, createTimeScaleBehavior } from "../../lib/chartTime";
+import { LEFT_AXIS, PanelHost, axisWidth, type PanelApi } from "./arts-charts/PanelHost";
 import { chartTheme, readChartTokens, withAlpha } from "../../lib/chart/createChartTheme";
-import { formatClock, formatDelta, formatPrice, priceDecimals } from "../../lib/chart/formats";
+import { formatClock, formatDelta, formatPrice, formatVolume, priceDecimals } from "../../lib/chart/formats";
 import { READ_DEADLINE_MS, withDeadline } from "../../lib/deadline";
 import { awaitRetry, backendAnswered } from "../../lib/sharedRetry";
 import { chartSummary } from "../../lib/chart/summary";
 import { buildChartSpec, parseChartSpec, specJson } from "../../lib/chart/chartSpec";
 import { DEFAULT_PANELS_TEXT, edgeMargins, encodePanels, parsePanels, scaleOrder } from "../../lib/chart/panels";
-import { barDay, chipBars, closeData, keptPoints, ohlcData, performanceData, snapToBars, volumeData } from "../../lib/chart/derived";
-import { createSeriesUpdater } from "../../lib/chart/seriesUpdates";
+import { barDay, chipBars, closeData, ohlcData, performanceData, snapToBars, volumeData } from "../../lib/chart/derived";
 import {
   GROUP_PREFIX, MAX_LIST, SERIES_TYPE_LABELS, bareStudyExpr, indicatorsFromSeries, migrateChart, parseSymbolList, pricePanel,
   resolveVersus, seriesFromMacro, seriesLabel, seriesTicker, versusLabel,
@@ -67,9 +68,8 @@ import { sendRaw } from "../../lib/chart/wireAnchor";
 import { paramInstant } from "../../lib/params";
 import { argText, expressionLabel, isBusinessDays, type CatalogEntry } from "../../lib/chart/studyExpression";
 import { anchorResolver, exchangeFor, type AssetClass } from "../../lib/chart/exchangeFor";
-import { attachBandFill, DEFAULT_SHADE_OPACITY } from "../../lib/chart/bandFill";
 import { sessionBars } from "../../lib/chart/sessionFilter";
-import { liveCandles, liveNote, streamOnGrid, volumeNote } from "../../lib/chart/liveBars";
+import { liveCandles, liveNote, reachNote, streamOnGrid, volumeNote } from "../../lib/chart/liveBars";
 import { studySocketUrl } from "../../lib/chartServer";
 import { parseDate } from "@internationalized/date";
 import { answeredCalendar, isOpen } from "../../lib/tradingCalendar";
@@ -80,10 +80,14 @@ import { RANGE_PRESETS, presetFor, resolveInstant, resolveRange } from "../../li
 import { boundLayoutName, effectiveChartState, encodeRange, type ChartEdit } from "../../lib/chart/chartGroups";
 import { barsWindow, firstBarOnOrAfter, weekdaysBefore, wholeDayFrom } from "../../lib/chart/window";
 import { padStart, parseIntervalSeconds, warmupBars } from "../../lib/chart/warmup";
-import { canvasBytes, composePanels, loadMark, shootAt, SNAPSHOT_SCALE, snapshotName } from "../../lib/chart/snapshot";
+import { canvasBytes, composePanels, loadMark, shootAt, SNAPSHOT_SCALE, snapshotName, trimCollapsed, type Rect } from "../../lib/chart/snapshot";
 import { watermarkStyle } from "../../lib/chart/watermark";
 import { outputShown } from "../../lib/chart/outputs";
-import { createAxisLabel } from "../../lib/chart/axisLabel";
+import { candleStyleOf } from "../../lib/chart/candleStyleOf";
+import { scaleOf } from "../../lib/chart/scaleOf";
+import { withScale } from "../../lib/chart/withScale";
+import { handlesOf, isDraggable, lastIndexOfEqual, remapAddedEntry, rewriteDrawingOnDrag, rewriteLevelOnDrag, type DragHandle } from "../../lib/chart/dragEdit";
+import { ScaleControl } from "./arts-charts/ScaleControl";
 
 // The interval buttons come from the widget's own `interval` parameter, so
 // the toolbar follows the manifest (widgets.json) rather than a list kept
@@ -100,8 +104,6 @@ const TOOL_COUNT = 8;
 const EODHD_DISABLED: ChartTool[] = ["anchor"];
 /** A stable empty list: the avwap effect is keyed on the array's identity. */
 const NO_AVWAPS: AvwapSeries[] = [];
-/** A study line's drawn point, one per (immutable) study point: see keptPoints. */
-const studyPoint = keptPoints((point: StudyPoint) => ({ time: point.time, value: point.value as number }));
 /** Ditto, for the rail's `disabled` prop on a local chart. */
 const NO_TOOLS: ChartTool[] = [];
 /** A live card's /series poll: the chart server reuses live-grid's tape for 5 s (step 1 ruling 6). */
@@ -110,8 +112,8 @@ const LIVE_POLL_MS = 5_000;
  * calendar fetch outlives its 2 s answer deadline and is cached when it lands. */
 const CALENDAR_REASK_MS = 10_000;
 /**
- * A chart callback that cannot take the card down (ON-19). lightweight-charts calls its listeners from inside the
- * call that changed the view -- a setData in one of this card's effects -- so a throw in one surfaces in that effect,
+ * A chart callback that cannot take the card down (ON-19). The library calls its listeners from inside the call that
+ * changed the view or the data -- a reload in one of this card's effects -- so a throw in one surfaces in that effect,
  * and an effect's throw unmounts the whole card. Logged once per callback instead.
  */
 function guarded<A extends unknown[]>(what: string, fn: (...args: A) => void): (...args: A) => void {
@@ -128,6 +130,54 @@ function guarded<A extends unknown[]>(what: string, fn: (...args: A) => void): (
 const NARROW_WIDTH = 540;
 /** Below this card height the chrome gives way to the plot (arts-charts.css, data-short). */
 const SHORT_HEIGHT = 480;
+
+/**
+ * One drawn series on one chart. `handle` is null for the chart's primary candlestick, which the extension's
+ * ART_CANDLES draws (one per chart); every other series is an ART_SERIES indicator. `nums` is the per-timestamp (ms)
+ * value the series reads as on the axis and under the crosshair: a candle's close, otherwise its value.
+ */
+type Drawn = {
+  chart: Chart; panel: number; side: "left" | "right"; kind: string; handle: SeriesHandle | null; nums: Map<number, number>;
+  /** The values `place` was last handed; a volume on a log side is handed HIDDEN instead and gets these back after. */
+  full?: Values;
+};
+/** What panel 1's price drawing is, for the levels, a click's y and the drawing tools (18b reads it through `chart`). */
+type PriceRef = {
+  chart: Chart; panel: number; side: "left" | "right";
+  /** The drawn price series' bars (unix seconds): what a Gann click reads its surrounding highs and lows from. */
+  data: readonly { time: number; high?: number; low?: number; value?: number }[];
+};
+/** A series' values on the shared grid, in the library's own time (ms). */
+type Values = { points: Map<number, SeriesPoint>; nums: Map<number, number> };
+const NO_OHLC = new Map<number, Ohlc>();
+/** A volume on a side where log is applied: no bars, no part in the axis range, no tag (owner's ruling after review A5). */
+const HIDDEN: Values = { points: new Map(), nums: new Map() };
+const ms = (time: number): number => time * 1000;
+
+/** `{time, value}` points (unix seconds) as a series' values. A point may carry a bar colour (volume). */
+function valuesOf(data: readonly { time: number; value: number; color?: string }[]): Values {
+  const points = new Map<number, SeriesPoint>();
+  const nums = new Map<number, number>();
+  for (const d of data) {
+    points.set(ms(d.time), d.color === undefined ? { value: d.value } : { value: d.value, color: d.color });
+    nums.set(ms(d.time), d.value);
+  }
+  return { points, nums };
+}
+
+/** OHLC points as a series' values; the close is its axis value. */
+function ohlcValuesOf(data: readonly { time: number; open: number; high: number; low: number; close: number }[]): Values & { ohlc: Map<number, Ohlc> } {
+  const points = new Map<number, SeriesPoint>();
+  const nums = new Map<number, number>();
+  const ohlc = new Map<number, Ohlc>();
+  for (const d of data) {
+    const row = { open: d.open, high: d.high, low: d.low, close: d.close };
+    points.set(ms(d.time), row);
+    ohlc.set(ms(d.time), row);
+    nums.set(ms(d.time), d.close);
+  }
+  return { points, nums, ohlc };
+}
 
 /** The layout a card with no `panels` parameter (and no readable one) draws in. */
 const DEFAULT_PANELS = parsePanels(DEFAULT_PANELS_TEXT).panels;
@@ -155,34 +205,120 @@ const AREA_FILL_OPACITY = 0.15;
  */
 const VOLUME_SCALE_MARGINS = { top: 0.1, bottom: 0 };
 /**
- * lightweight-charts' own price-scale margins, written back when a volume
- * series stops being alone on its side (T6 review, finding 6) -- sharing a
- * scale does not rebuild the chart, so the volume's margins have to be taken
- * off explicitly or the newcomer is squashed into the top 90%.
+ * The margins a scale had before a volume series sat alone on it (fractions of the plot height), written back when a
+ * volume series stops being alone on its side -- sharing a scale does not rebuild the chart (T6 review, finding 6).
  */
 const DEFAULT_SCALE_MARGINS = { top: 0.2, bottom: 0.1 };
 
 /**
- * Every used scale's margins: the volume's own off the floor, the library's otherwise, each raised
- * by `edgeMargins` so a last-value tag or edge tick is never cut by the pane edge (D5/D6).
- * `plots` is each panel's plot height in px (PanelHost onFit); unknown leaves the base margins.
+ * Every used scale's margins: the volume's own off the floor, the usual ones otherwise, each raised by `edgeMargins`
+ * so a last-value tag or edge tick is never cut by the pane edge (D5/D6). `plots` is each panel's plot height in px
+ * (PanelHost onFit); unknown leaves the base margins.
+ *
+ * KLineChart's `gap` is a share of the VALUE range, not of the pane height as the old scale margins were: a margin m of
+ * the height is m / (1 - top - bottom) of the range, so the plot reads the same.
  */
-function applyScaleMargins(apis: PanelApi[], series: Series[], plots: number[]): void {
+/** Per chart and axis, the template and gap `applyScaleMargins` last wrote. */
+const marginsWritten = new WeakMap<Chart, Map<string, string>>();
+function applyScaleMargins(apis: PanelApi[], series: Series[], plots: number[], dragged: WeakMap<Chart, Set<string>>): void {
   const margined = new Set<string>();
   for (const s of series) {
     const api = apis[s.panel - 1];
     const slot = `${s.panel}:${s.side}`;
     if (api === undefined || margined.has(slot)) continue;
     margined.add(slot);
-    const scale = api.chart.priceScale(s.side);
-    // A scale the user dragged (autoScale off) keeps its range where they put it: new margins would move it (ON-2 P5).
-    if (!scale.options().autoScale) continue;
+    const axis = api.axisId(s.side);
+    if (axis === null) continue;
+    // A scale the user dragged keeps the range they gave it (ON-2 P5): its margin was folded into that range.
+    if (dragged.get(api.chart)?.has(axis)) continue;
     const alone = !series.some((other) => other.id !== s.id && other.panel === s.panel && other.side === s.side);
-    scale.applyOptions({
-      scaleMargins: edgeMargins(alone && s.type === "volume" ? VOLUME_SCALE_MARGINS : DEFAULT_SCALE_MARGINS, plots[s.panel - 1]),
-    });
+    const { top, bottom } = edgeMargins(alone && s.type === "volume" ? VOLUME_SCALE_MARGINS : DEFAULT_SCALE_MARGINS, plots[s.panel - 1]);
+    const free = 1 - top - bottom;
+    const gap = { top: Math.min(top / free, 0.99), bottom: Math.min(bottom / free, 0.99) };
+    // An override turns the axis's autoscale back on (undoing a plain drag) and relays the chart: write only a change.
+    // The template name is in the key because a new template rebuilds the axis with the library's default gap.
+    const key = `${api.chart.getYAxes({ paneId: ART_PANE_ID, id: axis })[0]?.name}|${gap.top}|${gap.bottom}`;
+    const written = marginsWritten.get(api.chart) ?? new Map<string, string>();
+    marginsWritten.set(api.chart, written);
+    if (written.get(axis) === key) continue;
+    written.set(axis, key);
+    api.chart.overrideYAxis({ paneId: ART_PANE_ID, id: axis, gap });
   }
 }
+
+/** A chart's plot (the arts pane's main widget) on screen; null before it exists. */
+function plotBox(chart: Chart): DOMRect | null {
+  return chart.getDom(ART_PANE_ID, "main")?.getBoundingClientRect() ?? null;
+}
+
+/** Whether the chart has been laid out (setDateWindow does nothing until it has a plot width). */
+function laidOut(chart: Chart): boolean {
+  return (chart.getSize(ART_PANE_ID, "main")?.width ?? 0) > 0;
+}
+
+/** The price at `row` pixels below the plot's top on `axis` (the pane's own axis when undefined); null when unreadable. */
+function priceAtRow(chart: Chart, axis: string | undefined, row: number): number | null {
+  const [at] = chart.convertFromPixel([{ y: row }], { paneId: ART_PANE_ID, ...(axis === undefined ? {} : { yAxisId: axis }) }) as { value?: number }[];
+  return at?.value !== undefined && Number.isFinite(at.value) ? at.value : null;
+}
+
+/**
+ * What a screen point means inside the plot: the bar under it (unix seconds), the price on `axis`, and its pixel in the
+ * plot. Null outside the plot, past the last bar, or before layout -- the cases the old click carried no time for.
+ */
+function pointAtClient(chart: Chart, axis: string | undefined, clientX: number, clientY: number): { time: number; value: number; x: number; y: number } | null {
+  const box = plotBox(chart);
+  if (box === null) return null;
+  const [x, y] = [clientX - box.left, clientY - box.top];
+  if (x < 0 || y < 0 || x > box.width || y > box.height) return null;
+  const [at] = chart.convertFromPixel([{ x, y }], { paneId: ART_PANE_ID, ...(axis === undefined ? {} : { yAxisId: axis }) }) as { timestamp?: number; value?: number }[];
+  if (at?.timestamp === undefined || at.value === undefined || !Number.isFinite(at.value)) return null;
+  return { time: at.timestamp / 1000, value: at.value, x, y };
+}
+
+/** The first and last bar on screen (unix seconds), or null with no bars. */
+function viewSeconds(chart: Chart): { from: number; to: number } | null {
+  const { from, to } = chart.getVisibleRange();
+  const list = chart.getDataList();
+  const head = list[Math.max(from, 0)];
+  const tail = list[Math.min(to, list.length) - 1];
+  return head === undefined || tail === undefined ? null : { from: head.timestamp / 1000, to: tail.timestamp / 1000 };
+}
+
+/** A price axis's range as it shows now, or null. */
+function axisRange(chart: Chart, axis: string | undefined): { from: number; to: number } | null {
+  const held = chart.getYAxes({ paneId: ART_PANE_ID, ...(axis === undefined ? {} : { id: axis }) })[0];
+  const range = held?.getRange();
+  return range === undefined || !Number.isFinite(range.from) || !Number.isFinite(range.to) ? null : { from: range.from, to: range.to };
+}
+
+/**
+ * Show `axis` over exactly [from, to] and keep it there (autoscale off, as the old scale's setVisibleRange did). The
+ * library widens whatever range an axis reports by the axis's `gap` afterwards, so the range handed over is the one
+ * inside it. Only a linear axis can be held: a log or percent one writes its own range.
+ */
+function holdRange(chart: Chart, axis: string, from: number, to: number, dragged: WeakMap<Chart, Set<string>>): void {
+  const held = chart.getYAxes({ paneId: ART_PANE_ID, id: axis })[0] as (YAxis & { gap?: { top: number; bottom: number } }) | undefined;
+  if (held === undefined || held.name !== "normal") return;
+  const { top = 0, bottom = 0 } = held.gap ?? {};
+  const inner = (to - from) / (1 + top + bottom);
+  const [lo, hi] = [from + inner * bottom, to - inner * top];
+  chart.overrideYAxis({
+    paneId: ART_PANE_ID, id: axis,
+    createRange: ({ defaultRange: d }) => ({ ...d, from: lo, to: hi, range: hi - lo, realFrom: lo, realTo: hi, realRange: hi - lo, displayFrom: lo, displayTo: hi, displayRange: hi - lo }),
+  });
+  const set = dragged.get(chart) ?? new Set<string>();
+  set.add(axis);
+  dragged.set(chart, set);
+}
+
+/** An axis's tick text for a percent series (a performance line) and for volume (K/M): module constants, so the host sees no change. */
+const PERCENT_TICK = (value: number): string => `${value.toFixed(2)}%`;
+const VOLUME_TICK = (value: number): string => formatVolume(value);
+/** A click that moved more than this many pixels was a drag. */
+const CLICK_SLOP = 4;
+/** What an inline text/tag note may hold (the chart/1 document's rule). */
+const NOTE_MAX = 200;
 
 /** A bar time (unix seconds) as an instant, or undefined when there is no bar. */
 function barInstant(time: number | undefined): Date | undefined {
@@ -200,7 +336,9 @@ const HIT_PIXELS = 8;
 // was dropped by the zero-width guard in silence.
 // Measure is a drag too, but the one that records nothing: its release
 // leaves a floating label, not a figure on the card (spec §7.2).
-const DRAG_TOOLS = new Set<ChartTool>(["segment", "ray", "fib", "measure"]);
+const DRAG_TOOLS = new Set<ChartTool>(["segment", "ray", "fib", "measure", "channel", "price-channel"]);
+/** The one-click tools that record a drawing at the click (the others are a drag, or a gesture of their own). */
+const POINT_TOOLS = new Set<ChartTool>(["hray", "vline", "vray"]);
 
 // onPatch is how every change this card makes reaches the dashboard store.
 // onClear (drop the whole `chart` field) stays in the shape WidgetCard
@@ -211,14 +349,6 @@ const UNDO_LIMIT = 100;
 /** `stack` with `entry` pushed on top, trimmed to UNDO_LIMIT. */
 function pushAdded(stack: readonly ChartAddition[] | undefined, entry: ChartAddition): ChartAddition[] {
   return [...(stack ?? []), entry].slice(-UNDO_LIMIT);
-}
-
-/** Where `item` last appears in `list`, matched by value: a patch round-trips
- * through the dashboard store, so the saved figure is an equal copy of the
- * one this session pushed, not the same object. -1 when it is gone. */
-function lastIndexOfEqual(list: readonly unknown[] | undefined, item: unknown): number {
-  const key = JSON.stringify(item);
-  return (list ?? []).map((x) => JSON.stringify(x)).lastIndexOf(key);
 }
 
 /**
@@ -446,7 +576,7 @@ function ChartCard({
    * through and what the drawing tools measure against. Null on a card
    * whose panel 1 draws nothing price-like.
    */
-  const priceSeries = useRef<ISeriesApi<PlotSeriesType> | null>(null);
+  const priceSeries = useRef<PriceRef | null>(null);
   /**
    * The SIDE that price series prices against (T6 review, finding 5). The
    * axis gestures and the legend's decimals all read a price scale by name,
@@ -458,7 +588,7 @@ function ChartCard({
   const priceSide = useRef<"left" | "right">("right");
   const seeded = useRef(false);
   /** The spine's points by time, kept across passes so the series updater need not compare them. */
-  const spinePoints = useRef(new Map<number, Readonly<{ time: number; value: number }>>());
+  const spinePoints = useRef(new Map<number, Readonly<{ timestamp: number }>>());
   // The legend's setter, registered by <Legend> on mount. Called from the
   // crosshair handler and the candle effect; never React state here, for the
   // reason the old DOM write existed: a crosshair move fires per pixel and
@@ -594,12 +724,6 @@ function ChartCard({
   const intervals = declared !== undefined && declared.length > 0 ? declared : [...INTERVAL_WIRE_VALUES];
   // The package's one interval parser (warmup.ts); an unparseable label reads as a minute.
   const intervalSeconds = parseIntervalSeconds(interval) ?? 60;
-  // Whether the time scale weighs its ticks in local time (see
-  // createTimeScaleBehavior): every intraday interval, never daily bars. A
-  // ref, read by the behaviour on each recalculation, so a change of
-  // interval needs no new chart; the fresh bars that follow reweigh.
-  const localWeights = useRef(intervalSeconds < 86400);
-  localWeights.current = intervalSeconds < 86400;
   // The session machinery (slice 4, session addendum §4.4) applies to
   // intraday bars only: a daily bar has no session to be outside of, so the
   // toggle hides, no bar is filtered and the socket is not asked to filter.
@@ -721,8 +845,10 @@ function ChartCard({
   const streamView = useSyncExternalStore(stream.subscribe, stream.read);
   // The host opens the stream with the card's own params and no window: it serves this chart's
   // candles only while the chart shows list:1 at the card's interval over the default window.
+  // An intraday width off the half-hour grid (1h) is on bars, open- or clock-anchored, the epoch-bucketed stream does not draw: it polls.
   const streamMatches = !params.start && !params.end
-    && symbol.toUpperCase() === streamSymbol(params).toUpperCase() && interval === params.interval;
+    && symbol.toUpperCase() === streamSymbol(params).toUpperCase() && interval === params.interval
+    && !(intervalSeconds < 86_400 && !streamOnGrid(intervalSeconds));
   const streamServesCandles = streamView.state === "live" && streamMatches;
   // The stream's candles are drawn only while it is live and has delivered some; otherwise the card
   // polls and draws as on 1.1.0, with no stream note over the polled chart.
@@ -733,8 +859,10 @@ function ChartCard({
   const relayNote = !streamed ? null
     : streamView.truncated ? "Accepted candle window is truncated; earlier composed history is retained"
     : !streamView.complete ? "Accepted trade coverage is incomplete" : null;
+  // Clock bars only where the server folds them (its wants_clock): candles and studies read this one fact, so their bars agree.
+  const clockBars = state.barStart === "clock" && offersClock(interval, exchange === null);
   const cardBars = useSeriesBars({
-    backend, symbol, interval, provider: barsProvider, start, end, enabled: httpBars || liveCard,
+    backend, symbol, interval, provider: barsProvider, start, end, enabled: httpBars || liveCard, barStart: clockBars ? "clock" : undefined,
     ...(liveCard ? { chartsFetch: charts, pollMs: LIVE_POLL_MS, session: sessionMode } : {}),
     // While streaming, the history is asked once per view (pollMs 0), not on a timer.
     ...(streamed ? { pollMs: 0 } : {}),
@@ -761,7 +889,12 @@ function ChartCard({
     () => (liveCard ? liveCandles(cardBars.candles, forming, tick.candles, onGrid) : null),
     [liveCard, cardBars.candles, forming, tick.candles, onGrid],
   );
-  const liveText = liveCard ? liveNote(symbol, cardBars.meta?.live ?? null, cardBars.meta?.liveReason ?? null) : null;
+  // A plugin card not drawing stream candles (the provider refusing the feed, an off-grid width) polls the composed
+  // /series: it says only that live data is unavailable. Its other reasons are not a stream card's, and while it
+  // streams the poll's meta is stale.
+  const feedUnavailable = stream !== IDLE_STREAM && !streamed && cardBars.meta?.live === false && cardBars.meta.liveReason === "unavailable";
+  const liveText = liveCard || feedUnavailable ? liveNote(symbol, cardBars.meta?.live ?? null, cardBars.meta?.liveReason ?? null) : null;
+  const reachText = reachNote(interval, cardBars.meta ?? {}, state.barStart);
   const volumeText = liveCard ? volumeNote(cardBars.meta?.liveVolume ?? null) : null;
   // Regular FILTERS the bars (user ruling 2026-09-24, reversing "dims, never
   // deletes"): every series below is fed only the in-session bars, so the
@@ -938,6 +1071,8 @@ function ChartCard({
     setTokens((prev) => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next));
   }, [theme, chartEpoch]);
   const t = useMemo(() => chartTheme(tokens, theme), [tokens, theme]);
+  // The library's own colours and fonts for the same tokens: PanelHost carries a change onto the live charts.
+  const styles = useMemo(() => klineStyles(tokens), [tokens]);
   // The colour a series gets when neither the user nor the registry named
   // one: the adapter's `drawings.study`.
   const studyFallback = t.drawings.study;
@@ -1044,14 +1179,6 @@ function ChartCard({
     })),
     [panelDefs, series],
   );
-  /**
-   * The time-scale behaviour every panel's chart is built with: the LOCAL
-   * day/month/year tick weighting, reading `localWeights` on each
-   * recalculation so an interval change needs no new chart. One stable
-   * factory, so a rerender is never mistaken for a reason to rebuild.
-   */
-  const timeScaleBehavior = useCallback(() => createTimeScaleBehavior(() => localWeights.current), []);
-
   /**
    * A date expression as unix seconds, on THIS card's calendar and window:
    * a panel's `xs`/`xe` and a performance series' rebase anchor both ask it.
@@ -1223,10 +1350,10 @@ function ChartCard({
     () => new Set(series.filter((s) => s.type !== "study").map((s) => performance.byId.get(s.id)).filter((t): t is string => t !== undefined)),
     [series, performance.byId],
   );
-  const extra0 = useSeriesBars({ backend, symbol: extraSlots[0] ?? "", interval, provider: httpBars ? barsProvider : "kdb", start, end, enabled: barTickers.has(extraSlots[0] ?? "") });
-  const extra1 = useSeriesBars({ backend, symbol: extraSlots[1] ?? "", interval, provider: httpBars ? barsProvider : "kdb", start, end, enabled: barTickers.has(extraSlots[1] ?? "") });
-  const extra2 = useSeriesBars({ backend, symbol: extraSlots[2] ?? "", interval, provider: httpBars ? barsProvider : "kdb", start, end, enabled: barTickers.has(extraSlots[2] ?? "") });
-  const extra3 = useSeriesBars({ backend, symbol: extraSlots[3] ?? "", interval, provider: httpBars ? barsProvider : "kdb", start, end, enabled: barTickers.has(extraSlots[3] ?? "") });
+  const extra0 = useSeriesBars({ backend, symbol: extraSlots[0] ?? "", interval, provider: httpBars ? barsProvider : "kdb", start, end, enabled: barTickers.has(extraSlots[0] ?? ""), barStart: clockBars ? "clock" : undefined });
+  const extra1 = useSeriesBars({ backend, symbol: extraSlots[1] ?? "", interval, provider: httpBars ? barsProvider : "kdb", start, end, enabled: barTickers.has(extraSlots[1] ?? ""), barStart: clockBars ? "clock" : undefined });
+  const extra2 = useSeriesBars({ backend, symbol: extraSlots[2] ?? "", interval, provider: httpBars ? barsProvider : "kdb", start, end, enabled: barTickers.has(extraSlots[2] ?? ""), barStart: clockBars ? "clock" : undefined });
+  const extra3 = useSeriesBars({ backend, symbol: extraSlots[3] ?? "", interval, provider: httpBars ? barsProvider : "kdb", start, end, enabled: barTickers.has(extraSlots[3] ?? ""), barStart: clockBars ? "clock" : undefined });
   const extraBars = useMemo(() => {
     const out = new Map<string, Candle[]>();
     [extra0, extra1, extra2, extra3].forEach((slot, i) => {
@@ -1294,6 +1421,8 @@ function ChartCard({
         ? {}
         : { indicators: indicatorsFromSeries(own, wireResolver, { allowBusinessDays: exchange !== null, source }) }),
       ...(regular ? { session: "regular" } : {}),
+      // Sent only for clock bars, as useSeriesBars sends it: the studies sit on the candles' bars.
+      ...(clockBars ? { bar_start: "clock" } : {}),
       // The PADDED start, whatever the provider (owner, 2026-09-27: "lookback
       // feature not fixed"). It used to ride ONLY in the EODHD branch below,
       // so a local/kdb card whose own `start` parameter was set spread that
@@ -1312,7 +1441,7 @@ function ChartCard({
       // provider its /series is asked for, as on the EODHD plane.
       ...(httpBars || liveStudies ? { provider: barsProvider, start: from, end } : {}),
     }),
-    [params, interval, basis, state.series, state.studies, wireResolver, regular, exchange, source, httpBars, liveStudies, barsProvider, end],
+    [params, interval, basis, state.series, state.studies, clockBars, wireResolver, regular, exchange, source, httpBars, liveStudies, barsProvider, end],
   );
   const studyParams = useMemo(() => studyParamsFor(ownSeries, symbol, studyStart), [studyParamsFor, ownSeries, symbol, studyStart]);
   const studyUrlOf = useCallback(
@@ -1466,7 +1595,7 @@ function ChartCard({
    * 2026-09-25).
    *
    * The panels are separate charts kept on one axis by mirroring a LOGICAL
-   * range -- bar indices (panelSync.ts, setVisibleLogicalRange) -- so they only
+   * range -- bar indices (kline/sync.ts linkCharts, scrollToDataIndex) -- so they only
    * agree where index N is the same instant on all of them. A chart's index
    * space is the UNION of the times its own series hold, and the spine was
    * built from the candles alone: it could ADD the candles' times to a study
@@ -1577,8 +1706,8 @@ function ChartCard({
   // `series`, `t` and `perf` (v12.4.0) ride along for the same reason
   // `panes` does: the legend reads them out of a handler subscribed once
   // per set of charts, and must report the card as it is NOW.
-  const live = useRef({ tool, state, onPatch, onParam, drawingEdge, candles, intervalSeconds, panes, magnet, measure, studies, studiesOn, symbol, series, overlayLabels, t, theme, source, wireResolver, calendar, anchorWindow, clippedTo });
-  live.current = { tool, state, onPatch, onParam, drawingEdge, candles, intervalSeconds, panes, magnet, measure, studies, studiesOn, symbol, series, overlayLabels, t, theme, source, wireResolver, calendar, anchorWindow, clippedTo };
+  const live = useRef({ tool, selected, state, onPatch, onParam, drawingEdge, candles, intervalSeconds, panes, magnet, measure, studies, studiesOn, symbol, series, overlayLabels, t, theme, source, wireResolver, calendar, anchorWindow, clippedTo });
+  live.current = { tool, selected, state, onPatch, onParam, drawingEdge, candles, intervalSeconds, panes, magnet, measure, studies, studiesOn, symbol, series, overlayLabels, t, theme, source, wireResolver, calendar, anchorWindow, clippedTo };
   /**
    * Every chart series this card has drawn, keyed by what it draws:
    * `<series id>` for a card series with one line, `<series id>|<column>`
@@ -1589,41 +1718,58 @@ function ChartCard({
    * candlestick changed to a line is recreated rather than fed the wrong
    * data shape.
    */
-  const drawn = useRef(new Map<string, {
-    api: ISeriesApi<PlotSeriesType>; chart: IChartApi; panel: number; kind: string;
-    write: ReturnType<typeof createSeriesUpdater>;
-  }>());
+  const drawn = useRef(new Map<string, Drawn>());
   /**
    * The crosshair-following axis label attached to each drawn series, keyed
-   * exactly as `drawn` is (lib/chart/axisLabel.ts). One per series, so a
+   * exactly as `drawn` is (lib/chart/kline/axisLabel.ts). One per series, so a
    * banded study has one per output it draws.
    */
-  const labels = useRef(new Map<string, ReturnType<typeof createAxisLabel>>());
+  const labels = useRef(new Map<string, ReturnType<typeof priceAxisLabel>>());
   /** The performance data last drawn, by series id, for the legend's reading. */
   const perf = useRef(new Map<string, { time: number; value: number }[]>());
   // The guide lines (studies addendum §6: RSI's 30/70, MACD's 0) drawn on
   // each own pane's first series, keyed by pane id. Held so the studies
   // effect can take the previous run's down before drawing the next.
-  const guideLines = useRef(new Map<string, { series: ISeriesApi<PlotSeriesType>; lines: IPriceLine[] }>());
+  const guides = useRef(new Map<string, { chart: Chart; axis: string | undefined; lines: ReturnType<typeof guideLines>; on: SeriesHandle }>());
   // Keyed by anchor -- the ISO timestamp the anchor tool persisted, which is
   // also what the tick cache echoes back on every rebuild. The hook
   // republishes `avwaps` on every trade batch, so a series has to be found
   // again by anchor and reused; minting a new one per rebuild would flicker
   // the line several times a second.
-  const avwapLines = useRef(new Map<string, ISeriesApi<"Line">>());
+  const avwapLines = useRef(new Map<string, { chart: Chart; handle: SeriesHandle }>());
   // The band shades (v12.3.1), keyed by the instance's `expr`: one fill
   // primitive per banded study whose `style.shade` is set, attached to the
   // panel its two lines are on. Held so the studies pass can reuse,
   // recolour and release them.
   const bandFills = useRef(new Map<string, {
-    fill: ReturnType<typeof attachBandFill>; panel: number; up: ISeriesApi<PlotSeriesType>; lo: ISeriesApi<PlotSeriesType>;
+    fill: ReturnType<typeof attachBandFill>; panel: number; chart: Chart; up: string; lo: string; look: string; axis: string | undefined;
   }>());
   // The live press-drag, or null. `press` is where the pointer went down (in
   // chart units, not pixels -- the view can scroll under a drag), `preview`
   // is the throwaway line series drawn between it and the pointer. A ref, not
   // state: every pointermove would otherwise re-render the component that
   // holds the chart, which is exactly what the crosshair handler above avoids.
-  const drag = useRef<{ press: ChartPoint; preview: ISeriesApi<"Line"> } | null>(null);
+  // The preview is a kline overlay (a segment in the preview colour) owned through `owned`.
+  const drag = useRef<{ press: ChartPoint; preview: OverlayHandle } | null>(null);
+  /**
+   * Every overlay handle this card made on the charts (drawings, the press-drag preview, a channel baseline) and every
+   * level line, released by whoever ends them or, on a rebuild or unmount, by onPanelsDispose while the charts are
+   * still alive: each holds module state keyed by its chart.
+   */
+  const owned = useRef(new Set<{ remove?: () => void; detach?: () => void }>());
+  const release = useCallback((handle: { remove?: () => void; detach?: () => void }) => {
+    if (owned.current.delete(handle)) { handle.remove?.(); handle.detach?.(); }
+  }, []);
+  /** The y-axes the user dragged, by chart: they keep the range they were given (the seed hands every other one back). */
+  const dragged = useRef(new WeakMap<Chart, Set<string>>());
+  /** A channel's baseline once dragged, until the click that sets its width. */
+  const baseline = useRef<{ kind: "channel" | "price-channel"; a: ChartPoint; b: ChartPoint; preview: OverlayHandle } | null>(null);
+  /** The text/tag note being typed, placed in plot pixels like the measure label. */
+  const [note, setNote] = useState<{ kind: "text" | "tag"; a: ChartPoint; x: number; y: number } | null>(null);
+  /** Why a log scale was refused, for the line under the plot (applyScale's own words). */
+  const [scaleNote, setScaleNote] = useState("");
+  /** The `panel:side` scales log was applied to on the last settle: a volume series on one is handed HIDDEN. */
+  const logSides = useRef(new Set<string>());
 
   // The symbol's name and logo for the header block (spec §4.1), and the asset
   // class the card's exchange comes from. A failed read (an outage, a host that
@@ -1716,29 +1862,29 @@ function ChartCard({
     setChartEpoch((n) => n + 1);
   }, []);
   /**
-   * Before a rebuild, and on unmount -- and while the charts are still
-   * ALIVE: PanelHost calls this before `remove()` precisely so the
-   * primitives this component attached can come off the panes they are on.
-   * The series handles are simply forgotten (the charts take them), but a
-   * primitive is held by its pane, so an undetached one is a leak.
+   * Before a rebuild, and on unmount -- and while the charts are still ALIVE: PanelHost calls this before it disposes
+   * them precisely so everything this component attached can come off. Every handle holds module state keyed by its
+   * chart (the series' values, a band's maps, a tag's overlay, a guide's lines): an undetached one is a leak.
    */
   const onPanelsDispose = useCallback(() => {
     panels.current = [];
-    // The band fills come off their panes first; detachPrimitive after
-    // remove() is what would throw, and the host has not removed anything
-    // yet. (The mark is a DOM element now and owns no pane.)
     for (const held of bandFills.current.values()) held.fill.detach();
+    for (const held of guides.current.values()) held.lines.detach();
+    for (const held of labels.current.values()) held.detach();
+    for (const held of drawn.current.values()) held.handle?.detach();
+    for (const held of avwapLines.current.values()) held.handle.detach();
+    for (const held of [...owned.current]) release(held);
+    drag.current = null;
+    baseline.current = null;
     drawn.current.clear();
-    // The axis labels go with the series the charts take: kept, label() read each as attached and the series drawn
-    // on the new panels never got one (ON-16, live run 8: volume and Performance tags gone after a rebuild).
     labels.current.clear();
-    guideLines.current.clear();
+    guides.current.clear();
     avwapLines.current.clear();
     bandFills.current.clear();
     perf.current.clear();
     priceSeries.current = null;
     priceSide.current = "right";
-  }, []);
+  }, [release]);
 
   // The narrow-card collapse (spec §15 criterion 10) keys on the CARD's
   // width, which only the element itself can report: a media query would
@@ -1786,608 +1932,569 @@ function ChartCard({
   }, [symbol]);
 
   /**
-   * Add, reuse or re-place one drawn thing, and hand back its handle. A
-   * series that moved panel -- or changed type, or changed SIDE, under the
-   * same id -- is a NEW series: a handle belongs to one chart instance and
-   * cannot be carried across them, a candlestick fed line data throws, and
-   * lightweight-charts binds a series to its price scale at CREATION, so an
-   * `applyOptions({ priceScaleId })` leaves the line on the old axis while
-   * the legend, the strip prefix and `usedSides` all say otherwise (T6
-   * review, finding 3 -- which is why `kind` carries the side).
-   *
-   * A callback rather than a local, because the two draw passes below share
-   * the one handle map.
+   * The axis a series draws against on `api`'s chart: the pane's own (right) axis, or the left one, which is made
+   * here when the host has not yet (a chart's left axis is a library axis the host also reserves a gutter with).
+   * Undefined until the pane exists, which leaves the library's default.
    */
+  const axisFor = useCallback((api: PanelApi, side: "left" | "right"): string | undefined => {
+    const known = api.axisId(side);
+    if (known !== null) return known;
+    if (side === "right" || api.chart.getYAxes({ paneId: ART_PANE_ID }).length === 0) return undefined;
+    api.chart.createYAxis({ paneId: ART_PANE_ID, id: LEFT_AXIS, position: "left" });
+    return LEFT_AXIS;
+  }, []);
+
+  /** The shared bar grid (spineTimes, in ms) of the last bar pass: each chart is handed its own array of these. */
+  const gridRef = useRef<{ timestamp: number }[]>([]);
+  /** Candle colours and body style last written to each chart, so a tick does not repaint through chart.resize(). */
+  const candleLook = useRef(new WeakMap<Chart, string>());
+  /** The arts pane exists once a chart holds its candle indicator; every series is added to that pane. */
+  const ensurePane = useCallback((api: PanelApi) => {
+    if (api.chart.getIndicators({ name: ART_CANDLES_NAME, paneId: ART_PANE_ID }).length === 0) setCandleData(api.chart, NO_OHLC, gridRef.current);
+  }, []);
+
+  /** A series' number format on the axis tag: a percent for performance, abbreviated for volume, else the price's decimals. */
+  const tagFormat = useCallback((chart: Chart, type: Series["type"] | "study") => (value: number): string => {
+    if (type === "performance") return `${value.toFixed(2)}%`;
+    if (type === "volume") return formatVolume(value);
+    const range = chart.getYAxes({ paneId: ART_PANE_ID })[0]?.getRange();
+    return formatPrice(value, priceDecimals(range === undefined ? Number.NaN : range.to - range.from));
+  }, []);
+
+  /** Take a drawn series off its chart: its axis tag first, then the indicator. The chart must still be alive. */
+  const removeDrawn = useCallback((key: string) => {
+    labels.current.get(key)?.detach();
+    labels.current.delete(key);
+    drawn.current.get(key)?.handle?.detach();
+    drawn.current.delete(key);
+  }, []);
+
   /**
-   * The axis label for one drawn series: attached when the series wants one,
-   * recoloured when it already has one, and detached when it does not.
+   * The axis label for one drawn series: attached when the series wants one, recoloured when it already has one, and
+   * detached when it does not. Keyed like `drawn`, and the tag is the series' own -- its colour, its formatter, its
+   * values. `axisValue === false` is the study's own opt-out.
    *
-   * Keyed like `drawn`, and attached to the SERIES (not the pane), which is
-   * what makes the label the series' own -- its colour, its formatter, its
-   * points. `axisValue === false` is the study's own opt-out.
+   * Only the pane's own (right) axis carries tags: a library overlay lives on the pane's default axis, so a tag for a
+   * series on the left scale would sit on the wrong strip at the wrong value.
    */
-  const label = useCallback((key: string, api: ISeriesApi<PlotSeriesType>, colour: string, wants: boolean) => {
-    const held = labels.current.get(key);
-    if (!wants) {
-      if (held !== undefined) { api.detachPrimitive(held); labels.current.delete(key); }
+  const label = useCallback((key: string, held: Drawn, colour: string, wants: boolean, type: Series["type"] | "study") => {
+    const had = labels.current.get(key);
+    if (!wants || held.side !== "right") {
+      if (had !== undefined) { had.detach(); labels.current.delete(key); }
       return;
     }
-    if (held !== undefined) { held.setColor(colour); return; }
-    const made = createAxisLabel(colour);
-    api.attachPrimitive(made);
+    if (had !== undefined) { had.setColor(colour); had.setValues(held.nums); return; }
+    const made = priceAxisLabel(held.chart, ART_PANE_ID, colour, tagFormat(held.chart, type));
+    made.setValues(held.nums);
     labels.current.set(key, made);
-  }, []);
+  }, [tagFormat]);
 
-  /** A scrolled-back view by time, held by the price pass the stream's candles left on for the pass they come back on. */
-  const heldView = useRef<{ key: string; from: number; to: number; logical: { from: number; to: number }; toIndex: number } | null>(null);
+  /**
+   * A scrolled-back view by time, held by the price pass the stream's candles left on for the pass they come back on:
+   * the newest bar of the grid it was taken against (unix seconds) and how many bars past it the right edge sat.
+   */
+  const heldView = useRef<{ key: string; time: number; off: number } | null>(null);
   /** The view the price passes started drawing the stream's candles under; null while they draw none. */
   const streamedKey = useRef<string | null>(null);
+  /**
+   * Add, reuse or re-place one drawn series (an ART_SERIES indicator), and hand back its record. A series that moved
+   * panel -- or changed type, or changed SIDE, under the same id -- is a NEW series: an indicator belongs to one chart
+   * and one axis, and a candlestick fed line data draws nothing, so `kind` carries the side (T6 review, finding 3).
+   * Its values are handed over here and drawn by the next refresh of the chart (setCandleData or refreshSeries).
+   *
+   * A callback rather than a local, because the draw passes below share the one record map.
+   */
   const place = useCallback((
-    key: string, api: PanelApi, kind: string,
-    definition: SeriesDefinition<PlotSeriesType>, options: Record<string, unknown>, data: unknown[],
-  ): ISeriesApi<PlotSeriesType> => {
+    key: string, api: PanelApi, side: "left" | "right", kind: string, type: SeriesKind,
+    look: Partial<SeriesLook>, values: Values, touched?: Set<Chart>,
+  ): Drawn => {
     const held = drawn.current.get(key);
-    let line: ISeriesApi<PlotSeriesType>;
-    if (held === undefined || held.panel !== api.index || held.kind !== kind) {
-      // The old series' label goes with it (removeSeries takes its primitives), so the new one is given its own.
-      if (held !== undefined) { held.chart.removeSeries(held.api); labels.current.delete(key); }
-      line = api.chart.addSeries(definition, options as never);
-      const write = createSeriesUpdater(
-        data => line.setData(data as never), point => line.update(point as never),
-      );
-      drawn.current.set(key, { api: line, chart: api.chart, panel: api.index, kind, write });
-    } else {
-      line = held.api;
-      // The look is re-applied rather than diffed: a colour or width
-      // edited, or the catalog landing after the line did.
-      // ponytail: applyOptions on every delta frame for every line.
-      // Upgrade path: remember the last look
-      // per key and skip an unchanged one.
-      line.applyOptions(options as never);
+    if (held !== undefined && (held.panel !== api.index || held.kind !== kind || held.chart !== api.chart)) {
+      // The old series' tag goes with it, so the new one is given its own; the old chart is alive (a rebuild empties
+      // the maps first), so it is taken off it rather than left drawing.
+      removeDrawn(key);
     }
-    drawn.current.get(key)!.write(data);
-    return line;
-  }, []);
+    let record = drawn.current.get(key);
+    const shown = type === "volume" && logSides.current.has(`${api.index}:${side}`) ? HIDDEN : values;
+    if (record === undefined) {
+      ensurePane(api);
+      record = { chart: api.chart, panel: api.index, side, kind, handle: addPaneSeries(api.chart, type, look, axisFor(api, side)), nums: shown.nums, full: values };
+      drawn.current.set(key, record);
+    } else {
+      // The look is re-applied rather than diffed: a colour or width edited, or the catalog landing after the line did.
+      record.handle?.setLook(look);
+      record.nums = shown.nums;
+      record.full = values;
+    }
+    record.handle?.set(shown.points);
+    touched?.add(api.chart);
+    return record;
+  }, [axisFor, ensurePane, removeDrawn]);
 
   /**
-   * One crosshair across the card (spec, Rendering): each panel mirrors the
-   * pointer onto the first series drawn on it, and a panel drawing nothing is
-   * skipped. Read off the handle map rather than assembled inside one pass,
-   * because both passes below contribute to it.
+   * One crosshair across the card (spec, Rendering): each panel puts a follower's horizontal line on the first series
+   * drawn on it, at the hovered bar's own value, and a panel drawing nothing keeps the vertical line alone. Read off
+   * the record map rather than assembled inside one pass, because both passes below contribute to it.
    *
-   * A NON-study beats a study on the same panel whatever the insertion order
-   * (T6 fix round 1 re-review, A): `drawn` keeps a key at the position it was
-   * first inserted at, so deleting panel 1's candlestick and adding an OHLC
-   * as two edits leaves the new key behind an overlay study's -- and the
-   * panel would hang its crosshair on the study's line instead of the price.
+   * A NON-study beats a study on the same panel whatever the insertion order (T6 fix round 1 re-review, A): the map
+   * keeps a key at the position it was first inserted at, so deleting panel 1's candlestick and adding an OHLC as two
+   * edits leaves the new key behind an overlay study's.
    */
   const syncCrosshairSeries = useCallback(() => {
-    const first = new Map<number, { api: ISeriesApi<PlotSeriesType>; study: boolean }>();
+    const first = new Map<number, { held: Drawn; study: boolean }>();
     for (const held of drawn.current.values()) {
-      // The spine draws nothing and prices nothing: a panel with only a
-      // spine is a panel drawing nothing, and is skipped.
-      if (held.kind === "spine") continue;
       const study = held.kind.startsWith("study");
       const have = first.get(held.panel);
-      if (have === undefined || (have.study && !study)) first.set(held.panel, { api: held.api, study });
+      if (have === undefined || (have.study && !study)) first.set(held.panel, { held, study });
     }
-    for (const api of panels.current) api.setCrosshairSeries(first.get(api.index)?.api ?? null);
+    for (const api of panels.current) {
+      const held = first.get(api.index)?.held;
+      api.setCrosshairSeries(held === undefined ? null : (timestamp) => held.nums.get(timestamp) ?? null);
+    }
   }, []);
 
   /**
-   * What a pass owes the host once it has changed what a scale autoscales to
-   * (a setData, a series added or taken away): each panel's `xs`/`xe`
-   * sub-window, then the `ymin`/`ymax` links. `applyLinks` is host-wide, so
-   * once is enough.
+   * What a pass owes the host once it has changed what a scale autoscales to (a new grid, a series added or taken
+   * away): each panel's `xs`/`xe` sub-window, the scales (a value at or below zero arriving after log was applied
+   * would otherwise give NaN), then the `ymin`/`ymax` links. The last two are host-wide, so once is enough.
    */
   const settlePanels = useCallback(() => {
     for (const api of panels.current) api.applyWindow();
+    const applied = panels.current[0]?.applyScales() ?? [];
     panels.current[0]?.applyLinks();
+    // A volume grows off 0, which log cannot place: hidden while its side is log, handed its values back after.
+    const logNow = new Set(applied.filter((a) => a.applied === "log").map((a) => `${a.panel}:${a.side}`));
+    const hidden = new Set<string>();
+    for (const [key, held] of drawn.current) {
+      if (!held.kind.startsWith("volume|") || held.full === undefined) continue;
+      const at = `${held.panel}:${held.side}`;
+      if (logNow.has(at)) hidden.add(at);
+      if (logNow.has(at) === logSides.current.has(at)) continue;
+      const shown = logNow.has(at) ? HIDDEN : held.full;
+      held.nums = shown.nums;
+      held.handle?.set(shown.points);
+      labels.current.get(key)?.setValues(shown.nums);
+      refreshSeries(held.chart);
+    }
+    logSides.current = logNow;
+    // A log scale the values cannot take stays linear, and the card says so; so does a volume log hides.
+    setScaleNote([
+      ...applied.flatMap((a) => (a.refused === undefined ? [] : [`P${a.panel} ${a.side}: ${a.refused}`])),
+      ...[...hidden].map((at) => `P${at.replace(":", " ")}: Volume is hidden on a log scale.`),
+    ].join(" "));
   }, []);
 
   /**
-   * The series the card draws out of BARS (v12.4.0): the price drawing, the
-   * volume and every performance line, each on the panel and side its series
-   * names. Keyed on the bars, so a live tick redraws exactly these -- the
-   * studies, their guides and the band fills are the pass below, keyed on the
-   * socket's frames instead (T6 review, finding 4: as one pass, a kdb card
-   * republishing candles per trade batch re-`setData`'d every study column
-   * and tore down and rebuilt every guide several times a second).
+   * A panel's scale on a side, for the host's `applyScales`: the card's own choice (`scales`, absent = linear) and the
+   * value of the scale's first series at a bar, which log reads to refuse a value at or below zero and percent takes
+   * its base from. Read off the live card and the record map, so it is never stale.
+   */
+  const scaleFor = useCallback((panel: number, side: "left" | "right") => {
+    const on = [...drawn.current].filter(([, held]) => held.panel === panel && held.side === side);
+    const first = on[0]?.[1];
+    const mode = scaleOf(live.current.state, panel, side);
+    const volumes = new Set(live.current.series.filter((s) => s.type === "volume").map((s) => s.id));
+    return {
+      mode,
+      valueAt: (index: number) => {
+        const at = gridRef.current[index]?.timestamp;
+        if (at === undefined) return undefined;
+        if (mode !== "log") return first?.nums.get(at);
+        // Log is refused on any series of the scale at or below zero, bar a volume: that is hidden while log is applied.
+        let low: number | undefined;
+        for (const [key, held] of on) {
+          const v = volumes.has(key) ? undefined : held.nums.get(at);
+          if (v !== undefined) low = Math.min(low ?? Infinity, v);
+        }
+        return low;
+      },
+    };
+  }, []);
+
+  /**
+   * The series the card draws out of BARS (v12.4.0): the price drawing, the volume and every performance line, each on
+   * the panel and side its series names, all on the one shared grid. Keyed on the bars, so a live tick redraws exactly
+   * these -- the studies, their guides and the band fills are the pass below, keyed on the socket's frames instead (T6
+   * review, finding 4).
    *
-   * ponytail: this runs TWICE per rebuild -- once on the commit that made
-   * the new charts (the host's effect and its onReady run before this one,
-   * so `panels.current` is already fresh) and once when `chartEpoch` lands.
-   * The pass is idempotent (`place` reuses every handle), so the cost is one
-   * extra setData per series per rebuild -- a theme flip or a panels edit,
-   * not a frame. Upgrade path: remember the handle set this pass drew for
-   * and skip a repeat, if a very wide card ever makes the flip visible.
+   * A chart's FIRST candlestick is drawn by the extension's ART_CANDLES (setCandleData also hands the chart its grid);
+   * any further candlestick, and every other type, is an ART_SERIES indicator. Each pass hands every chart a fresh
+   * array of the grid (setCandleData copies it), reusing a bar object per instant but never the newest one: bars are
+   * never edited after they are handed over.
+   *
+   * ponytail: this runs TWICE per rebuild -- once on the commit that made the new charts and once when `chartEpoch`
+   * lands. The pass is idempotent (`place` reuses every handle), so the cost is one extra refresh per chart per
+   * rebuild -- a theme flip or a panels edit, not a frame. Each pass also rebuilds every series' value map (O(bars)
+   * per tick); the held result arrays recompute from them in place. Upgrade path: update the maps incrementally.
    */
   useEffect(() => {
     const apis = panels.current;
     if (apis.length === 0) return;
-    // lightweight-charts holds the view in bars from the newest bar, so the bars the poll lacks while the
-    // stream is down move a scrolled-back view in time. Held by time ONCE, on the pass the stream's candles
-    // leave on and before it writes anything; put back once, on a pass they are back on and cover it (below),
-    // on panel 1 (the host mirrors the rest). A view at the newest bar is the library's to follow; another
-    // view or a reseeded chart is the fit's; the user's own pan or zoom (a wheel or press on the chart) drops it.
-    const scale = apis[0].chart.timeScale();
+    // The view is kept in bars from the newest bar, so the bars the poll lacks while the stream is down move a
+    // scrolled-back view in time. Held by time ONCE, on the pass the stream's candles leave on and before it writes
+    // anything; put back once, on a pass they are back on and cover it (below), on every panel. A view at the newest
+    // bar is the library's to follow; another view or a reseeded chart is the fit's; the user's own pan or zoom (a
+    // wheel or press on the chart) drops it.
     if (heldView.current !== null && (!seeded.current || heldView.current.key !== viewKey)) heldView.current = null;
-    // Only a stream that started under this view: after a params change the old socket's candles are drawn
-    // under the new view until the host drops it, and the view they leave is the old interval's.
+    // Only a stream that started under this view: after a params change the old socket's candles are drawn under the
+    // new view until the host drops it, and the view they leave is the old interval's.
     if (streamedKey.current === viewKey && !streamed && seeded.current) {
-      const logical = scale.getVisibleLogicalRange();
       // The spine still holds the last pass's bars, and the newest of them is the base the view hangs off.
-      // Scrolled back by the library's own rule for following: its strict range rounds the edge up, so a
-      // view a fraction of a bar short of the newest bar (as a wheel zoom leaves it) is at the live edge.
-      const range = logical !== null && Math.ceil(logical.to) < spinePoints.current.size - 1 ? scale.getVisibleRange() : null;
-      heldView.current = range === null || logical === null ? null : {
-        key: viewKey, from: range.from as number, to: range.to as number,
-        // Its bar times start at the first bar, so the margin and spacing are kept by its logical range (ON-8 D4).
-        logical: { from: logical.from, to: logical.to }, toIndex: [...spinePoints.current.keys()].indexOf(range.to as number),
-      };
+      const off = viewOffset(apis[0].chart);
+      const newest = [...spinePoints.current.keys()].at(-1);
+      heldView.current = off === null || newest === undefined || off >= -1 ? null : { key: viewKey, time: newest, off };
     }
     if (!streamed) streamedKey.current = null;
     else if (streamedKey.current === null) streamedKey.current = viewKey;
     const wanted = new Set<string>();
-    let price: ISeriesApi<PlotSeriesType> | null = null;
-    let priceOn: "left" | "right" = "right";
-    /** `place`, recording the key as one this pass still wants. */
-    const draw = (
-      key: string, api: PanelApi, kind: string,
-      definition: SeriesDefinition<PlotSeriesType>, options: Record<string, unknown>, data: unknown[],
-    ): ISeriesApi<PlotSeriesType> => {
-      wanted.add(key);
-      return place(key, api, kind, definition, options, data);
-    };
+    const touched = new Set<Chart>();
+    /** Each chart's primary candlestick: the series ART_CANDLES draws, with its OHLC by time. */
+    const primaries = new Map<Chart, { series: Series; side: "left" | "right"; ohlc: Map<number, Ohlc> }>();
+    let price: PriceRef | null = null;
 
-    // A series' own colour, or the adapter's when it carries none: the
-    // migration writes "" for the types the THEME colours (candles, OHLC
-    // bars, volume), and a line the user never recoloured takes the study
-    // colour, as a study does.
+    // A series' own colour, or the adapter's when it carries none: the migration writes "" for the types the THEME
+    // colours (candles, OHLC bars, volume), and a line the user never recoloured takes the study colour, as a study does.
     const colourOf = (s: Series): string => (s.color === "" ? t.drawings.study : s.color);
     const widthOf = (s: Series) => (s.style?.width ?? 1) as 1 | 2 | 3 | 4;
     // A price series has no registry default to fall back on: absent is solid.
-    const penOf = (s: Series) => lineStyleOf(s.style?.pen);
-    // Which of the panel's two scales a series prices against. The host
-    // reads the scale itself for a `ymin=P<n>` link (getVisibleRange), so a
-    // series owes it nothing beyond being on the scale.
-    const onScale = (side: "left" | "right") => ({ priceScaleId: side });
-    /**
-     * The axis label and the dotted horizontal, for the series drawn here.
-     *
-     * `lastValueVisible` is the series' own value on the price axis, filled by
-     * the library with that series' colour -- the same control the study pass
-     * below reads, and the same `axisValue` choice, so a line and a study
-     * answer to one rule rather than two (owner, 2026-09-27: these were still
-     * bare while studies had labels).
-     *
-     * Candlesticks and OHLC bars are NOT drawn through this: they take the
-     * library's defaults, so the price has carried both a label and its dotted
-     * horizontal all along. Only the four below ever suppressed them.
-     *
-     * `priceLineVisible` stays off regardless. That is the dotted line across
-     * the whole panel, not the axis label, and one of those (the price's) is
-     * all a panel should carry.
-     */
-    const annotation = () => ({
-      // OFF, always: the axis label is the `axisLabel` primitive now, which
-      // follows the crosshair where the library's own reads the last VISIBLE
-      // bar. Leaving both on would put two labels per series on the axis
-      // while hovering -- six on a card with a band and a MACD.
-      lastValueVisible: false,
-      priceLineVisible: false,
-    });
+    const dashOf = (s: Series) => penDash(s.style?.pen).dashedValue;
+    const colours = { up: tokens["--up"], down: tokens["--down"] };
 
-    // The spine (user ruling 2026-09-24, the grid marks that did not line
-    // up): the panels are kept on one time axis by mirroring a LOGICAL
-    // range -- bar indices -- so they only agree where bar N is the same
-    // instant on every panel. A panel holding only a study was not: its
-    // scale was built from the study's own points, warm-up dropped, so its
-    // bar 0 was panel 1's bar 14 and every grid line sat a warm-up to the
-    // right. Every panel now carries the card's bar TIMES on a hidden overlay
-    // series -- nothing drawn, nothing priced, but every time on the scale --
-    // so every panel's index space is the candles'. A VALUE at each time, not
-    // whitespace (live check 2026-12-05): the library holds a view from the
-    // last bar that is not whitespace, so a panel whose study went away for a
-    // stream restart was left all whitespace, its view pinned to its first
-    // bar, and the mirror carried that onto every panel.
-    // Set BEFORE the series below, so every pass ends on real data: re-setting
-    // the spine, when it was whitespace, after a series refilled from empty
-    // (bars that were still loading) left lightweight-charts 5.0.8's time
-    // scale with no visible range, and the panel painted nothing until a
-    // later pass (hand check 2026-11-14).
-    const keptSpine = new Map<number, Readonly<{ time: number; value: number }>>();
-    const spine = spineTimes.map((time) => {
-      const point = spinePoints.current.get(time) ?? Object.freeze({ time, value: 0 });
-      keptSpine.set(time, point);
-      return point;
+    // The grid (spineTimes, in ms), the same on every panel (user ruling 2026-09-24): bar N is the same instant
+    // everywhere, so the panels agree wherever the view is mirrored by bar. A time any series holds is on it, clamped
+    // to the candles' span (see spineTimes). An item is an object holding its timestamp and nothing else; one per
+    // instant is kept, the newest bar's is new each pass.
+    const kept = new Map<number, Readonly<{ timestamp: number }>>();
+    const grid = spineTimes.map((time, i) => {
+      const bar = (i < spineTimes.length - 1 ? spinePoints.current.get(time) : undefined) ?? Object.freeze({ timestamp: ms(time) });
+      kept.set(time, bar);
+      return bar;
     });
-    spinePoints.current = keptSpine;
-    for (const api of apis) {
-      draw(`spine|${api.index}`, api, "spine", LineSeries, {
-        visible: false, priceScaleId: "", lastValueVisible: false, priceLineVisible: false,
-        crosshairMarkerVisible: false, autoscaleInfoProvider: () => null,
-        // The union, not `candles`: see spineTimes. Every panel gets the same
-        // set, so bar N is the same instant everywhere and the logical-range
-        // mirror lands them on top of each other.
-      }, spine);
-    }
+    spinePoints.current = kept;
+    gridRef.current = grid as { timestamp: number }[];
+    for (const api of apis) ensurePane(api);
 
     for (const s of series) {
       const api = apis[s.panel - 1];
-      // A series naming a panel the text does not have draws nothing. The
-      // palette only offers panels that exist, so this is a hand-typed
-      // `panels` that lost a row -- and an invisible series is a better
-      // answer than one silently moved somewhere it was not put.
+      // A series naming a panel the text does not have draws nothing. The palette only offers panels that exist, so
+      // this is a hand-typed `panels` that lost a row -- and an invisible series is a better answer than one silently
+      // moved somewhere it was not put.
       if (api === undefined) continue;
       if (s.type === "study") continue; // from the socket, below
-      // Every bar series draws off its resolved ticker's bars (spec 2026-11-13 §2): the card's
-      // own for list:1, an extra-bars slot otherwise; unresolved (the chip says why), nothing.
+      // Every bar series draws off its resolved ticker's bars (spec 2026-11-13 §2): the card's own for list:1, an
+      // extra-bars slot otherwise; unresolved (the chip says why), nothing.
       const ticker = performance.byId.get(s.id);
       if (ticker === undefined) continue;
       const bars = ticker === symbol ? candles : extraBars.get(ticker) ?? [];
       const colour = colourOf(s);
-      // The side is part of the identity (finding 3): a series whose side
-      // flipped has to be recreated on the other scale, not re-optioned.
-      const kind = `${s.type}|${s.side}`;
-      let line: ISeriesApi<PlotSeriesType> | null = null;
+      // The side is part of the identity (finding 3): a series whose side flipped has to be recreated on the other
+      // scale, not re-optioned.
+      let kind = `${s.type}|${s.side}`;
+      let line: Drawn | null = null;
       if (s.type === "candlestick") {
-        line = draw(s.id, api, kind, CandlestickSeries, { ...t.candles, ...onScale(s.side) }, ohlcData(bars));
+        const data = ohlcValuesOf(ohlcData(bars));
+        if (!primaries.has(api.chart)) {
+          primaries.set(api.chart, { series: s, side: s.side, ohlc: data.ohlc });
+          wanted.add(s.id);
+          // Not an indicator of its own: ART_CANDLES draws it, and the record only carries its values and place.
+          kind = `${kind}|primary`;
+          const held = drawn.current.get(s.id);
+          if (held !== undefined && (held.panel !== api.index || held.kind !== kind || held.chart !== api.chart)) removeDrawn(s.id);
+          line = { chart: api.chart, panel: api.index, side: s.side, kind, handle: null, nums: data.nums };
+          drawn.current.set(s.id, line);
+        } else {
+          wanted.add(s.id);
+          line = place(s.id, api, s.side, kind, "candle", { up: colours.up, down: colours.down, hollow: candleStyleOf(s) === "hollow" }, data, touched);
+        }
       } else if (s.type === "ohlc") {
-        // Black-and-white bars (spec, Series): both directions the text
-        // colour, thin, so the open and close ticks read as the reading and
-        // the colour says nothing at all.
-        line = draw(s.id, api, kind, BarSeries, {
-          thinBars: true, upColor: t.bars, downColor: t.bars, ...onScale(s.side),
-        }, ohlcData(bars));
+        // Black-and-white bars (spec, Series): both directions the text colour, thin, so the open and close ticks read
+        // as the reading and the colour says nothing at all.
+        wanted.add(s.id);
+        line = place(s.id, api, s.side, kind, "ohlc", { color: t.bars }, ohlcValuesOf(ohlcData(bars)), touched);
       } else if (s.type === "line") {
-        line = draw(s.id, api, kind, LineSeries, {
-          color: colour, lineWidth: widthOf(s), lineStyle: penOf(s), ...onScale(s.side), ...annotation(),
-        }, closeData(bars));
+        wanted.add(s.id);
+        line = place(s.id, api, s.side, kind, "line", { color: colour, width: widthOf(s), dash: dashOf(s) }, valuesOf(closeData(bars)), touched);
       } else if (s.type === "area") {
-        line = draw(s.id, api, kind, AreaSeries, {
-          lineColor: colour, lineStyle: penOf(s),
-          topColor: withAlpha(colour, s.style?.fillOpacity ?? AREA_FILL_OPACITY),
-          // Fading to nothing at the baseline, so the fill reads as a wash
-          // under the line rather than a block behind it.
-          bottomColor: withAlpha(colour, 0),
-          ...onScale(s.side), ...annotation(),
-        }, closeData(bars));
+        wanted.add(s.id);
+        line = place(s.id, api, s.side, kind, "area", {
+          color: colour, width: 3, dash: dashOf(s), // 3: the old chart's area line
+          fillTop: withAlpha(colour, s.style?.fillOpacity ?? AREA_FILL_OPACITY),
+          // Fading to nothing at the baseline, so the fill reads as a wash under the line rather than a block behind it.
+          fillBottom: withAlpha(colour, 0),
+        }, valuesOf(closeData(bars)), touched);
       } else if (s.type === "volume") {
-        line = draw(s.id, api, kind, HistogramSeries, {
-          priceFormat: { type: "volume" }, color: t.volume.up, ...onScale(s.side), ...annotation(),
-          // Tinted per bar to its own direction at under half opacity
-          // (spec §8.3), so the auction's shape reads without competing
-          // with price.
-        }, volumeData(bars, t.volume.up, t.volume.down));
+        // Tinted per bar to its own direction at under half opacity (spec §8.3), so the auction's shape reads without
+        // competing with price.
+        wanted.add(s.id);
+        line = place(s.id, api, s.side, kind, "volume", { color: t.volume.up }, valuesOf(volumeData(bars, t.volume.up, t.volume.down)), touched);
       } else if (s.type === "performance") {
-        // Left off entirely when its symbol or its anchor does not resolve
-        // -- the chip carries the reason (see `performance` above), which is
-        // the same reading an unresolvable study anchor gets.
+        // Left off entirely when its symbol or its anchor does not resolve -- the chip carries the reason (see
+        // `performance` above), which is the same reading an unresolvable study anchor gets.
         const anchorAt = s.anchor === undefined ? null : resolveWindowed(s.anchor);
         if (anchorAt === null) continue;
         const data = performanceData(bars, anchorAt, intervalSeconds, zone);
         perf.current.set(s.id, data);
-        line = draw(s.id, api, kind, LineSeries, {
-          color: colour, lineWidth: widthOf(s), lineStyle: penOf(s),
-          // Percent of the rebase, not a price: the axis says so.
-          priceFormat: { type: "percent" },
-          // A line of one point (its base is the newest bar) draws as a few-pixel dash: show the point (ON-16).
-          pointMarkersVisible: data.length === 1,
-          ...onScale(s.side), ...annotation(),
-        }, data);
+        wanted.add(s.id);
+        // A line of one point (its base is the newest bar) draws as a few-pixel dash: show the point (ON-16).
+        line = place(s.id, api, s.side, kind, "line", { color: colour, width: widthOf(s), dash: dashOf(s), points: data.length === 1 }, valuesOf(data), touched);
       }
-      // The series' own value on the axis, following the crosshair. Candles
-      // and OHLC bars keep the library's label instead: they never went
-      // through `annotation`, their "colour" is a direction rather than one
-      // pen, and the price's label is the one label a panel has always had.
-      if (line !== null && s.type !== "candlestick" && s.type !== "ohlc") {
-        label(s.id, line, colourOf(s), s.style?.axisValue !== false);
+      // The series' own value on the axis, following the crosshair. Candles take the newest bar's direction colour and
+      // OHLC bars the bar colour: the price's tag is the one label a panel has always had.
+      if (line !== null) {
+        const newest = bars[bars.length - 1];
+        const tag = s.type === "candlestick" ? (newest !== undefined && newest.close < newest.open ? colours.down : colours.up)
+          : s.type === "ohlc" ? t.bars : colourOf(s);
+        label(s.id, line, tag, s.style?.axisValue !== false, s.type);
       }
       // An overlay reads in the legend as a performance line does, off the data drawn for it.
       if (s.type !== "performance") {
         if (ticker === symbol) perf.current.delete(s.id);
         else perf.current.set(s.id, s.type === "volume" ? bars.map((b) => ({ time: b.time, value: b.volume })) : closeData(bars));
       }
-      // Panel 1's price drawing is what the levels hang off, what a click's
-      // y is read through and what the drawing tools measure against. The
-      // volume is not one of those, even in panel 1. Its SIDE is remembered
-      // beside it (finding 5): every axis gesture and the legend's decimals
-      // address a scale by name, and this one is not always the right.
+      // Panel 1's price drawing is what the levels hang off, what a click's y is read through and what the drawing
+      // tools measure against. The volume is not one of those, even in panel 1. Its SIDE is remembered beside it
+      // (finding 5): every axis gesture and the legend's decimals address a scale by name, and this one is not always
+      // the right.
       if (line !== null && api.index === 1 && price === null && s.type !== "volume") {
-        price = line;
-        priceOn = s.side;
+        const data = s.type === "candlestick" || s.type === "ohlc" ? ohlcData(bars)
+          : s.type === "performance" ? perf.current.get(s.id) ?? [] : closeData(bars);
+        price = { chart: api.chart, panel: 1, side: s.side, data };
       }
     }
 
-    // Volume bars grow off the floor of their scale. Only where nothing else
-    // shares that scale, though: a volume series dropped into the price panel
-    // must not squash the candles into the top 90%. Written for EVERY used
-    // side rather than from inside the volume branch (T6 fix round 1
-    // re-review, B): adding or removing a series rebuilds no chart, so a side
-    // the volume has LEFT would keep the volume's margins and squash whatever
-    // took its place until the next rebuild.
-    applyScaleMargins(apis, series, panelPlotsRef.current);
-
-    // Whatever this pass did not want is off the card: a series deleted, a
-    // performance line whose group stopped resolving, one moved to a panel
-    // the text no longer has. Only the keys THIS pass owns -- the study
-    // lines belong to the pass below and are recognised by their kind.
-    for (const [key, held] of drawn.current) {
+    // Whatever this pass did not want is off the card: a series deleted, a performance line whose group stopped
+    // resolving, one moved to a panel the text no longer has. Only the keys THIS pass owns -- the study lines belong
+    // to the pass below and are recognised by their kind.
+    for (const [key, held] of [...drawn.current]) {
       if (held.kind.startsWith("study") || wanted.has(key)) continue;
-      // The label goes with the series. Not detached first: removeSeries
-      // takes its primitives with it, and detaching from a removed series
-      // throws.
-      labels.current.delete(key);
-      held.chart.removeSeries(held.api);
-      drawn.current.delete(key);
+      if (held.handle !== null) touched.add(held.chart);
+      removeDrawn(key);
     }
-    // The performance readings of series that are gone go with them, so the
-    // legend cannot report a line that is no longer drawn.
+    // The performance readings of series that are gone go with them, so the legend cannot report a line that is no longer drawn.
     for (const id of perf.current.keys()) {
       if (!wanted.has(id)) perf.current.delete(id);
     }
 
+    // Each chart's grid and primary candlestick last: setCandleData is the one reload that recomputes and repaints
+    // every indicator on the chart, the series just handed their values included.
+    for (const api of apis) {
+      const primary = primaries.get(api.chart);
+      const look = primary === undefined ? "" : `${candleStyleOf(primary.series)}|${colours.up}|${colours.down}`;
+      if (candleLook.current.get(api.chart) !== look) {
+        candleLook.current.set(api.chart, look);
+        setCandleColors(api.chart, colours);
+        setCandleStyle(api.chart, primary === undefined ? "filled" : candleStyleOf(primary.series));
+      }
+      setCandleData(api.chart, primary?.ohlc ?? NO_OHLC, grid as { timestamp: number }[]);
+      if (primary !== undefined) {
+        const axis = axisFor(api, primary.side);
+        const now = api.chart.getIndicators({ name: ART_CANDLES_NAME, paneId: ART_PANE_ID })[0];
+        if (axis !== undefined && now !== undefined && now.yAxisId !== axis) {
+          api.chart.overrideIndicator({ name: ART_CANDLES_NAME, paneId: ART_PANE_ID, yAxisId: axis });
+        }
+      }
+    }
+
+    // A scale whose series all share a unit reads in it on the axis: a percent for performance lines, K/M for volume.
+    for (const api of apis) {
+      for (const side of ["left", "right"] as const) {
+        const types = new Set(series.filter((s) => s.panel === api.index && s.side === side).map((s) => s.type));
+        api.tickFormat(side, types.size === 1 && types.has("performance") ? PERCENT_TICK : types.size === 1 && types.has("volume") ? VOLUME_TICK : null);
+      }
+    }
+
+    // Volume bars grow off the floor of their scale. Only where nothing else shares that scale, though: a volume series
+    // dropped into the price panel must not squash the candles into the top 90%. Written for EVERY used side rather
+    // than from inside the volume branch (T6 fix round 1 re-review, B): adding or removing a series rebuilds no chart,
+    // so a side the volume has LEFT would keep the volume's margins until the next rebuild.
+    applyScaleMargins(apis, series, panelPlotsRef.current, dragged.current);
+
     syncCrosshairSeries();
     settlePanels();
     const held = heldView.current, first = spineTimes[0], last = spineTimes.at(-1);
-    if (held !== null && streamed && first !== undefined && last !== undefined && first <= held.from && held.to <= last) {
-      // Shifted by however far its last bar moved; by time only if that bar is not one of the spine's.
-      const at = spineTimes.indexOf(held.to);
-      if (held.toIndex >= 0 && at >= 0) scale.setVisibleLogicalRange({ from: held.logical.from + at - held.toIndex, to: held.logical.to + at - held.toIndex });
-      else scale.setVisibleRange({ from: held.from as never, to: held.to as never });
+    if (held !== null && streamed && first !== undefined && last !== undefined && first <= held.time && held.time <= last) {
+      // The right edge sits the same number of bars past the bar it sat past before, wherever that bar is now.
+      const at = spineTimes.indexOf(held.time);
+      if (at >= 0) for (const api of apis) seatView(api.chart, held.off + at - (spineTimes.length - 1));
       heldView.current = null;
     }
 
-    priceSide.current = priceOn;
-    if (priceSeries.current !== price) {
-      priceSeries.current = price;
-      setPriceEpoch((n) => n + 1);
-    }
-    // `chartEpoch` first, as every chart effect in this file: a rebuild
-    // empties `drawn` and this rerun is what refills the new charts.
-    // `spineTimes` joins the list because the spine is drawn here and a stale
-    // grid is the bug this guards: a study arriving with a new instant must put
-    // that instant on EVERY panel, not only on its own. It is a memo over
-    // [candles, panes], so it changes when candles change (this effect already
-    // re-ran then) plus when a study's times change, which is a socket push and
-    // not a per-trade event.
-  }, [chartEpoch, series, candles, spineTimes, t, performance, extraBars, resolveWindowed, symbol, place, label, syncCrosshairSeries, settlePanels, viewKey, streamed, intervalSeconds, zone]);
+    priceSide.current = price?.side ?? "right";
+    const moved = priceSeries.current?.chart !== price?.chart || priceSeries.current?.side !== price?.side;
+    // The ref always holds this pass's bars (a Gann click reads them); only a new chart or side is an epoch.
+    priceSeries.current = price;
+    if (moved) setPriceEpoch((n) => n + 1);
+    // `chartEpoch` first, as every chart effect in this file: a rebuild empties `drawn` and this rerun is what refills
+    // the new charts. `spineTimes` joins the list because the grid is handed over here and a stale grid is the bug this
+    // guards: a study arriving with a new instant must put that instant on EVERY panel, not only on its own. It is a
+    // memo over [candles, panes], so it changes when candles change (this effect already re-ran then) plus when a
+    // study's times change, which is a socket push and not a per-trade event.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chartEpoch, series, candles, spineTimes, t, tokens, theme, performance, extraBars, resolveWindowed, symbol, place, label, removeDrawn, ensurePane, axisFor, syncCrosshairSeries, settlePanels, viewKey, streamed, intervalSeconds, zone]);
   // A card resize changes the plot heights the margins are sized against; the pass above is not re-run for it.
-  useEffect(() => { applyScaleMargins(panels.current, series, panelPlots); }, [chartEpoch, series, panelPlots]);
+  useEffect(() => { applyScaleMargins(panels.current, series, panelPlots, dragged.current); }, [chartEpoch, series, panelPlots]);
+  // A scale picked on its own changes no series and no bars, so neither pass settles it: by value, as state is a new object per read.
+  const scalesKey = JSON.stringify(state.scales ?? {});
+  useEffect(() => { settlePanels(); }, [scalesKey, settlePanels]);
 
   /**
-   * The studies, their pane guides and the band fills (v12.4.0). A separate
-   * pass from the bars above (T6 review, finding 4) and keyed on the socket's
-   * frames rather than on the candles, so a live tick no longer re-`setData`s
-   * every study column, tears down and rebuilds every guide price line and
-   * re-walks the band pass several times a second.
+   * The studies, their pane guides and the band fills (v12.4.0). A separate pass from the bars above (T6 review,
+   * finding 4) and keyed on the socket's frames rather than on the candles, so a live tick no longer re-hands every
+   * study column over, rebuilds every guide and re-walks the band pass several times a second.
    */
   useEffect(() => {
     const apis = panels.current;
     if (apis.length === 0) return;
     const wanted = new Set<string>();
-    const draw = (
-      key: string, api: PanelApi, kind: string,
-      definition: SeriesDefinition<PlotSeriesType>, options: Record<string, unknown>, data: unknown[],
-    ): ISeriesApi<PlotSeriesType> => {
-      wanted.add(key);
-      return place(key, api, kind, definition, options, data);
-    };
-    const onScale = (side: "left" | "right") => ({ priceScaleId: side });
+    const touched = new Set<Chart>();
     /**
-     * `lastValueVisible` is what draws a series' OWN value on the price axis,
-     * filled with that series' colour -- the library's `SeriesPriceAxisView`.
-     * Every study line had it off, so the only thing a study panel's axis
-     * carried was the chart's single built-in crosshair label, which is one
-     * per chart and painted `--border`: the grey the user reported.
+     * The card's own window, read off the ref so this pass keeps its deliberate independence from `candles` (a tick
+     * must not redraw every study). Study points outside it are WARM-UP: computed so the first visible point is
+     * honest, never meant to be drawn.
      *
-     * It is now the study's own `axisValue` choice (user, 2026-09-27: "make
-     * this an option on the study definition"), ON unless that study turned it
-     * off ("keep the crosshair values gray, but color the last tick values").
-     * One label per OUTPUT line, so a banded study puts up three, each in its
-     * own line's colour -- which is what "1 per series" meant.
-     *
-     * `!== false`, not `=== true`: an unclaimed line (no card series, from a
-     * backend too old to send `req`) and every card saved before this field
-     * existed both read as shown, which is the default the user asked for.
-     *
-     * `priceLineVisible` stays off either way: that is the horizontal dashed
-     * line across the plot, not the axis label, and nothing asked for it.
-     *
-     * KNOWN LIMIT, deliberate: this label reads the last VISIBLE bar, not the
-     * bar under the crosshair -- `Series.lastValueData(false)` takes
-     * `visibleBars.right()`. So it is the resting value, and it does not
-     * follow the pointer. Making it track the crosshair needs a series
-     * primitive with `priceAxisViews()` (lightweight-charts supports one per
-     * series, with its own `backColor`), fed from the same per-line readings
-     * `legendValues` already computes. That is the upgrade path, not a
-     * different design.
-     */
-    /**
-     * The card's own window, read off the ref so this pass keeps its
-     * deliberate independence from `candles` (a tick must not redraw every
-     * study). Study points outside it are WARM-UP: computed so the first
-     * visible point is honest, never meant to be drawn.
-     *
-     * Clamping the spine alone was not enough (owner, 2026-09-27, "x axis
-     * lineup is broken look at RSI"): the spine fixes the SHARED index set,
-     * but a series carrying points beyond it extends its OWN chart's index
-     * space, and the panels are kept together by mirroring a LOGICAL range.
-     * So the RSI panel spanned a year while price and volume spanned a day,
-     * and bar N meant a different instant on each.
+     * Clamping the spine alone was not enough (owner, 2026-09-27, "x axis lineup is broken look at RSI"): the spine
+     * fixes the SHARED index set, but a series carrying points beyond it extends its OWN chart's index space, and the
+     * panels are kept together by mirroring the view by bar. So the RSI panel spanned a year while price and volume
+     * spanned a day, and bar N meant a different instant on each.
      */
     const first = live.current.candles[0]?.time;
     const last = live.current.candles.at(-1)?.time;
     const inWindow = (time: number): boolean =>
       first === undefined || last === undefined || (time >= first && time <= last);
 
-    const annotation = () => ({
-      // OFF: the study's axis label is the `axisLabel` primitive attached
-      // below, which follows the crosshair. The library's own reads the last
-      // VISIBLE bar, and both would put two labels per line on the axis.
-      lastValueVisible: false,
-      priceLineVisible: false,
-    });
-
-    // The studies arrive by COLUMN, not by card series: one study is one or
-    // more outputs (bbands is three lines), each named by the socket and
-    // tied back by the matcher to the instance that asked for it.
-    const widthOf = (raw: unknown): 1 | 2 | 3 | 4 =>
-      (typeof raw === "number" && Number.isInteger(raw) && raw >= 1 && raw <= 4 ? raw : 1) as 1 | 2 | 3 | 4;
-    const lookOf = (line: StudySeries, card: Series | undefined) => {
+    // The studies arrive by COLUMN, not by card series: one study is one or more outputs (bbands is three lines), each
+    // named by the socket and tied back by the matcher to the instance that asked for it.
+    const widthOf = (raw: unknown): number =>
+      typeof raw === "number" && Number.isInteger(raw) && raw >= 1 && raw <= 4 ? raw : 1;
+    const lookOf = (line: StudySeries, card: Series | undefined): Partial<SeriesLook> => {
       const entry = registry.lookup(card?.name ?? line.req?.name ?? "");
+      const dots = entry?.render === "dots";
       return {
-        // The instance's colour, else the server's, else the adapter's --
-        // the same three-way fallback the legend's swatch makes below, so a
-        // line and its legend entry can never disagree about its colour.
+        // The instance's colour, else the server's, else the adapter's -- the same three-way fallback the legend's
+        // swatch makes below, so a line and its legend entry can never disagree about its colour.
         color: card !== undefined && card.color !== ""
           ? card.color
           : (line.render.color as string | undefined) ?? t.drawings.study,
-        // The instance's width, else the output's own from its render dict,
-        // else 1; anything outside the library's 1..4 reads as 1.
-        lineWidth: widthOf(card?.style?.width ?? line.render.width),
-        // The instance's pen, else the output's own from its render dict
-        // (the registry's per-output default, a macro's style over it),
-        // else solid -- the same order as the colour above.
-        lineStyle: lineStyleOf(card?.style?.pen ?? line.render.pen),
-        // The registry's render hints: `dots` draws markers and no line
-        // (SAR), `sessioned` draws steps (pivots hold a level across a
-        // session).
-        ...(entry?.render === "dots" ? { pointMarkersVisible: true, lineVisible: false } : {}),
-        ...(entry?.sessioned ? { lineType: LineType.WithSteps } : {}),
+        // The instance's width, else the output's own from its render dict, else 1; anything outside 1..4 reads as 1.
+        width: widthOf(card?.style?.width ?? line.render.width),
+        // The instance's pen, else the output's own from its render dict (the registry's per-output default, a macro's
+        // style over it), else solid -- the same order as the colour above.
+        dash: penDash(card?.style?.pen ?? line.render.pen).dashedValue,
+        // The registry's render hints: `dots` draws markers and no line (SAR), `sessioned` draws steps (pivots hold a
+        // level across a session).
+        ...(dots ? { points: true, line: false } : {}),
+        ...(entry?.sessioned ? { step: true } : {}),
       };
     };
     for (const pane of panes) {
-      let firstLine: ISeriesApi<PlotSeriesType> | null = null;
+      let firstLine: Drawn | null = null;
       for (const line of pane.series) {
         const hit = matchSeries(line, studiesOn.get(pane.ticker) ?? [], source, wireResolver);
         const card = hit === undefined ? undefined : seriesByExpr.get(hit.expr);
         if (card === undefined && pane.ticker !== symbol) continue; // another ticker's unclaimed line: never on list:1's fallback (plan R4)
         // Until the registry is known no line is the card's, so each would land on panel 1's price scale (ON-8 D5).
         if (card === undefined && registry.status !== "ready") continue;
-        // ponytail: a series no card series claims -- a backend too old to
-        // send `req`, or a frame that lands between an edit and the socket
-        // reconnecting -- is drawn on panel 1's right scale in the server's
-        // own colour, which is where every study lived before panels
-        // existed. Upgrade path: drop it, once no supported backend omits
-        // `req`.
+        // ponytail: a series no card series claims -- a backend too old to send `req`, or a frame that lands between
+        // an edit and the socket reconnecting -- is drawn on panel 1's right scale in the server's own colour, which
+        // is where every study lived before panels existed. Upgrade path: drop it, once no supported backend omits `req`.
         const api = apis[(card?.panel ?? 1) - 1] ?? apis[0];
         if (api === undefined) continue;
-        // An output this study does not draw (spec 2026-09-27): skipped
-        // BEFORE `draw`, so its key never joins `wanted` and the sweep at the
-        // end of this pass removes the line if it had one. Hiding a band's
-        // edge also un-shades it for free -- the fill pass below refuses a
-        // half band, so a missing `_up` leaves nothing to fill against.
+        // An output this study does not draw (spec 2026-09-27): skipped BEFORE `place`, so its key never joins `wanted`
+        // and the sweep at the end of this pass removes the line if it had one. Hiding a band's edge also un-shades it
+        // for free -- the fill pass below refuses a half band, so a missing `_up` leaves nothing to fill against.
         if (!outputShown(line.column, card?.style?.outputs, line.render)) continue;
         const side = card?.side ?? "right";
-        // The side is part of the identity here too (finding 3): a study
-        // moved to the other scale is a new series, not a re-optioned one.
+        // The side is part of the identity here too (finding 3): a study moved to the other scale is a new series.
         const lineKey = `${card?.id ?? "unclaimed"}|${line.column}`;
-        const drawnLine = draw(lineKey, api, `study|${side}`, LineSeries, {
-          ...lookOf(line, card), ...onScale(side), ...annotation(),
-          // A null is missing, not zero: dropping the point leaves a gap,
-          // which is what a warmup period or a nulled 0/0 actually looks
-          // like.
-        }, line.data
-          .filter((point) => point.value !== null && inWindow(point.time))
-          .map(studyPoint));
-        // One label per OUTPUT line, in that line's own colour -- which is
-        // what "1 per series" meant. `lookOf` decides the colour, so the
-        // label and the line it belongs to cannot disagree about it.
-        label(lineKey, drawnLine, lookOf(line, card).color, card?.style?.axisValue !== false);
+        wanted.add(lineKey);
+        const look = lookOf(line, card);
+        // A null is missing, not zero: dropping the point leaves a gap, which is what a warmup period or a nulled 0/0
+        // actually looks like.
+        const drawnLine = place(lineKey, api, side, `study|${side}`, "line", look, valuesOf(
+          line.data.filter((point) => point.value !== null && inWindow(point.time)).map((point) => ({ time: point.time, value: point.value as number })),
+        ), touched);
+        // One label per OUTPUT line, in that line's own colour -- which is what "1 per series" meant. `lookOf` decides
+        // the colour, so the label and the line it belongs to cannot disagree about it.
+        label(lineKey, drawnLine, look.color as string, card?.style?.axisValue !== false, "study");
         if (firstLine === null) firstLine = drawnLine;
       }
-      // The pane's guides (studies addendum §6), as dashed price lines on
-      // its first drawn line, replaced on every run: the previous run's come
-      // off first -- while their series is still on a chart; one the removal
-      // pass below took away last run took its price lines with it -- and a
-      // pane with no series left simply draws none. The overlay list ("price")
-      // is not a pane and has no guides.
-      // ponytail: torn down and redrawn on every delta frame rather than
-      // diffed; two lines per pane. Upgrade path: keep them while the pane's
-      // first series and guide list are unchanged.
+      // The pane's guides (studies addendum §6): dashed lines on the pane's scale, held per pane and re-valued on every
+      // run. The pane's range is made to hold them (RSI's 30/70, MACD's 0) through its first line: a guide outside
+      // the scale is dropped by the library, not clamped. The overlay list ("price") is not a pane and has no guides.
       if (pane.id === "price") continue;
-      const previous = guideLines.current.get(pane.id);
-      if (previous !== undefined && [...drawn.current.values()].some((held) => held.api === previous.series)) {
-        for (const guide of previous.lines) previous.series.removePriceLine(guide);
+      const held = guides.current.get(pane.id);
+      // The guides go on the axis of the scale they are on (a left-scale RSI's 30/70 against the left axis).
+      const guideApi = firstLine === null ? undefined : apis[firstLine.panel - 1];
+      const guideAxis = firstLine === null || guideApi === undefined ? undefined : axisFor(guideApi, firstLine.side);
+      if (held !== undefined && (firstLine === null || held.chart !== firstLine.chart || held.axis !== guideAxis || pane.guides.length === 0)) {
+        held.lines.detach();
+        guides.current.delete(pane.id);
       }
-      guideLines.current.delete(pane.id);
-      if (firstLine === null) continue;
-      const on = firstLine;
-      guideLines.current.set(pane.id, {
-        series: on,
-        lines: pane.guides.map((price) => on.createPriceLine({
-          price,
-          color: t.drawings.level,
-          lineWidth: 1,
-          lineStyle: LineStyle.Dashed,
-          // A guide is a reference, not a reading: no label on the axis.
-          axisLabelVisible: false,
-        })),
-      });
+      if (firstLine === null || firstLine.handle === null || pane.guides.length === 0) continue;
+      const now = guides.current.get(pane.id);
+      if (now === undefined) {
+        guides.current.set(pane.id, { chart: firstLine.chart, axis: guideAxis, lines: guideLines(firstLine.chart, ART_PANE_ID, pane.guides, t.drawings.level, guideAxis), on: firstLine.handle });
+      } else {
+        now.lines.set(pane.guides);
+        now.lines.setColor(t.drawings.level);
+        now.on = firstLine.handle;
+      }
+      firstLine.handle.include(Math.min(...pane.guides), Math.max(...pane.guides));
     }
 
-    // The band shades (v12.3.1): a translucent fill between a banded
-    // study's `*_up` and `*_lo` outputs. The REGISTRY says which studies
-    // band, the INSTANCE says whether it is shaded and in what colour --
-    // neither fact is named here. Keyed by `expr`, the instance's identity,
-    // so two BBANDS in different colours each get their own fill.
+    // The band shades (v12.3.1): a translucent fill between a banded study's `*_up` and `*_lo` outputs. The REGISTRY
+    // says which studies band, the INSTANCE says whether it is shaded and in what colour -- neither fact is named
+    // here. Keyed by `expr`, the instance's identity, so two BBANDS in different colours each get their own fill.
     const shaded = new Set<string>();
     for (const pane of panes) {
-      const bands = new Map<string, {
-        up?: ISeriesApi<PlotSeriesType>; lo?: ISeriesApi<PlotSeriesType>; panel: number; shade: string; opacity: number;
-        pattern: FillPattern;
-      }>();
+      const bands = new Map<string, { up?: string; lo?: string; panel: number; side: "left" | "right"; shade: string; opacity: number; pattern: FillPattern }>();
       for (const line of pane.series) {
         const hit = matchSeries(line, studiesOn.get(pane.ticker) ?? [], source, wireResolver);
         const card = hit === undefined ? undefined : seriesByExpr.get(hit.expr);
         const entry = hit === undefined ? undefined : registry.lookup(hit.name);
-        // The instance's shade, else the registry's default for the study
-        // (custom studies declare one); a study with neither is not shaded.
+        // The instance's shade, else the registry's default for the study (custom studies declare one); a study with
+        // neither is not shaded.
         const shade = card?.style?.shade ?? entry?.shade ?? undefined;
         if (hit === undefined || card === undefined || entry === undefined || shade === undefined) continue;
         if (entry.band !== true) continue;
-        // The output's own name, before the params the server suffixes onto
-        // the column (`bb_up|period=20,k=2`): a band's two sides are the
-        // `_up` and `_lo` outputs the registry's `colors` keys name. Any
-        // other output of the same study -- bbands' `bb_mid` -- is not an
-        // edge of the band and takes no part in the fill.
+        // The output's own name, before the params the server suffixes onto the column (`bb_up|period=20,k=2`): a
+        // band's two sides are the `_up` and `_lo` outputs the registry's `colors` keys name. Any other output of the
+        // same study -- bbands' `bb_mid` -- is not an edge of the band and takes no part in the fill.
         const output = line.column.split("|")[0];
         const side = output.endsWith("_up") ? "up" : output.endsWith("_lo") ? "lo" : null;
         if (side === null) continue;
         const band = bands.get(hit.expr) ?? {
-          panel: card.panel, shade,
+          panel: card.panel, side: card.side, shade,
           opacity: card.style?.fillOpacity ?? entry.fill_opacity ?? DEFAULT_SHADE_OPACITY,
           pattern: isFillPattern(card.style?.fillPattern) ? card.style.fillPattern
             : isFillPattern(entry.fill_pattern) ? entry.fill_pattern : "solid",
         };
-        band[side] = drawn.current.get(`${card.id}|${line.column}`)?.api;
+        const key = `${card.id}|${line.column}`;
+        if (drawn.current.has(key)) band[side] = key;
         bands.set(hit.expr, band);
       }
       for (const [expr, band] of bands) {
-        // Half a band is no band: a study whose second line has not arrived
-        // (or was just removed) is left unshaded rather than filled against
-        // itself.
+        // Half a band is no band: a study whose second line has not arrived (or was just removed) is left unshaded
+        // rather than filled against itself.
         if (band.up === undefined || band.lo === undefined) continue;
         const api = apis[band.panel - 1];
-        if (api === undefined) continue;
+        const [up, lo] = [drawn.current.get(band.up), drawn.current.get(band.lo)];
+        if (api === undefined || up === undefined || lo === undefined) continue;
         shaded.add(expr);
         const existing = bandFills.current.get(expr);
-        // The primitive is bound to its chart and to those two series
-        // handles: a study that moved panel, or whose lines were replaced,
-        // needs a new fill rather than a recolour. Otherwise the colour is
-        // re-applied rather than diffed, like the per-series look above.
-        if (existing !== undefined && existing.panel === band.panel && existing.up === band.up && existing.lo === band.lo) {
-          existing.fill.setColor(band.shade, band.opacity, band.pattern);
-          continue;
-        }
-        existing?.fill.detach();
-        bandFills.current.set(expr, {
-          // Pane 0: one chart per panel, and a chart has exactly one pane.
-          fill: attachBandFill(api.chart, 0, band.up, band.lo, band.shade, band.opacity, band.pattern),
-          panel: band.panel, up: band.up, lo: band.lo,
-        });
+        // The fill goes on the axis of the scale its lines are on (a left-scale BBANDS against the left axis).
+        const axis = axisFor(api, band.side);
+        const look = `${band.shade}|${band.opacity}|${band.pattern}`;
+        // The fill is bound to its chart and to those two lines' keys: a study that moved panel, or whose lines were
+        // replaced, needs a new fill rather than a recolour. Otherwise the colour is re-applied rather than diffed.
+        let fill = existing?.fill;
+        if (existing === undefined || existing.panel !== band.panel || existing.chart !== api.chart || existing.up !== band.up || existing.lo !== band.lo || existing.axis !== axis) {
+          existing?.fill.detach();
+          fill = attachBandFill(api.chart, ART_PANE_ID, band.up, band.lo, band.shade, band.opacity, band.pattern, axis);
+        } else if (existing.look !== look) fill?.setColor(band.shade, band.opacity, band.pattern);
+        fill?.setValues(band.up, up.nums);
+        fill?.setValues(band.lo, lo.nums);
+        bandFills.current.set(expr, { fill: fill!, panel: band.panel, chart: api.chart, up: band.up, lo: band.lo, look, axis });
       }
     }
     // A study removed, unshaded, or no longer banded takes its fill with it.
@@ -2397,35 +2504,32 @@ function ChartCard({
       bandFills.current.delete(expr);
     }
 
-    // Whatever this pass did not want is off the card: a study the socket
-    // stopped answering for, or one whose card series was deleted. The bars
-    // pass owns every other key and sweeps its own.
-    for (const [key, held] of drawn.current) {
+    // Whatever this pass did not want is off the card: a study the socket stopped answering for, or one whose card
+    // series was deleted. The bars pass owns every other key and sweeps its own.
+    for (const [key, held] of [...drawn.current]) {
       if (!held.kind.startsWith("study") || wanted.has(key)) continue;
-      labels.current.delete(key);
-      held.chart.removeSeries(held.api);
-      drawn.current.delete(key);
+      touched.add(held.chart);
+      removeDrawn(key);
     }
-    // A pane that left the feed took its first series (and its guides) with
-    // it above; drop the handle so the next run does not remove lines off a
-    // series that is gone.
-    for (const [paneId] of guideLines.current) {
-      if (!panes.some((pane) => pane.id === paneId)) guideLines.current.delete(paneId);
+    // A pane that left the feed took its first series (and its guides) with it above; drop the guides.
+    for (const [paneId, held] of [...guides.current]) {
+      if (panes.some((pane) => pane.id === paneId)) continue;
+      held.lines.detach();
+      guides.current.delete(paneId);
     }
 
+    // The new values are handed over; recompute and repaint each chart that got any (the bars pass reloads its own).
+    for (const chart of touched) refreshSeries(chart);
     syncCrosshairSeries();
     settlePanels();
-    // `chartEpoch` first, as every chart effect in this file: a rebuild
-    // empties `drawn` and this rerun is what refills the new charts.
-    // `registry.status` stands in for `registry.lookup`, which is a fresh
-    // closure over the cached catalog on every render (see the studies
-    // memo); `source` is derived from `params`, whose change rebuilds the
-    // socket URL and so `panes`. NOT `candles`: that is the whole point of
-    // the split (finding 4).
+    // `chartEpoch` first, as every chart effect in this file: a rebuild empties `drawn` and this rerun is what refills
+    // the new charts. `registry.status` stands in for `registry.lookup`, which is a fresh closure over the cached
+    // catalog on every render (see the studies memo); `source` is derived from `params`, whose change rebuilds the
+    // socket URL and so `panes`. NOT `candles`: that is the whole point of the split (finding 4).
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     chartEpoch, panes, studies, studiesOn, symbol, seriesByExpr, t, registry.status, source, wireResolver,
-    place, syncCrosshairSeries, settlePanels,
+    place, label, removeDrawn, syncCrosshairSeries, settlePanels, axisFor,
   ]);
 
   // Fit ONCE per set of charts, on the first bars they are given. Re-fitting
@@ -2437,54 +2541,50 @@ function ChartCard({
   const rezoomOwed = useRef(false);
   /** The fetch start of the previous commit, for the range effect below. */
   const askedStart = useRef(start);
-  // Every zoom to a range goes through here (the seed, a range change, the owed
-  // re-zoom). A CHIP shows whole days of what it loaded -- see wholeDayFrom --
-  // while a Custom range is taken at its word: `2026-09-18T10:00..11:00` means
-  // that hour, not that day. Read off `live`, so the three effects' dependency
-  // lists stay what they were.
+  /** The frame a view not yet applied is waiting for (the charts had no plot width), 0 when none. */
+  const viewFrame = useRef(0);
   /**
-   * The edge fixed for a view of the newest bar alone (ON-17): "armed" from the zoom until the frame after the zoom's
-   * own frame (5.0.8 applies a zoom on the next frame, first clamping the OLD view to the fixed edge and reporting
-   * that -- re-review 2, I1), then "on" if the view is the newest bar alone and free if not (ON-18). Read off the view
-   * itself, so a re-zoom to the same view, which fires no event, is "on" too. Once on, any other view frees it.
+   * Put every panel's view where `place` says, once a chart has a plot width. setDateWindow does nothing before the
+   * first layout, and a seed can land first: the request is retried a frame at a time (a few seconds at most) until
+   * a chart took it, and a newer request replaces it. A chart still without a plot (a hidden panel) is left to the
+   * host, which carries a view across its own resize. A new view is owed what any change of data is: the sub-windows,
+   * the scales (percent reads its base off what is visible) and the links.
    */
-  const pinned = useRef<"off" | "armed" | "on">("off");
-  const pinFrame = useRef(0);
-  /** Whether panel 1 shows the newest bar alone; whole bar indexes within a hundredth, for the library's float noise. */
-  const newestAlone = (r: { from: number; to: number } | null): boolean => {
-    const last = live.current.candles.at(-1);
-    const at = last === undefined ? null : panels.current[0]?.chart.timeScale().timeToIndex(last.time as never, false) ?? null;
-    return r !== null && at !== null && Math.abs(r.from - at) < 0.01 && Math.abs(r.to - at) < 0.01;
-  };
-  const pinEdge = (on: boolean) => {
-    cancelAnimationFrame(pinFrame.current);
-    pinned.current = on ? "armed" : "off";
-    for (const p of panels.current) p.chart.timeScale().applyOptions({ fixRightEdge: on });
-    if (!on) return;
-    pinFrame.current = requestAnimationFrame(() => {
-      pinFrame.current = requestAnimationFrame(guarded("fixed edge deadline", () => {
-        pinFrame.current = 0;
-        if (pinned.current !== "armed") return;
-        if (newestAlone(panels.current[0]?.chart.timeScale().getVisibleLogicalRange() ?? null)) pinned.current = "on";
-        else pinEdge(false);
-      }));
-    });
-  };
-  // Once on, any view but the newest bar alone -- a pan, a wheel zoom -- frees the edge (ON-17 review m1); a streamed
-  // bar moves the view onto the new newest bar, which keeps it (re-review 1). Panel 1 alone hears every change: the
-  // host mirrors the others onto it.
-  useEffect(() => {
-    const scale = panels.current[0]?.chart.timeScale();
-    if (scale === undefined) return;
-    const moved = guarded("fixed edge", (r: { from: number; to: number } | null) => { if (pinned.current === "on" && !newestAlone(r)) pinEdge(false); });
-    scale.subscribeVisibleLogicalRangeChange(moved);
-    return () => {
-      scale.unsubscribeVisibleLogicalRangeChange(moved);
-      // A rebuild's charts start with the edge free, and an unmounted card has none.
-      cancelAnimationFrame(pinFrame.current);
-      pinned.current = "off";
+  const placeView = (place: (chart: Chart) => void) => {
+    cancelAnimationFrame(viewFrame.current);
+    let tries = 0;
+    const apply = () => {
+      const ready = panels.current.map((api) => api.chart).filter(laidOut);
+      if (ready.length > 0) {
+        for (const chart of ready) place(chart);
+        settlePanels();
+        viewFrame.current = 0;
+      } else if (++tries < 180) viewFrame.current = requestAnimationFrame(apply);
     };
-  }, [chartEpoch]);
+    apply();
+  };
+  useEffect(() => () => cancelAnimationFrame(viewFrame.current), []);
+  /** The bars from the first at or after `from` to the last at or before `to` (unix seconds), on every panel's own copy of the one grid. */
+  const showTimes = (from: number, to: number) => placeView((chart) => {
+    const list = chart.getDataList();
+    if (list.length === 0) return;
+    const at = list.findIndex((bar) => bar.timestamp >= ms(from));
+    const first = at === -1 ? list.length - 1 : at;
+    let last = list.length - 1;
+    while (last > first && list[last]!.timestamp > ms(to)) last -= 1;
+    setDateWindow(chart, first, last);
+  });
+  /** Every bar the charts hold. */
+  const showAll = () => placeView((chart) => { const n = chart.getDataList().length; if (n > 0) setDateWindow(chart, 0, n - 1); });
+  /** An axis handed back to autoscale: only a linear one was ever held (a drag, a link); a log or percent one writes its own range. */
+  const autoscale = (api: PanelApi) => {
+    for (const side of ["left", "right"] as const) {
+      const id = api.axisId(side);
+      if (id === null || api.chart.getYAxes({ paneId: ART_PANE_ID, id })[0]?.name !== "normal") continue;
+      api.chart.overrideYAxis({ paneId: ART_PANE_ID, id, createRange: ({ defaultRange }) => defaultRange });
+      dragged.current.get(api.chart)?.delete(id);
+    }
+  };
   /**
    * The dates of the first and last bar on screen, `YYYY-MM-DD|YYYY-MM-DD`; null until panel 1 first reports its view
    * (ON-18). The footer names these, so it follows a drag, a wheel zoom or an axis reset as well as a chip. Read once a
@@ -2492,49 +2592,50 @@ function ChartCard({
    */
   const [viewDays, setViewDays] = useState<string | null>(null);
   useEffect(() => {
-    const scale = panels.current[0]?.chart.timeScale();
-    if (scale === undefined) return;
+    const chart = panels.current[0]?.chart;
+    if (chart === undefined) return;
     let frame = 0;
     // A bar of a day or longer by its own date (a UTC midnight); an intraday bar by its date on the exchange's clock.
     const dayOf = (t: number) => live.current.intervalSeconds >= 86_400
       ? new Date(barDay(t) * 1000).toISOString().slice(0, 10)
       : new Date(t * 1000).toLocaleDateString("en-CA", { timeZone: live.current.calendar?.timezone });
-    // The view by TIME is read here, in a frame of our own, and never subscribed to (ON-19): with a time-range
-    // listener, 5.0.8 computes that range inside setData, and once the edge is fixed and the bars shrink (1d -> 5min
-    // on a 1D card) it throws "Value is null" there -- inside the effect that set the data, which took the card down.
-    // No bars, or a read the library refuses, is no view: the footer falls back to the range.
+    // The view by TIME is read here, in a frame of our own: it is a read of the library's own state, and a read it
+    // refuses -- or no bars -- is no view: the footer falls back to the range.
     const read = (): string | null => {
       if (live.current.candles.length === 0) return null;
       try {
-        const r = scale.getVisibleRange();
-        return r === null ? null : `${dayOf(Number(r.from))}|${dayOf(Number(r.to))}`;
+        const view = viewSeconds(chart);
+        return view === null ? null : `${dayOf(view.from)}|${dayOf(view.to)}`;
       } catch {
         return null;
       }
     };
-    const changed = () => {
+    const changed = guarded("view days", () => {
       if (frame !== 0) return;
       frame = requestAnimationFrame(() => { frame = 0; setViewDays(read()); });
-    };
-    scale.subscribeVisibleLogicalRangeChange(changed);
+    });
+    chart.subscribeAction("onVisibleRangeChange", changed);
     return () => {
       cancelAnimationFrame(frame);
-      scale.unsubscribeVisibleLogicalRangeChange(changed);
+      chart.unsubscribeAction("onVisibleRangeChange", changed);
       setViewDays(null);
     };
   }, [chartEpoch]);
-  const zoomTo = (chart: IChartApi, asked: { from: number; to: number }) => {
+  // Every zoom to a range goes through here (the seed, a range change, the owed
+  // re-zoom). A CHIP shows whole days of what it loaded -- see wholeDayFrom --
+  // while a Custom range is taken at its word: `2026-09-18T10:00..11:00` means
+  // that hour, not that day. Read off `live`, so the three effects' dependency
+  // lists stay what they were.
+  const zoomTo = (asked: { from: number; to: number }) => {
     const chip = presetFor(live.current.state.range);
     const bars = live.current.candles;
-    // On bars of a day or longer a chip shows the bars of its calendar window (ON-17), its footer the same bars.
+    // On bars of a day or longer a chip shows the bars of its calendar window (ON-17), its footer the same bars. A view
+    // of the newest bar alone is one bar filling the plot: the view stays on the newest bar as the stream moves it
+    // (the right edge is carried in bars from the newest, see resetKeepingView).
     const shown = chip !== null && chip !== "Custom" && live.current.intervalSeconds >= 86_400
       ? chipBars(asked, bars, live.current.intervalSeconds, live.current.calendar?.timezone) : null;
-    // The library keeps two bars in view at its right edge, so a view of the newest bar alone showed the one before
-    // it (run 9: 1D on a Sunday drew Thursday). The edge is fixed while such a view stands, on every panel it mirrors to.
-    const newestAlone = shown !== null && shown.from === shown.to && shown.to === bars[bars.length - 1]?.time;
-    pinEdge(newestAlone);
     if (shown !== null) {
-      chart.timeScale().setVisibleRange({ from: shown.from as never, to: shown.to as never });
+      showTimes(shown.from, shown.to);
       return;
     }
     // On bars of a day or longer an end inside a bar means that bar, not the next one (ON-15b) -- a chip's too: read on
@@ -2549,7 +2650,7 @@ function ChartCard({
     // fit the fetched bars rather than collapse the view to one slot (reviewer).
     const [from, to] = first === undefined ? [base, resolved.to]
       : resolved.to < first ? [first, bars[bars.length - 1].time] : [Math.max(base, first), resolved.to];
-    chart.timeScale().setVisibleRange({ from: from as never, to: to as never });
+    showTimes(from, to);
   };
   // History joining the stream (either may land first) changes the span: fit it once per symbol and
   // interval -- not per delta, and not again after a reconnect, which would throw away the user's view.
@@ -2589,15 +2690,12 @@ function ChartCard({
     // the host mirrors the time scale onto every other panel.
     const saved = live.current.state.range;
     const resolved = saved === undefined ? null : resolveRange(saved, new Date(), live.current.calendar, live.current.anchorWindow, live.current.intervalSeconds);
-    const first = apis[0];
-    if (first !== undefined) {
-      // A refit is never the newest-bar view: the edge goes free (ON-17 review m1).
-      if (resolved === null) { pinEdge(false); first.chart.timeScale().fitContent(); }
-      else zoomTo(first.chart, resolved);
+    if (apis[0] !== undefined) {
+      if (resolved === null) showAll();
+      else zoomTo(resolved);
     }
     for (const api of apis) {
-      api.chart.priceScale("right").setAutoScale(true);
-      api.chart.priceScale("left").setAutoScale(true);
+      autoscale(api);
       api.applyWindow();
     }
     // The seed just handed every scale back to autoscale, which is also how
@@ -2642,9 +2740,8 @@ function ChartCard({
     // series that holds no bars, and that took the whole card down to its error
     // boundary (2026-09-21) -- a range whose window came back empty did exactly that.
     if (loaded.length === 0) return;
-    const first = panels.current[0];
-    if (resolved === null || first === undefined) return;
-    zoomTo(first.chart, resolved);
+    if (resolved === null || panels.current[0] === undefined) return;
+    zoomTo(resolved);
     // `regular` joins the list, not `state.session` (owner, 2026-09-27:
     // "changing from extended to regular did not redraw the scale, it looks
     // like it left the same number of observations and just drew from right to
@@ -2680,10 +2777,9 @@ function ChartCard({
     if (!rezoomOwed.current || !seeded.current || candles.length === 0) return;
     rezoomOwed.current = false;
     const range = live.current.state.range;
-    const first = panels.current[0];
-    if (range === undefined || first === undefined) return;
+    if (range === undefined || panels.current[0] === undefined) return;
     const resolved = resolveRange(range, new Date(), live.current.calendar, live.current.anchorWindow, live.current.intervalSeconds);
-    if (resolved !== null) zoomTo(first.chart, resolved);
+    if (resolved !== null) zoomTo(resolved);
   }, [candles]);
 
   /* The mark is no longer a pane primitive (owner, 2026-09-27: "can the
@@ -2709,59 +2805,39 @@ function ChartCard({
     const created = panel.chart;
     const wanted = new Set<string>();
     for (const { anchor, points } of avwaps) {
-      // No points is a real answer, not a loading state: an anchor in the
-      // future, or one kdb could not parse. setData([]) on a fresh series
-      // draws nothing, but adding it would still put an empty line (and its
-      // handle) on the chart, so skip the anchor entirely -- and if it HAD a
-      // series, leaving it out of `wanted` takes it away below.
+      // No points is a real answer, not a loading state: an anchor in the future, or one kdb could not parse. An empty
+      // series would still put an indicator on the chart, so skip the anchor entirely -- and if it HAD a series,
+      // leaving it out of `wanted` takes it away below.
       if (points.length === 0) continue;
       wanted.add(anchor);
       let line = avwapLines.current.get(anchor);
       if (line === undefined) {
-        line = created.addSeries(LineSeries, {
-          // An AVWAP is a price, so it takes the adapter's text colour (the
-          // registry's own avwap colour used to be named here, before the
-          // adapter became the only place a colour is named). That registry
-          // colour was chosen so the chart's AVWAP line and the live grid's
-          // avwap column read as the same quantity at a glance. The token
-          // move trades that away: the line now takes `--text`, the grid's
-          // column keeps the registry colour, and the two no longer match
-          // by colour.
-          color: t.drawings.avwap,
-          lineWidth: 1,
-          priceLineVisible: false,
-          lastValueVisible: false,
-          crosshairMarkerVisible: false,
-          // On the scale, and autoscaling with it, unlike the drawings and
-          // the drag preview below: an AVWAP is a price and belongs inside
-          // the candles' range, which is also the range a `ymin=P1` link
-          // borrows.
-          priceScaleId: "right",
-        });
+        ensurePane(panel);
+        // An AVWAP is a price, so it takes the adapter's text colour (the registry's own avwap colour used to be named
+        // here, before the adapter became the only place a colour is named). On the right scale, autoscaling with it,
+        // unlike the drawings: an AVWAP is a price and belongs inside the candles' range, which is also the range a
+        // `ymin=P1` link borrows.
+        line = { chart: created, handle: addPaneSeries(created, "line", { color: t.drawings.avwap, width: 1 }, axisFor(panel, "right")) };
         avwapLines.current.set(anchor, line);
       }
-      // setData for the whole series on every rebuild, not update() of the
-      // last point: the hook republishes `avwaps` per trade batch (~4Hz) and
-      // a series is about one point per bar interval, so this is cheap. If it
-      // ever stutters, updating only the last point is the upgrade.
-      line.setData(points.map((point) => ({ time: point.time as never, value: point.value })));
+      // The whole series on every rebuild, not just the last point: the hook republishes `avwaps` per trade batch
+      // (~4Hz) and a series is about one point per bar interval, so this is cheap.
+      line.handle.set(valuesOf(points).points);
     }
-    // An anchor the user discarded (the card's Discard button, or clear) is
-    // gone from `avwaps` and its line has to go with it. `created` is the
-    // chart read at the top of this body, so removeSeries can never land on
-    // a chart a rebuild already destroyed -- which throws.
+    // An anchor the user discarded (the card's Discard button, or clear) is gone from `avwaps` and its line has to go
+    // with it. `created` is the chart read at the top of this body, so the detach can never land on a chart a rebuild
+    // already destroyed.
     for (const [anchor, line] of avwapLines.current) {
       if (wanted.has(anchor)) continue;
-      created.removeSeries(line);
+      line.handle.detach();
       avwapLines.current.delete(anchor);
     }
-    // An AVWAP is on panel 1's right scale, so it moves what a `ymin=P1`
-    // link borrows -- same reason the series pass above ends this way.
+    refreshSeries(created);
+    // An AVWAP is on panel 1's right scale, so it moves what a `ymin=P1` link borrows -- same reason the series pass
+    // above ends this way.
     panel.applyLinks();
-    // `chartEpoch` too, not just `avwaps`: a rebuild replaces the charts
-    // without touching that array's identity, and onPanelsDispose just
-    // emptied this map -- this rerun is what redraws every anchor onto the
-    // new chart. Same failure mode the series pass above guards.
+    // `chartEpoch` too, not just `avwaps`: a rebuild replaces the charts without touching that array's identity, and
+    // onPanelsDispose just emptied this map -- this rerun is what redraws every anchor onto the new chart.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [avwaps, chartEpoch]);
 
@@ -2777,23 +2853,34 @@ function ChartCard({
   const plotRect = (): HTMLElement | null =>
     (node.current?.querySelector('[data-panel="1"]') as HTMLElement | null) ?? node.current;
 
+  // A click on panel 1's plot. The library has no click action, so this is the DOM's: a press and release that did not
+  // travel (CLICK_SLOP) is a click, as the old library counted one.
   useEffect(() => {
     const panel = panels.current[0];
     const price = priceSeries.current;
-    if (panel === undefined || price === null) return;
+    const element = node.current;
+    if (panel === undefined || price === null || element === null) return;
     const created = panel.chart;
-    const handler = (param: { time?: unknown; point?: { x: number; y: number } }) => {
+    const axis = axisFor(panel, price.side);
+    let pressedAt: { x: number; y: number } | null = null;
+    const press = (event: PointerEvent) => { pressedAt = { x: event.clientX, y: event.clientY }; };
+    const handler = (event: MouseEvent) => {
       // Any click dismisses a standing measure label (spec §7.2), before
       // every guard below: a click the chart cannot measure is still a
       // click, and leaving the label up would make it look stuck.
       if (live.current.measure !== null) setMeasure(null);
-      // A click outside the plot carries no time. There is nothing to record.
-      if (param.time === undefined || param.point === undefined) return;
-      // The pane guard v12.3.x needed here is gone with the panes: this
-      // handler is subscribed to PANEL 1's chart alone, so a click on the
-      // volume or a study panel reaches that panel's chart and not this one.
-      const time = Number(param.time);
-      const value = price.coordinateToPrice(param.point.y);
+      if (pressedAt !== null && Math.hypot(event.clientX - pressedAt.x, event.clientY - pressedAt.y) > CLICK_SLOP) return;
+      // A click outside the plot (or past the last bar) carries no time. There is nothing to record. The pane guard
+      // v12.3.x needed here is gone with the panes: this reads PANEL 1's plot alone, so a click on the volume or a
+      // study panel is outside it.
+      const hit = pointAtClient(created, axis, event.clientX, event.clientY);
+      if (hit === null) {
+        // An unreadable click must not leave a PRIOR selection standing: a Delete right after would remove a drawing
+        // this click had nothing to do with.
+        if (live.current.tool === "panning") setSelected(null);
+        return;
+      }
+      const { time, value } = hit;
       const {
         tool: active, state: current, onPatch: patch, drawingEdge: edge,
         intervalSeconds: liveIntervalSeconds,
@@ -2802,40 +2889,37 @@ function ChartCard({
       // takes the snapped bar's time, the level the snapped OHLC price.
       const snapped = (point: ChartPoint): ChartPoint =>
         live.current.magnet ? snapToBar(live.current.candles, point, liveIntervalSeconds) : point;
-      if (value === null) {
-        // An unmeasurable click can't be hit-tested against, but while
-        // "panning" is armed it must not leave a PRIOR selection standing --
-        // same reasoning as the unmeasurable-view guard inside the "panning"
-        // branch below. A Delete right after would otherwise remove a
-        // drawing this click had nothing to do with.
-        if (active === "panning") setSelected(null);
-        return;
-      }
+      /** Chart units per screen pixel, or null when the view cannot be measured (no plot yet, one bar, a flat range). */
+      const perPixel = (): { price: number; time: number } | null => {
+        const box = plotBox(created);
+        const view = viewSeconds(created);
+        const top = priceAtRow(created, axis, 0);
+        const bottom = box === null ? null : priceAtRow(created, axis, box.height);
+        if (box === null || view === null || top === null || bottom === null) return null;
+        const per = { price: (top - bottom) / box.height, time: (view.to - view.from) / box.width };
+        return Number.isFinite(per.price) && Number.isFinite(per.time) && per.price > 0 && per.time > 0 ? per : null;
+      };
+      const record = (drawing: ChartDrawing) => patch({
+        drawings: [...(current.drawings ?? []), drawing],
+        added: pushAdded(current.added, { facet: "drawings", item: drawing }),
+        redo: [],
+      });
       if (active === "panning") {
-        const element = plotRect();
-        const range = created.timeScale().getVisibleRange();
-        // Panel 1's own plot height, not the card body's: the panels below
-        // it are other charts entirely, and a bottom measured against the
-        // whole body maps to a price no candle ever had.
-        const paneHeight = created.paneSize(0).height;
-        const top = price.coordinateToPrice(0);
-        const bottom = element === null ? null : price.coordinateToPrice(paneHeight);
+        // Chart units per screen pixel, so the test measures how far the
+        // click looks, not how far it is in price -- a flat line on a narrow
+        // price range would otherwise never be reachable. Panel 1's own plot
+        // height, not the card body's: the panels below it are other charts
+        // entirely.
+        const scale = perPixel();
         // An unmeasurable view can't be hit-tested against, but it must not
         // leave a PRIOR selection standing either -- a Delete right after
         // would remove a drawing unrelated to this click. Clearing here is
         // what makes "selects nothing" true rather than "selects nothing
         // new, but keeps whatever was already selected."
-        if (element === null || range === null || top === null || bottom === null) {
+        if (scale === null) {
           setSelected(null);
           return;
         }
-        // Chart units per screen pixel, so the test measures how far the
-        // click looks, not how far it is in price -- a flat line on a narrow
-        // price range would otherwise never be reachable.
-        const scale = {
-          price: (Number(top) - Number(bottom)) / paneHeight,
-          time: (Number(range.to) - Number(range.from)) / element.clientWidth,
-        };
         const drawings = current.drawings ?? [];
         let nearest: number | null = null;
         let best = Number.POSITIVE_INFINITY;
@@ -2864,8 +2948,7 @@ function ChartCard({
         return;
       }
       if (active === "level") {
-        // A level IS a price, so it gets one exact click and the platform's
-        // own price-line primitive: full width, axis label.
+        // A level IS a price, so it gets one exact click and a full-width line with an axis label.
         const level: ChartLevel = { price: snapped({ time, value }).value };
         patch({
           levels: [...(current.levels ?? []), level],
@@ -2877,54 +2960,58 @@ function ChartCard({
       if (active === "gann") {
         // A relative low fans up, a relative high fans down: judged against
         // the surrounding bars' range, not against the click alone.
-        const window = price.data().filter(
-          (bar) => Math.abs(Number(bar.time) - time) <= 5 * liveIntervalSeconds,
-        ) as { high?: number; low?: number; value?: number }[];
+        const window = (priceSeries.current?.data ?? []).filter(
+          (bar) => Math.abs(bar.time - time) <= 5 * liveIntervalSeconds,
+        );
         // A line/area/performance price series carries `value`, not high/low.
         const high = window.length > 0 ? Math.max(...window.map((b) => b.high ?? b.value ?? value)) : value;
         const low = window.length > 0 ? Math.min(...window.map((b) => b.low ?? b.value ?? value)) : value;
         const sign: 1 | -1 = value - low <= high - value ? 1 : -1;
-        // Degrees are measured on screen HERE, then recorded as slopes.
-        const element = plotRect();
-        const range = created.timeScale().getVisibleRange();
-        // Panel 1's own plot height, for the same reason as the hit-test
-        // above: the fan is drawn on the candles, so its degrees are
-        // measured on the panel they are in, not on the whole card body.
-        const paneHeight = created.paneSize(0).height;
-        const top = price.coordinateToPrice(0);
-        const bottom = element === null ? null : price.coordinateToPrice(paneHeight);
-        if (element === null || range === null || top === null || bottom === null) return;
-        const perPixel = {
-          price: (Number(top) - Number(bottom)) / paneHeight,
-          time: (Number(range.to) - Number(range.from)) / element.clientWidth,
-        };
-        const slopes = gannSlopes(sign, perPixel.price, perPixel.time);
-        // A detached or not-yet-laid-out container reports 0 for
-        // clientWidth/clientHeight, which turns the divisions above into NaN
-        // or Infinity. Recording that would persist a fan that can never
-        // render, so an unmeasurable view is treated the same as the null
-        // checks above: the click is dropped.
-        // The two ratios are checked as well as the slopes they produce:
-        // gannSlopes divides one by the other, and a zero-width container
-        // (price 0, time Infinity) makes that quotient a perfectly finite 0
-        // -- a flat fan that is an unmeasured view, not a measurement.
-        if (!Number.isFinite(perPixel.price) || !Number.isFinite(perPixel.time)) return;
+        // Degrees are measured on screen HERE, then recorded as slopes, on
+        // panel 1 -- the fan is drawn on the candles. A detached or
+        // not-yet-laid-out chart cannot be measured, and recording that would
+        // persist a fan that can never render: the click is dropped.
+        const per = perPixel();
+        if (per === null) return;
+        const slopes = gannSlopes(sign, per.price, per.time);
         if (slopes.some((slope) => !Number.isFinite(slope))) return;
-        const fan: ChartDrawing = { kind: "gann", a: { time, value }, slopes };
-        patch({
-          drawings: [...(current.drawings ?? []), fan],
-          added: pushAdded(current.added, { facet: "drawings", item: fan }),
-          redo: [],
-        });
+        record({ kind: "gann", a: { time, value }, slopes });
         return;
       }
-      // segment/ray/fib are press-drag-release now (the pointer effect
+      // One click, one figure (the kline port's added tools): a horizontal ray from the click, a vertical line at its
+      // bar, a vertical ray up from it.
+      if (POINT_TOOLS.has(active)) {
+        const at = snapped({ time, value });
+        record(active === "vline" ? { kind: "vline", time: at.time } : { kind: active as "hray" | "vray", a: at });
+        return;
+      }
+      // A note or a tag is a click and then the words: the input takes its place on the plot (see `note`).
+      if (active === "text" || active === "tag") {
+        const rect = plotRect()?.getBoundingClientRect();
+        if (rect !== undefined) setNote({ kind: active, a: snapped({ time, value }), x: event.clientX - rect.left, y: event.clientY - rect.top });
+        return;
+      }
+      // A channel is a dragged baseline (the pointer effect below keeps it on the plot) and this click, which sets how far
+      // apart the parallel sits.
+      if (active === "channel" || active === "price-channel") {
+        const base = baseline.current;
+        if (base === null || base.kind !== active) return;
+        baseline.current = null;
+        release(base.preview);
+        record({ kind: active, a: base.a, b: base.b, c: snapped({ time, value }) });
+        return;
+      }
+      // segment/ray/fib are press-drag-release (the pointer effect
       // below), so a plain click on the plot under one of them records
-      // nothing. This handler still serves panning-select, anchor, level and
-      // gann, which are all genuinely one-click tools.
+      // nothing. This handler serves panning-select, anchor, level, gann
+      // and the one-click tools.
     };
-    created.subscribeClick(handler);
-    return () => created.unsubscribeClick(handler);
+    element.addEventListener("pointerdown", press, true);
+    element.addEventListener("click", handler);
+    return () => {
+      element.removeEventListener("pointerdown", press, true);
+      element.removeEventListener("click", handler);
+    };
     // `chartEpoch`/`priceEpoch`, not `onPatch`: `onPatch` is read from the `live` ref
     // above, not closed over, specifically so this effect does not need to
     // depend on it. WidgetCard currently passes a fresh `onPatch` closure on
@@ -2935,48 +3022,31 @@ function ChartCard({
     // and only `chartEpoch` marks that -- an effect keyed on anything else
     // would stay subscribed to the destroyed chart and go silently dead.
     // `priceEpoch` beside it: the y of every click is read through panel 1's
-    // price series, which the user can swap for a line or an OHLC bar
-    // without rebuilding a single chart.
+    // price axis, which the user can swap for another side or type without
+    // rebuilding a single chart.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chartEpoch, priceEpoch]);
 
-  // Time labels for the interval showing: the viewer's clock on an
-  // intraday axis, UTC dates on a daily one (see chartTimeLabels). Declared
-  // BEFORE the pan gate below, so on a fresh chart the gate's applyOptions is
-  // still the last one made. `chartEpoch` because a rebuild makes new charts
-  // with the library's defaults, which label in UTC with no time. EVERY
-  // panel: they share one axis, and only the panels whose `xmargin` shows it
-  // draw it, but the crosshair's own time label is on all of them.
+  // The time axis for the interval showing (spec, Time-axis labels): the bar interval picks the label rule, and the
+  // day / month boundary lines are drawn in EVERY panel that shares the date range, with their date text only in the
+  // panel that carries the axis (`xmargin` > 0). `chartEpoch` because a rebuild makes new charts with the library's
+  // defaults. A pane the first bar pass has not made yet is skipped; that pass ends in a rerun of this effect.
+  // `candles` only so the first bar pass gets its rerun; each call relays the chart, so a tick that changes nothing skips.
+  const timeAxisApplied = useRef(new WeakMap<Chart, string>());
   useEffect(() => {
-    const labels = chartTimeLabels(intervalSeconds);
-    for (const api of panels.current) api.chart.applyOptions({
-      timeScale: {
-        timeVisible: labels.timeVisible,
-        secondsVisible: labels.secondsVisible,
-        tickMarkFormatter: labels.tickMarkFormatter,
-        // A short mark from the axis to each label, so a label reads as
-        // pointing at a place on the axis rather than floating under it.
-        ticksVisible: true,
-      },
-      // The same marks on the price axis.
-      rightPriceScale: { ticksVisible: true },
-      localization: { timeFormatter: labels.timeFormatter },
-    });
-  }, [intervalSeconds, chartEpoch]);
-
-  // The library's default crosshair is Magnet: its horizontal line, and the
-  // price label it puts on the y axis, snap to the hovered bar's close. Under
-  // the level tool that label read as the price a click would place, when
-  // the click places the price under the pointer (coordinateToPrice in the
-  // click handler), so the line follows the pointer there. Segment and ray
-  // too: their press and release are pointer prices the same way (the drag
-  // path's coordinateToPrice). Declared BEFORE the pan gate for the same
-  // reason as the time labels above.
-  useEffect(() => {
-    const free = tool === "level" || tool === "segment" || tool === "ray";
     for (const api of panels.current) {
-      api.chart.applyOptions({ crosshair: { mode: free ? CrosshairMode.Normal : CrosshairMode.Magnet } });
+      if (api.chart.getIndicators({ name: ART_CANDLES_NAME, paneId: ART_PANE_ID }).length === 0) continue;
+      const wanted = `${intervalSeconds}|${api.def.xmargin > 0}`;
+      if (timeAxisApplied.current.get(api.chart) === wanted) continue;
+      timeAxisApplied.current.set(api.chart, wanted);
+      attachTimeAxis(api.chart, intervalSeconds);
+      addTimeBounds(api.chart, ART_PANE_ID, api.def.xmargin > 0);
     }
-  }, [tool, chartEpoch]);
+  }, [intervalSeconds, chartEpoch, series, candles]);
+
+  // The crosshair is the library's own and always follows the pointer (it has no magnet mode): the label it puts on the
+  // y axis is the price under the pointer, which is what a click places under the level, segment and ray tools. The old
+  // chart snapped it to the hovered bar's close under the other tools; that snap does not exist here.
 
   // Pan and scale belong to "panning" alone. Under a drawing tool the drag IS
   // the drawing gesture, and a time scale that moved under it would pull the
@@ -2988,35 +3058,37 @@ function ChartCard({
   // not just panel 1: the panels share a time scale, so a scroll on the
   // volume panel would drag the price panel's view with it.
   useEffect(() => {
-    for (const api of panels.current) api.chart.applyOptions({
-      handleScroll: tool === "panning",
-      handleScale: tool === "panning",
-    });
+    for (const api of panels.current) {
+      api.chart.setScrollEnabled(tool === "panning");
+      api.chart.setZoomEnabled(tool === "panning");
+    }
   }, [tool, chartEpoch]);
+  // A note being typed is the tool's: another tool (or Escape) drops it.
+  useEffect(() => { setNote(null); }, [tool]);
+  // A channel's baseline waits for the click that sets its width; another tool (or Escape) drops it.
+  useEffect(() => {
+    if (baseline.current !== null && baseline.current.kind !== tool) { release(baseline.current.preview); baseline.current = null; }
+  }, [tool, release]);
 
-  // Modifier drags on panel 1's price axis. lightweight-charts has one axis
-  // gesture -- a plain drag SCALES the price about the press -- and no
-  // modifier of its own, but it does expose each scale's visible range:
+  // Modifier drags on panel 1's price axis. The library's own axis gesture -- a plain drag SCALES the price about the
+  // press -- stays; the rest are ours, built on holding an axis to a range:
   //   shift-drag   PANS the price scale: same spacing, moved up or down.
-  // The library starts its scale from a `mousedown` listener on the axis
-  // canvas. A capture-phase listener on the panel runs before that and stops
+  // A capture-phase listener on the panel runs before the library's and stops
   // the event there, so a modifier press never reaches it. NOT by toggling
-  // handleScale.axisPressedMouseMove off at the press and on at the release:
-  // that shipped first, and in the packaged app's WKWebView a release could
-  // go missing, leaving the gate off -- and every plain drag after it dead.
-  // Nothing here is toggled, so nothing can be left the wrong way round.
+  // the library's own scroll/zoom off at the press and on at the release:
+  // in the packaged app's WKWebView a release could go missing, leaving the
+  // gate off -- and every plain drag after it dead. Nothing here is toggled,
+  // so nothing can be left the wrong way round.
   // Under "panning" only, like the library's own axis drag (the gate above).
-  // The axis is the rightmost `width()` pixels of the panel; below it is the
+  // The axis is the `axisWidth()` pixels at the panel's edge; below the plot is the
   // time axis, which this must not claim.
   //
-  // v12.4.0 drops the alt-drag: it scaled the VOLUME PANE's scale from the
+  // v12.4.0 dropped the alt-drag: it scaled the VOLUME PANE's scale from the
   // price pane's axis, because the volume overlay had no axis of its own to
   // drag. The volume is a series in a panel of its own now, with its own
-  // chart and its own axis, so the library's plain drag scales it there --
-  // and an alt-drag on panel 1 would be scaling whatever happens to be in
-  // panel 2, which is no longer the volume by definition. Panel 1 alone is
-  // special-cased here for the same reason: every other panel's axis is a
-  // real axis the library already drags.
+  // chart and its own axis, so the library's plain drag scales it there.
+  // Panel 1 alone is special-cased here for the same reason: every other
+  // panel's axis is a real axis the library already drags.
   useEffect(() => {
     const panel = panels.current[0];
     const price = priceSeries.current;
@@ -3026,51 +3098,49 @@ function ChartCard({
     const plot = plotRect();
     if (panel === undefined || price === null || element === null || plot === null) return;
     const created = panel.chart;
+    // The scale the PRICE series is on (finding 5), by id: a left scale's pixels are at the other edge of the panel.
+    const axisId = panel.axisId(price.side);
+    if (axisId === null) return;
     // Shift alone (v12.4.0): alt used to claim the press for the volume
     // overlay's scale, which no longer exists as an overlay -- an alt-drag
     // now reaches the library untouched, like any other unclaimed press.
     const claimed = (event: MouseEvent) => event.shiftKey && live.current.tool === "panning";
-    // The pointer's pane-relative y, or null when it is not on the axis.
+    // The pointer's row inside the plot, or null when it is not on the axis.
     const onAxis = (point: { clientX: number; clientY: number }): number | null => {
       const rect = plot.getBoundingClientRect();
-      const y = point.clientY - rect.top;
-      // The axis the PRICE series is on (T6 review, finding 5), which the
-      // spec's own acceptance 2 puts on the left; a left scale's pixels are
-      // at the other edge of the panel.
+      const box = plotBox(created);
       const axis = axisWidth(created, priceSide.current);
-      if (axis === null) return null; // no axis drawn yet, so nothing to press
+      if (axis === null || box === null) return null; // no axis drawn yet, so nothing to press
+      const y = point.clientY - box.top;
       const on = (priceSide.current === "left"
         ? point.clientX - rect.left <= axis
         : point.clientX - rect.left >= rect.width - axis)
-        && y < created.paneSize(0).height;
+        && y >= 0 && y < box.height;
       return on ? y : null;
     };
     // The price under the press stays under the pointer: shift whatever
     // range is showing by however far that price has strayed from the
-    // pointer. Read off the candle series' own pixel mapping, not
-    // span/height -- the range spans the pane LESS its scale margins, so a
-    // span/height pan trails the pointer by the margin fraction.
+    // pointer. Read off the axis's own pixel mapping, not span/height --
+    // the range spans the pane LESS its margins, so a span/height pan
+    // trails the pointer by the margin fraction.
     const panTo = (pressed: number, y: number) => {
-      // The scale the pressed price was READ off (finding 5): panning the
-      // right scale by a price taken through a left-scale series moves a
-      // range the pointer was never over.
-      const scale = created.priceScale(priceSide.current);
-      const showing = scale.getVisibleRange();
-      const under = price.coordinateToPrice(y);
+      const showing = axisRange(created, axisId);
+      const under = priceAtRow(created, axisId, y);
       if (showing === null || under === null) return;
       const delta = pressed - under;
-      scale.setVisibleRange({ from: showing.from + delta, to: showing.to + delta });
+      holdRange(created, axisId, showing.from + delta, showing.to + delta, dragged.current);
     };
     const claim = (event: MouseEvent) => {
       if (claimed(event) && onAxis(event) !== null) event.stopPropagation();
     };
+    const rowOf = (point: { clientY: number }): number => point.clientY - (plotBox(created)?.top ?? 0);
     let drag: ((y: number) => void) | null = null;
     const down = (event: PointerEvent) => {
       drag = null;
       if (!claimed(event)) return;
       const y0 = onAxis(event);
       if (y0 === null) return;
-      const pressed = price.coordinateToPrice(y0);
+      const pressed = priceAtRow(created, axisId, y0);
       if (pressed === null) return;
       drag = (y) => panTo(pressed, y);
       element.setPointerCapture(event.pointerId);
@@ -3080,7 +3150,7 @@ function ChartCard({
       // A release that never arrived must not turn every later hover into
       // a pan: no button down, no drag.
       if ((event.buttons & 1) === 0) { drag = null; return; }
-      drag(event.clientY - plot.getBoundingClientRect().top);
+      drag(rowOf(event));
     };
     const up = () => { drag = null; };
     // iPad: the same two gestures with no modifier keys to hang them on.
@@ -3102,12 +3172,12 @@ function ChartCard({
       event.stopPropagation();
       const second = event.touches[1];
       if (second !== undefined) {
-        const visible = created.priceScale(priceSide.current).getVisibleRange();
+        const visible = axisRange(created, axisId);
         if (visible === null) return;
         touch = { spread: Math.max(Math.abs(second.clientY - first.clientY), 1), ...visible };
         return;
       }
-      const pressed = price.coordinateToPrice(y0);
+      const pressed = priceAtRow(created, axisId, y0);
       touch = pressed === null ? null : { pan: pressed };
     };
     const touchMove = (event: TouchEvent) => {
@@ -3116,13 +3186,13 @@ function ChartCard({
       const first = event.touches[0];
       const second = event.touches[1];
       if (first === undefined) return;
-      if ("pan" in touch) { panTo(touch.pan, first.clientY - plot.getBoundingClientRect().top); return; }
+      if ("pan" in touch) { panTo(touch.pan, rowOf(first)); return; }
       if (second === undefined) return;
       // Fingers apart, range in.
       const coeff = Math.max(touch.spread / Math.max(Math.abs(second.clientY - first.clientY), 1), 0.1);
       const centre = (touch.from + touch.to) / 2;
       const half = ((touch.to - touch.from) * coeff) / 2;
-      created.priceScale(priceSide.current).setVisibleRange({ from: centre - half, to: centre + half });
+      holdRange(created, axisId, centre - half, centre + half, dragged.current);
     };
     const touchEnd = (event: TouchEvent) => { if (event.touches.length === 0) touch = null; };
     element.addEventListener("touchstart", touchStart, true);
@@ -3158,7 +3228,9 @@ function ChartCard({
     // Panel 1's PRICE scale, whichever side that is (finding 5): on a card
     // whose price sits on the left, the right scale is a percent axis and
     // its span says nothing about how this symbol is quoted.
-    const showing = panels.current[0]?.chart.priceScale(priceSide.current).getVisibleRange() ?? null;
+    const panel = panels.current[0];
+    const id = panel?.axisId(priceSide.current) ?? null;
+    const showing = panel === undefined || id === null ? null : axisRange(panel.chart, id);
     return priceDecimals(showing === null ? Number.NaN : showing.to - showing.from);
   }, []);
 
@@ -3168,83 +3240,140 @@ function ChartCard({
     const panel = panels.current[0];
     const price = priceSeries.current;
     // As the axis effect above: listeners on the host's root, geometry from
-    // panel 1 -- a drag that starts in another panel is refused by the
-    // pane-height guard in pointAt below.
+    // panel 1 -- a drag that starts in another panel is outside panel 1's
+    // plot, which pointAtClient refuses.
     const element = node.current;
     const plot = plotRect();
     if (panel === undefined || price === null || element === null || plot === null) return;
     const created = panel.chart;
+    const axis = axisFor(panel, price.side);
 
-    // Screen pixels -> chart units. Either half returning null means the
-    // pointer is off the loaded data or outside the pane, so there is no
-    // point there to press on or release onto.
-    //
+    // Screen pixels -> chart units. Null means the pointer is off the
+    // loaded data or outside the plot, so there is no point there to press
+    // on or release onto.
+    const rawAt = (event: PointerEvent): ChartPoint | null => {
+      const hit = pointAtClient(created, axis, event.clientX, event.clientY);
+      return hit === null ? null : { time: hit.time, value: hit.value };
+    };
     // Magnet (spec §7.2) lands HERE rather than at the release, so both ends
     // of a drag snap and the preview shows where the line will actually go
     // -- a preview that ignored the magnet would jump on release.
     const pointAt = (event: PointerEvent): ChartPoint | null => {
-      const rect = plot.getBoundingClientRect();
-      // Below panel 1's plot (its time axis, if it carries one) there is no
-      // price to press on.
-      if (event.clientY - rect.top > created.paneSize(0).height) return null;
-      const time = created.timeScale().coordinateToTime(event.clientX - rect.left);
-      const value = price.coordinateToPrice(event.clientY - rect.top);
-      if (time === null || value === null) return null;
-      const point = { time: Number(time), value: Number(value) };
-      return live.current.magnet ? snapToBar(live.current.candles, point, live.current.intervalSeconds) : point;
+      const point = rawAt(event);
+      return point !== null && live.current.magnet ? snapToBar(live.current.candles, point, live.current.intervalSeconds) : point;
     };
 
-    // setData wants strictly ascending times, and a drag crosses its own
-    // press bar all the time, so the pair is sorted here and a degenerate one
-    // collapses to a single point rather than being handed over twice.
-    const paint = (preview: ISeriesApi<"Line">, press: ChartPoint, at: ChartPoint) => {
-      const points = press.time === at.time ? [press]
-        : press.time < at.time ? [press, at] : [at, press];
-      preview.setData(points.map((point) => ({ time: point.time as never, value: point.value })));
+    // A drawing in the preview colour on the chart, owned until released. The preview is the adapter's accent at 60%
+    // opacity, which none of the committed accent lines are, and it is the thinnest line on the plot -- so an
+    // in-progress line can never be mistaken for something already saved.
+    const ghost = (drawing: ChartDrawing): OverlayHandle => {
+      const ink = live.current.t.drawings.preview;
+      const handle = drawExisting(created, drawing, live.current.drawingEdge, { segment: ink, fib: ink, gann: ink }, {
+        logScale: false, bars: created.getDataList().map((bar) => bar.timestamp / 1000),
+        paneId: ART_PANE_ID, ...(price.side === "left" ? { yAxisId: axis } : {}),
+      });
+      owned.current.add(handle);
+      return handle;
     };
 
-    // Ends the drag whatever the outcome, and hands back what it was. The
-    // "is this still the live chart" guard is the one the drawing cleanup
-    // below uses, for the same reason: a rebuild that lands mid-drag has
-    // already called remove() on this chart, and removeSeries after that
-    // throws.
+    // Ends the press-drag whatever the outcome, and hands back what it was. A rebuild that lands mid-drag has already
+    // released the preview with the rest of what the charts held (onPanelsDispose), so releasing twice is nothing.
     const end = () => {
       const current = drag.current;
       drag.current = null;
-      if (current !== null && panels.current[0]?.chart === created) created.removeSeries(current.preview);
+      if (current !== null) release(current.preview);
       return current;
     };
 
+    // Dragging a handle (spec, Drawings): the grabbed point of the selected drawing, or a level's line, follows the
+    // pointer as a ghost and is rewritten in the card on release.
+    type Grab =
+      | { kind: "drawing"; index: number; handle: DragHandle; original: ChartDrawing; preview: OverlayHandle }
+      | { kind: "level"; index: number; original: ChartLevel; preview: ReturnType<typeof guideLines> };
+    let edit: Grab | null = null;
+    const pixelOf = (point: { time?: number; value?: number }) => created.convertToPixel(
+      { ...(point.time === undefined ? {} : { timestamp: ms(point.time) }), ...(point.value === undefined || !Number.isFinite(point.value) ? {} : { value: point.value }) },
+      { paneId: ART_PANE_ID, ...(axis === undefined ? {} : { yAxisId: axis }) },
+    ) as { x?: number; y?: number };
+    const grabAt = (event: PointerEvent): { kind: "drawing"; index: number; handle: DragHandle } | { kind: "level"; index: number } | null => {
+      const box = plotBox(created);
+      if (box === null) return null;
+      const [x, y] = [event.clientX - box.left, event.clientY - box.top];
+      if (x < 0 || y < 0 || x > box.width || y > box.height) return null;
+      const { state: card, selected: picked } = live.current;
+      const chosen = picked === null ? undefined : card.drawings?.[picked];
+      if (picked !== null && chosen !== undefined) {
+        let best: DragHandle | null = null;
+        let nearest = HIT_PIXELS;
+        for (const h of handlesOf(chosen)) {
+          const at = pixelOf(h.at);
+          if (at.x === undefined) continue;
+          const away = at.y === undefined ? Math.abs(at.x - x) : Math.hypot(at.x - x, at.y - y);
+          if (away <= nearest) { best = { point: h.point }; nearest = away; }
+        }
+        if (best !== null) return { kind: "drawing", index: picked, handle: best };
+      }
+      let line: number | null = null;
+      let nearest = HIT_PIXELS;
+      (card.levels ?? []).forEach((level, index) => {
+        const at = isDraggable(level) ? pixelOf({ value: level.price }).y : undefined;
+        if (at !== undefined && Math.abs(at - y) <= nearest) { line = index; nearest = Math.abs(at - y); }
+      });
+      return line === null ? null : { kind: "level", index: line };
+    };
+    const endEdit = (): Grab | null => {
+      const done = edit;
+      edit = null;
+      if (done !== null) {
+        release(done.preview);
+        created.setScrollEnabled(live.current.tool === "panning");
+      }
+      return done;
+    };
+
     const down = (event: PointerEvent) => {
-      if (!DRAG_TOOLS.has(live.current.tool)) return;
-      const press = pointAt(event);
+      const active = live.current.tool;
+      if (active === "panning") {
+        const grab = grabAt(event);
+        if (grab === null) return;
+        const card = live.current.state;
+        element.setPointerCapture(event.pointerId);
+        // The library would pan under the drag; it is off until the release (pointerdown precedes its own mousedown).
+        created.setScrollEnabled(false);
+        if (grab.kind === "drawing") {
+          const original = card.drawings![grab.index]!;
+          edit = { ...grab, original, preview: ghost(original) };
+        } else {
+          const original = card.levels![grab.index]!;
+          const preview = guideLines(created, ART_PANE_ID, [original.price], live.current.t.drawings.preview, axis);
+          owned.current.add(preview);
+          edit = { ...grab, original, preview };
+        }
+        return;
+      }
+      if (!DRAG_TOOLS.has(active)) return;
+      const start = pointAt(event);
       // No usable press point, no drag: arming one anyway would commit a
       // NaN-timed drawing on release.
-      if (press === null) return;
+      if (start === null) return;
+      // A channel still waiting for its width gives way to the new baseline.
+      if (baseline.current !== null) { release(baseline.current.preview); baseline.current = null; }
       // Without capture, a release past the chart's edge -- which is where a
       // drag out toward the live edge naturally ends -- never arrives, and
       // the preview would hang there with no way to finish or drop it.
       element.setPointerCapture(event.pointerId);
-      const preview = created.addSeries(LineSeries, {
-        // The preview is the adapter's accent at 60% opacity, which none of
-        // the committed accent lines are, and it is the thinnest line on the
-        // plot -- so an in-progress line can never be mistaken for something
-        // already saved.
-        color: live.current.t.drawings.preview,
-        lineWidth: 1,
-        priceLineVisible: false,
-        lastValueVisible: false,
-        crosshairMarkerVisible: false,
-        // The preview annotates the view, it must not drive it: without this
-        // the candles rescale under every pointermove that leaves the current
-        // price range.
-        autoscaleInfoProvider: () => null,
-      });
-      paint(preview, press, press);
-      drag.current = { press, preview };
+      drag.current = { press: start, preview: ghost({ kind: "segment", a: start, b: start }) };
     };
 
     const move = (event: PointerEvent) => {
+      if (edit !== null) {
+        const raw = rawAt(event);
+        if (raw === null) return;
+        const { magnet, candles: bars, intervalSeconds: step, drawingEdge: edge } = live.current;
+        if (edit.kind === "drawing") edit.preview.update(rewriteDrawingOnDrag(edit.original, edit.handle, raw, magnet, bars, step), edge);
+        else edit.preview.set([rewriteLevelOnDrag(edit.original, raw, magnet, bars, step).price]);
+        return;
+      }
       const current = drag.current;
       if (current === null) return;
       const at = pointAt(event);
@@ -3252,16 +3381,42 @@ function ChartCard({
       // blanking it, the same way the crosshair legend falls back instead of
       // going empty.
       if (at === null) return;
-      paint(current.preview, current.press, at);
+      current.preview.update({ kind: "segment", a: current.press, b: at }, live.current.drawingEdge);
     };
 
     const up = (event: PointerEvent) => {
-      const current = end();
+      const grabbed = endEdit();
+      if (grabbed !== null) {
+        const raw = rawAt(event);
+        const { magnet, candles: bars, intervalSeconds: step, state: card, onPatch: patch } = live.current;
+        if (raw === null) return;
+        if (grabbed.kind === "drawing") {
+          const next = rewriteDrawingOnDrag(grabbed.original, grabbed.handle, raw, magnet, bars, step);
+          // Only if the card still holds what was grabbed: a patch from elsewhere may have moved the list on.
+          if (JSON.stringify(next) === JSON.stringify(grabbed.original) || JSON.stringify(card.drawings?.[grabbed.index]) !== JSON.stringify(grabbed.original)) return;
+          patch({ drawings: (card.drawings ?? []).map((d, i) => (i === grabbed.index ? next : d)), added: remapAddedEntry(card.added ?? [], grabbed.original, next) });
+        } else {
+          const next = rewriteLevelOnDrag(grabbed.original, raw, magnet, bars, step);
+          if (next.price === grabbed.original.price || JSON.stringify(card.levels?.[grabbed.index]) !== JSON.stringify(grabbed.original)) return;
+          patch({ levels: (card.levels ?? []).map((l, i) => (i === grabbed.index ? next : l)), added: remapAddedEntry(card.added ?? [], grabbed.original, next) });
+        }
+        return;
+      }
+      const current = drag.current;
       if (current === null) return;
-      const release = pointAt(event);
-      if (release === null) return;
+      drag.current = null;
+      const to = pointAt(event);
       const { tool: active, state: card, onPatch: patch } = live.current;
       const first = current.press;
+      // A channel's baseline stays on the plot, as its own preview, until the click that sets its width.
+      if ((active === "channel" || active === "price-channel") && to !== null && to.time !== first.time) {
+        const [a, b] = first.time < to.time ? [first, to] : [to, first];
+        baseline.current = { kind: active, a, b, preview: current.preview };
+        return;
+      }
+      // Whatever else ends here takes the preview away -- which is what makes a zero-width release a VISIBLE no-op.
+      release(current.preview);
+      if (to === null) return;
       // Measure records nothing (spec §7.2): the release leaves a floating
       // label reading Δprice, bars and duration, and the next click on the
       // plot dismisses it. Placed at the release, in plot-relative pixels.
@@ -3271,19 +3426,16 @@ function ChartCard({
       if (active === "measure") {
         const rect = plot.getBoundingClientRect();
         setMeasure({
-          a: first, b: release,
+          a: first, b: to,
           x: event.clientX - rect.left, y: event.clientY - rect.top,
-          text: measureBetween(first, release, live.current.intervalSeconds, decimalsNow()).text,
+          text: measureBetween(first, to, live.current.intervalSeconds, decimalsNow()).text,
         });
         return;
       }
-      // Zero width: no line to record and no slope to derive. `end` above has
-      // already taken the preview away, which is what makes this a VISIBLE
-      // no-op -- the two-click path dropped the same case with nothing on
-      // screen to show for it, and users read that as a broken tool.
-      if (release.time === current.press.time) return;
-      const { time, value } = release;
-      const [a, b] = first.time < time ? [first, release] : [release, first];
+      // Zero width: no line to record and no slope to derive.
+      if (to.time === first.time) return;
+      const { time, value } = to;
+      const [a, b] = first.time < time ? [first, to] : [to, first];
       const drawing: ChartDrawing =
         active === "ray"
           // The release only ever fixes the RATE. The far end is always
@@ -3301,7 +3453,7 @@ function ChartCard({
       });
     };
 
-    const cancel = () => { end(); };
+    const cancel = () => { end(); endEdit(); };
 
     element.addEventListener("pointerdown", down);
     element.addEventListener("pointermove", move);
@@ -3312,20 +3464,21 @@ function ChartCard({
       element.removeEventListener("pointermove", move);
       element.removeEventListener("pointerup", up);
       element.removeEventListener("pointercancel", cancel);
-      // A chartEpoch bump mid-drag leaves `drag.current` holding a series on a
-      // chart that no longer exists. `end` drops the drag either way and
-      // skips the removeSeries once this is not the live instance, so the
+      // A chartEpoch bump mid-drag leaves `drag.current` holding a preview on a
+      // chart that no longer exists. `end` drops the drag either way, so the
       // next pointerup finds nothing armed instead of committing against a
       // dead press.
       end();
+      endEdit();
     };
     // `chartEpoch`/`priceEpoch`, same discipline as the click and crosshair
     // effects above: these handlers close over ONE chart instance and one
-    // price series, and a rebuild (or a price series swapped for another
-    // type) replaces them. `tool`/`state`/`onPatch`/`magnet` are read
+    // price axis, and a rebuild (or a price series swapped for another
+    // side) replaces them. `tool`/`state`/`onPatch`/`magnet` are read
     // through `live.current` rather than the closure, so a tool switch never
     // has to tear the listeners down and re-add them. `decimalsNow` is
     // keyed on nothing (it reads refs), so listing it costs no resubscribe.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chartEpoch, priceEpoch, decimalsNow]);
 
   /**
@@ -3468,119 +3621,114 @@ function ChartCard({
     // draw kept its "—" until something else re-rendered (hand check 2026-11-14).
   }, [candles, panes, studies, series, extraBars, resolveWindowed, legendValues]);
 
+  // The crosshair legend. The library reports the pointer in pixels (a crosshair with none is the pointer leaving), so
+  // the bar under it is read back from x, in the library's own time (ms), which is also what each axis tag takes.
   useEffect(() => {
     const apis = panels.current;
     if (apis.length === 0) return;
-    const handler = (param: { time?: unknown; point?: unknown }) => {
-      const { candles: liveCandles } = live.current;
-      // No point means the pointer left the plot; no time means it's over
-      // the plot but off the loaded data. Either way, fall back to the last
-      // bar rather than blank the legend.
-      const off = param.point === undefined || param.time === undefined;
-      const under = off ? undefined : liveCandles.find((c) => c.time === Number(param.time));
-      legendSink.current?.(under === undefined ? legendValues(liveCandles.at(-1) ?? null, true) : legendValues(under));
-      // The axis labels follow the same pointer. A time is pushed, not a
-      // value: each label looks its own point up, so a series with no point
-      // there (a study inside its warm-up) hides itself rather than being
-      // told a number that is not its own. Off the plot, null returns every
-      // label to its series' last point -- the resting label.
-      const at = param.point === undefined || param.time === undefined ? null : param.time;
-      for (const held of labels.current.values()) held.setTime(at);
-    };
-    // Every panel, not just panel 1: hovering a study panel has to move the
-    // legend too, and the host mirrors the crosshair across the panels
-    // anyway -- each mirror fires the hovered panel's own subscription.
-    for (const api of apis) api.chart.subscribeCrosshairMove(handler);
-    return () => { for (const api of apis) api.chart.unsubscribeCrosshairMove(handler); };
+    const subs = apis.map((api) => {
+      const handler = guarded("crosshair legend", (data?: unknown) => {
+        const { candles: liveCandles } = live.current;
+        // No crosshair means the pointer left the plot; no bar under x means it is over the plot but off the loaded
+        // data. Either way, fall back to the last bar rather than blank the legend.
+        const { x, paneId } = (data ?? {}) as { x?: number; paneId?: string };
+        const at = x === undefined ? undefined : (api.chart.convertFromPixel([{ x }], { paneId }) as { timestamp?: number }[])[0]?.timestamp;
+        const under = at === undefined ? undefined : liveCandles.find((c) => c.time === at / 1000);
+        legendSink.current?.(under === undefined ? legendValues(liveCandles.at(-1) ?? null, true) : legendValues(under));
+        // The axis labels follow the same pointer. A time is pushed, not a
+        // value: each label looks its own point up, so a series with no point
+        // there (a study inside its warm-up) hides itself rather than being
+        // told a number that is not its own. Off the plot, null returns every
+        // label to its series' last point -- the resting label.
+        for (const held of labels.current.values()) held.setTime(under === undefined ? null : at ?? null);
+      });
+      // Every panel, not just panel 1: hovering a study panel has to move the
+      // legend too, and the host mirrors the crosshair across the panels
+      // quietly (a follower's crosshair raises no action), so only the hovered panel's own fires.
+      api.chart.subscribeAction("onCrosshairChange", handler);
+      return [api.chart, handler] as const;
+    });
+    return () => { for (const [chart, handler] of subs) chart.unsubscribeAction("onCrosshairChange", handler); };
     // `chartEpoch`, not the values the handler reads -- same discipline as
     // the click-handler effect above, so a theme flip's chart teardown
     // doesn't leave this subscribed to the destroyed instance.
   }, [chartEpoch, legendValues]);
 
+  // The levels: a dashed full-width line at each price and its price on the axis, in the level's colour (proposals in
+  // theirs). The lines follow the price series' axis; the tags are the right axis' (see `label`). Both are held in
+  // `owned`, so a rebuild takes them off while the chart is alive.
   useEffect(() => {
+    const panel = panels.current[0];
     const price = priceSeries.current;
-    if (price === null) return;
+    if (panel === undefined || price === null) return;
+    const created = panel.chart;
     const d = t.drawings;
+    ensurePane(panel);
     const shown = (state.levels ?? []).filter((level) => !(hideRita && level.origin === "rita"));
-    const lines = shown.map((level) => price.createPriceLine({
-      price: level.price,
-      color: level.origin === undefined ? d.level : d.proposed,
-      lineWidth: 1,
-      lineStyle: LineStyle.Dashed,
-      axisLabelVisible: true,
-      title: level.origin === undefined ? "S/R" : level.origin,
-    }));
-    // This cleanup runs against `price` even after a later render has torn
-    // that instance down (the host's chart.remove() on a rebuild) and moved
-    // on to a new one. Unlike removeSeries, removePriceLine does not throw
-    // synchronously on a dead series -- but it still routes through to a
-    // requestAnimationFrame paint on the destroyed widget, so the same
-    // "is this still the live instance" guard applies here too.
-    return () => {
-      if (priceSeries.current === price) for (const line of lines) price.removePriceLine(line);
-    };
+    const made: { detach: () => void }[] = [];
+    const axis = panel.axisId(price.side) ?? undefined;
+    for (const [proposed, color] of [[false, d.level], [true, d.proposed]] as const) {
+      const prices = shown.filter((level) => (level.origin !== undefined) === proposed).map((level) => level.price);
+      if (prices.length === 0) continue;
+      const lines = guideLines(created, ART_PANE_ID, prices, color, axis);
+      owned.current.add(lines);
+      made.push(lines);
+    }
+    // A tag rests on its level (no crosshair time is ever pushed to it), keyed on a bar the chart holds.
+    const anchorAt = created.getDataList().at(-1)?.timestamp;
+    if (price.side === "right" && anchorAt !== undefined) {
+      for (const level of shown) {
+        const tag = priceAxisLabel(created, ART_PANE_ID, level.origin === undefined ? d.level : d.proposed, (value) => `${level.origin === undefined ? "S/R" : level.origin} ${formatPrice(value, decimalsNow())}`);
+        tag.setValues(new Map([[anchorAt, level.price]]));
+        owned.current.add(tag);
+        made.push(tag);
+      }
+    }
+    return () => { for (const handle of made) release(handle); };
     // `chartEpoch`/`priceEpoch` too, not just `state.levels`: a rebuild
-    // replaces the charts (and their series) without touching
-    // `state.levels`' identity. The cleanup above ran against the OLD
-    // (now-destroyed) series -- harmless -- but without them this effect
-    // would never rerun to redraw the lines onto the NEW one, and every
-    // level would silently vanish after a theme flip. Same failure mode the
-    // series pass above already guards against.
+    // replaces the charts without touching `state.levels`' identity, and
+    // without them this effect would never rerun to redraw the lines onto
+    // the NEW one -- every level would silently vanish after a theme flip.
+    // Same failure mode the series pass above already guards against.
+    // `candles.length` because a tag is keyed on the newest bar the chart holds.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state.levels, chartEpoch, priceEpoch, hideRita]);
+  }, [state.levels, chartEpoch, priceEpoch, hideRita, candles.length]);
 
-  const drawnLines = useRef<ISeriesApi<"Line">[]>([]);
+  // The drawings (spec, Rendering): panel 1's chart carries them, the levels and the tool rail by convention. Each is
+  // one overlay (kline/drawings.ts), made again whenever the list, the edge they ride to, the selection or the bars
+  // change; a selected one is drawn a pixel wider in the selection colour, with a dot on each handle.
   useEffect(() => {
-    // Panel 1 (spec, Rendering): the drawings, the levels and the tool rail
-    // act on the price panel by convention.
     const panel = panels.current[0];
     if (panel === undefined) return;
     const created = panel.chart;
     const d = t.drawings;
-    (state.drawings ?? []).forEach((drawing, index) => {
-      for (const line of pointsOf(drawing, drawingEdge)) {
-        const figure = created.addSeries(LineSeries, {
-          color: index === selected ? d.selected
-            : drawing.kind === "gann" ? d.gann
-            : drawing.kind === "fib" ? d.fib : d.segment,
-          lineWidth: index === selected ? 2 : 1,
-          priceLineVisible: false,
-          lastValueVisible: false,
-          crosshairMarkerVisible: false,
-          // Drawings annotate the price scale, they must not drive it: a
-          // gann fan's 60° far end squashes the candles otherwise.
-          autoscaleInfoProvider: () => null,
-        });
-        figure.setData(line.map((point) => ({ time: point.time as never, value: point.value })));
-        drawnLines.current.push(figure);
-      }
+    ensurePane(panel);
+    const colors: DrawingColors = { segment: d.segment, fib: d.fib, gann: d.gann, selected: d.selected, ink: tokens["--bg-card"] };
+    // The bars the drawings' times snap to (a saved point whose time has no bar at this interval takes the bar that
+    // contains it), and the price scale a ray or fan is true to: a log one curves them.
+    const bars = created.getDataList().map((bar) => bar.timestamp / 1000);
+    const logScale = scaleOf(live.current.state, 1, priceSide.current) === "log";
+    // A price on the left scale is converted through that axis (an overlay has none of its own).
+    const yAxisId = priceSide.current === "left" ? panel.axisId("left") ?? undefined : undefined;
+    const handles = (state.drawings ?? []).map((drawing, index) => {
+      const handle = drawExisting(created, drawing, drawingEdge, colors, { logScale, bars, paneId: ART_PANE_ID, ...(yAxisId === undefined ? {} : { yAxisId }) });
+      handle.setSelected(index === selected);
+      owned.current.add(handle);
+      return handle;
     });
-    return () => {
-      // `created` is this effect's own chart instance, captured when it last
-      // ran. PanelHost removes its charts inside a CHILD effect, which runs
-      // before this cleanup on the same commit; in lightweight-charts,
-      // remove() empties the series map and a removeSeries() after that
-      // throws. Only touch `created` while it is still a chart this
-      // component currently holds.
-      if (panels.current[0]?.chart === created) {
-        for (const figure of drawnLines.current) created.removeSeries(figure);
-      }
-      drawnLines.current = [];
-    };
+    return () => { for (const handle of handles) release(handle); };
     // `chartEpoch` too, not just `state.drawings`/`drawingEdge`: a rebuild
-    // replaces the charts (and their series) without touching either of
+    // replaces the charts (and their overlays) without touching either of
     // those identities. Same failure mode the series/levels effects above
     // already guard against -- without it, every drawing would silently
-    // vanish after a theme flip. `selected` too:
-    // it drives the highlight colour above, so a selection change must
-    // redraw. Colour alone cannot mark a selected fib or gann, whose family
-    // colour is the accent already -- so the selected drawing is also drawn
-    // a pixel wider. `t` is NOT listed: the adapter's output only changes
-    // with the theme mode, which rebuilds every chart and so bumps
-    // `chartEpoch` -- and an effect that also listed it would run once
-    // against the charts that flip had already removed.
+    // vanish after a theme flip. `selected` too: it drives the highlight,
+    // so a selection change must redraw. `candles.length` and `intervalSeconds`
+    // are the bars the times snap to; `state.scales` the log curve. `t` is NOT
+    // listed: the adapter's output only changes with the theme mode, which
+    // rebuilds every chart and so bumps `chartEpoch` -- and an effect that
+    // also listed it would run once against the charts that flip had already removed.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state.drawings, drawingEdge, chartEpoch, selected]);
+  }, [state.drawings, drawingEdge, chartEpoch, priceEpoch, selected, intervalSeconds, candles.length, state.scales]);
 
   // Undo pops the card's saved stack: the newest figure the user added that
   // is still on the card, and the LAST equal copy of it, since the newest is
@@ -3628,9 +3776,10 @@ function ChartCard({
   const drawingCount = (state.drawings ?? []).length + (state.levels ?? []).length + (state.anchors ?? []).length;
 
   /**
-   * The chart as a PNG (spec §4.6). takeScreenshot composes a chart's panes
-   * and the watermark into one canvas; saveBinaryFile runs the platform's
-   * save dialog. A failure is logged, never thrown at the user mid-chart.
+   * The chart as a PNG (spec §4.6). Each panel is exported by the library at
+   * SNAPSHOT_SCALE (getConvertPictureUrl, via shootAt) and stitched into one
+   * canvas; saveBinaryFile runs the platform's save dialog. A failure is logged, never thrown at the user
+   * mid-chart.
    *
    * EVERY panel, not just the first (owner, 2026-09-27: "the PNG renderer
    * only exports panel1"). Each panel is its own chart with its own canvas
@@ -3650,14 +3799,17 @@ function ChartCard({
    * old export than none.
    */
   const snapshot = async () => {
-    const shots = panels.current.flatMap((panel) => {
+    const shots: { canvas: HTMLCanvasElement; rect: Rect }[] = [];
+    for (const panel of panels.current) {
       const rect = panel.rect();
-      if (rect === null) return [];
-      const canvas = shootAt(panel.chart, rect, SNAPSHOT_SCALE);
-      return canvas === null ? [] : [{ canvas, rect }];
-    });
+      if (rect === null || !(rect.w > 0) || !(rect.h > 0)) continue;
+      const canvas = await shootAt(panel.chart, tokens["--bg-card"], SNAPSHOT_SCALE);
+      if (canvas !== null) shots.push({ canvas, rect });
+    }
+    const trimmed = trimCollapsed(shots.map((shot) => shot.rect));
+    shots.forEach((shot, i) => { shot.rect = trimmed[i]!; });
     // The mark the CARD is showing, drawn into the export as well: it is a DOM
-    // element now, and `takeScreenshot` captures only the chart canvas.
+    // element now, and the export draws only the chart canvases.
     const style = watermarkStyle(theme, t);
     const image = await loadMark(style.src);
     // The header band, on unless the card turned it off. Composed from the
@@ -3678,8 +3830,8 @@ function ChartCard({
       tokens["--bg-card"],
       image === null ? null : { image, opacity: style.opacity, padding: style.padding },
       header,
-    ) ?? panels.current[0]?.chart.takeScreenshot();
-    if (canvas === undefined || canvas === null) return;
+    ) ?? (panels.current[0] === undefined ? null : await shootAt(panels.current[0].chart, tokens["--bg-card"], SNAPSHOT_SCALE));
+    if (canvas === null) return;
     await saveBinaryFile(snapshotName(symbol, interval), "PNG image", await canvasBytes(canvas), "png");
   };
   const onSnapshot = () => { void reportError("chart snapshot", snapshot()); };
@@ -3854,11 +4006,15 @@ function ChartCard({
       intervalChildren={
         <IntervalPopover
           interval={interval}
+          barStart={state.barStart}
+          // No exchange = crypto, forex or not yet classified: no sessions to start bars on.
+          utcDayMarket={exchange === null}
           // A custom interval is the same `interval` field as a chip (spec
           // 2026-09-25, G6/G10): the wire string goes through the same patch
           // path, so F's interval group and every downstream reader get it
           // with no extra work.
-          onApply={(wire) => onPatch({ interval: wire })}
+          // No second argument is the default start, stored as absent (undefined drops out of the JSON).
+          onApply={(wire, barStart) => onPatch({ interval: wire, barStart })}
           onClose={() => setIntervalOpen(false)}
         />
       }
@@ -4215,7 +4371,7 @@ function ChartCard({
       </div>
       {short ? null : rangeNotes.map((note) => <div key={note} className="chart-range-note" role="status" title={note}>{note}</div>)}
       {/* Mounted on every live card, empty or not, so a screen reader announces the note that arrives in it. */}
-      {liveCard ? <div className="chart-live-note" role="status" title={[liveText, volumeText].filter(Boolean).join(" ") || undefined}>{liveText}{volumeText === null ? null : <div>{volumeText}</div>}</div> : null}
+      {liveCard || liveText !== null || reachText !== null ? <div className="chart-live-note" role="status" title={[liveText, volumeText, reachText].filter(Boolean).join(" ") || undefined}>{liveText}{volumeText === null ? null : <div>{volumeText}</div>}{reachText === null ? null : <div>{reachText}</div>}</div> : null}
       {(state.levels ?? []).some((level) => level.origin !== undefined) && (
         <div role="group" aria-label="Proposed levels">
           {(state.levels ?? []).map((level, index) =>
@@ -4276,7 +4432,7 @@ function ChartCard({
             onPointerDownCapture={() => { heldView.current = null; }}
             onWheelCapture={() => { heldView.current = null; }}
           >
-            {/* One lightweight-charts instance per panel (spec, Rendering),
+            {/* One chart instance per panel (spec, Rendering),
                 positioned by the `panels` parameter's percentages and
                 sharing one time axis and one crosshair. The host owns the
                 instances; this component draws into the handles it hands
@@ -4289,7 +4445,8 @@ function ChartCard({
               usedSides={usedSides}
               theme={t}
               mode={theme}
-              timeScaleBehavior={timeScaleBehavior}
+              styles={styles}
+              scaleFor={scaleFor}
               order={panelOrder}
               window={loadedWindow}
               resolve={resolveWindowed}
@@ -4300,8 +4457,42 @@ function ChartCard({
           {measure === null ? null : (
             <div className="chart-measure" style={{ left: measure.x, top: measure.y }}>{measure.text}</div>
           )}
+          {note === null ? null : (
+            <input
+              className="chart-note"
+              style={{ left: note.x, top: note.y }}
+              aria-label={note.kind === "tag" ? "Tag text" : "Note text"}
+              maxLength={NOTE_MAX}
+              // eslint-disable-next-line jsx-a11y/no-autofocus -- the click that placed it asked for the words
+              autoFocus
+              onBlur={() => setNote(null)}
+              onKeyDown={(event) => {
+                if (event.key !== "Enter") return;
+                const text = event.currentTarget.value.trim();
+                setNote(null);
+                if (text === "") return;
+                const drawing: ChartDrawing = { kind: note.kind, a: note.a, text };
+                onPatch({
+                  drawings: [...(state.drawings ?? []), drawing],
+                  added: pushAdded(state.added, { facet: "drawings", item: drawing }),
+                  redo: [],
+                });
+              }}
+            />
+          )}
         </div>
       </div>
+      {usedSides.every((used) => !used.left && !used.right) ? null : (
+        <div className="chart-scales">
+          {usedSides.flatMap((used, i) => (["left", "right"] as const).filter((side) => used[side]).map((side) => (
+            <ScaleControl
+              key={`${i + 1}:${side}`} panel={i + 1} side={side} value={scaleOf(state, i + 1, side)}
+              onChange={(mode) => onPatch({ scales: withScale(state.scales, i + 1, side, mode) })}
+            />
+          )))}
+          {scaleNote === "" ? null : <span className="chart-scales-note" role="status">{scaleNote}</span>}
+        </div>
+      )}
       <StatusBar
         status={status}
         // Which plane is actually connected, so the bar names the route the

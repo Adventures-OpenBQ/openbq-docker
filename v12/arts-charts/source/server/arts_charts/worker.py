@@ -77,6 +77,7 @@ from arts_charts.conditions import (
 from arts_charts.history_pacer import interval_step
 from arts_charts.inbox import WORKER_HEADER
 from arts_charts.ntfy import Ntfy, NtfyError
+from arts_charts.odp_bars import wants_clock
 from arts_charts.rita import Mcp, Rita, RitaUnavailable
 from arts_charts.schedules import latest
 from arts_charts.store import DEFAULT_URL, MIGRATIONS, NotFound, Store
@@ -232,7 +233,8 @@ class Worker:
         snapshot = read.pop(clock)
         candles = snapshot["candles"]
         self._due[watch["id"]] = self._next_look(body, clock, candles, now)
-        i = complete_index(candles, clock, body["interval"], now, self.sessions)
+        i = complete_index(candles, clock, body["interval"], now, self.sessions,
+                           wants_clock(body["interval"], clock, body.get("barStart", "open")))
         if i is None:
             return
         bar_time = datetime.fromisoformat(candles[i]["time"]).isoformat()
@@ -251,7 +253,9 @@ class Worker:
         the close, or a bar late from ODP), one bar's width from now, 1-15 minutes."""
         if candles:
             end = bar_end(symbol, body["interval"],
-                          datetime.fromisoformat(candles[-1]["time"]), self.sessions).replace(tzinfo=timezone.utc)
+                          datetime.fromisoformat(candles[-1]["time"]), self.sessions,
+                          wants_clock(body["interval"], symbol, body.get("barStart", "open"))
+                          ).replace(tzinfo=timezone.utc)
             if end + SETTLE > now:
                 return end + SETTLE
         return now + min(max(interval_step(body["interval"]), timedelta(minutes=1)), MAX_WAIT)

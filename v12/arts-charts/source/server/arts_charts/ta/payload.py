@@ -48,6 +48,9 @@ class ChartParams:
     # than this server, and closing the stream on an unrecognised toggle is
     # worse than showing the whole tape. See arts_charts.ta.session.
     session: str = "extended"
+    # "open" (bars anchored at the session open) or "clock" (folded onto the clock);
+    # part of the study cache identity because the context is asdict(params).
+    bar_start: str = "open"
 
 
 #: Units a numeric parameter may wear on the wire. `bd` = business days: the

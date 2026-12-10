@@ -1,11 +1,9 @@
 // Copyright 2026 SecretoftheUniverse.com LLC. Licensed under the Business Source License 1.1.
 // SPDX-License-Identifier: BUSL-1.1
 
-import type { CandlestickStyleOptions, ChartOptions, DeepPartial } from "lightweight-charts";
-
 /**
- * The theme adapter (spec §11): CSS tokens in, lightweight-charts options
- * out. The chart paints on a canvas, so it cannot read `var(--up)` the way
+ * The theme adapter (spec §11): CSS tokens in, the chart's colour roles
+ * out (kline/theme.ts maps the same tokens to the library's own styles). The chart paints on a canvas, so it cannot read `var(--up)` the way
  * the chrome does; this is the one place a token becomes a colour string,
  * read with getComputedStyle at chart creation. The renderer rebuilds the
  * chart on a theme flip (its chartEpoch), so a rebuild is also a re-read --
@@ -47,7 +45,7 @@ const HEX = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i;
 
 /**
  * Ink that stays legible on `fill`: the axis label's text against its own
- * series colour (lib/chart/axisLabel.ts).
+ * series colour (lib/chart/kline/axisLabel.ts).
  *
  * Here rather than there because this is the one file allowed to name a
  * colour, and the two it needs are literal black and white -- there is no
@@ -75,9 +73,6 @@ export function withAlpha(hex: string, alpha: number): string {
 }
 
 export type ChartTheme = {
-  /** Options for createChart / applyOptions: layout, grid, crosshair, panes. */
-  chart: DeepPartial<ChartOptions>;
-  candles: DeepPartial<CandlestickStyleOptions>;
   /**
    * OHLC bars (v12.4.0): black-and-white, in the spec's own words -- the
    * bar, its open tick and its close tick all in the text colour, with no
@@ -97,34 +92,7 @@ export type ChartTheme = {
 const VOLUME_ALPHA = 0.45;
 
 export function chartTheme(tokens: ChartTokens, mode: "light" | "dark"): ChartTheme {
-  const line = tokens["--line-soft"];
   return {
-    chart: {
-      layout: {
-        // Transparent: the card's own --bg-card shows through, so the chart
-        // never needs to know what a card is coloured.
-        background: { color: "transparent" },
-        textColor: tokens["--text-muted"],
-        // The library's native pane separators (spec, Pane divider ruling).
-        // ponytail: no 14px grip and no double-click reset; a DOM overlay on
-        // pane.getHTMLElement() is the upgrade if the hairline is hard to hit.
-        panes: { enableResize: true, separatorColor: line, separatorHoverColor: tokens["--accent-soft"] },
-      },
-      grid: { vertLines: { color: line }, horzLines: { color: line } },
-      crosshair: {
-        vertLine: { color: tokens["--text-muted"], labelBackgroundColor: tokens["--border"] },
-        horzLine: { color: tokens["--text-muted"], labelBackgroundColor: tokens["--border"] },
-      },
-      timeScale: { borderColor: tokens["--border"] },
-      rightPriceScale: { borderColor: tokens["--border"] },
-    },
-    candles: {
-      upColor: tokens["--up"], downColor: tokens["--down"],
-      wickUpColor: tokens["--up"], wickDownColor: tokens["--down"],
-      // ponytail: the spec's 1.4px up-wick needs a custom series; the library
-      // has no wick width. Direction is still colour + the legend's glyph.
-      borderVisible: false,
-    },
     bars: tokens["--text"],
     volume: { up: withAlpha(tokens["--up"], VOLUME_ALPHA), down: withAlpha(tokens["--down"], VOLUME_ALPHA) },
     drawings: {
