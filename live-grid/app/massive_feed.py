@@ -148,6 +148,8 @@ class MassiveFeedClient:
     def _run(self) -> None:
         # fetched here, not in start(): a blocking GET must stay off the event loop
         self._drop = fetch_trade_drop_codes(self._api_key)
+        if self._stopping:  # stop() during the fetch: connecting now would take the key's one socket
+            return
         try:
             # websocket-client 1.9.2 re-runs on_open on every reconnect and keeps looping while
             # keep_running; ws.close() (stop or terminal status) clears it, so no reconnect follows.

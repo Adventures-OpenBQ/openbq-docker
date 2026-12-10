@@ -301,6 +301,17 @@ def test_start_does_no_network_on_calling_thread(fake_app, monkeypatch):
     assert threads == [c._thread] and c._drop == frozenset({37})
 
 
+def test_stop_during_condition_fetch_never_connects(fake_app, monkeypatch):
+    c = mf.MassiveFeedClient("K", "us", ["AAPL"])
+    monkeypatch.setattr(mf, "fetch_trade_drop_codes",
+                        lambda key: setattr(c, "_stopping", True) or frozenset())
+    ran = []
+    monkeypatch.setattr(fake_app, "run_forever", lambda self, **kw: ran.append(1), raising=False)
+    c.start()
+    c._thread.join(1)
+    assert not c._thread.is_alive() and ran == []
+
+
 def test_stop_before_start_is_safe():
     mf.MassiveFeedClient("K", "us", ["AAPL"]).stop()
 
