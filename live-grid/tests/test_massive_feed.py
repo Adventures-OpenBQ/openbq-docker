@@ -282,3 +282,58 @@ def test_stop_survives_close_error(fake_app):
     app.close = boom
     c.stop()  # must not raise, thread still ends
     assert not c._thread.is_alive()
+
+
+def _mount(monkeypatch, handler):
+    monkeypatch.setattr(mf, "_async_client",
+                        lambda: httpx.AsyncClient(transport=httpx.MockTransport(handler)))
+
+
+def test_recent_minutes_parses_massive_bars(monkeypatch):
+    import asyncio
+    payload = {"status": "OK", "results": [
+        {"t": 1536036780000, "o": 1.0, "h": 2.0, "l": 0.5, "c": 1.5, "v": 10},
+        {"t": 1536036840000, "o": 1.5, "h": 2.5, "l": 1.0, "c": 2.0, "v": 20}]}
+
+    def handler(request):
+        assert "/minute/" in request.url.path
+        assert request.headers["Authorization"] == "Bearer K"
+        assert "apiKey" not in str(request.url)
+        return httpx.Response(200, json=payload)
+    _mount(monkeypatch, handler)
+    rows = asyncio.run(mf.recent_minutes("AAPL", "K"))
+    assert len(rows) == 2 and rows[0]["close"] == 1.5 and rows[0]["volume"] == 10
+    assert rows[0]["date"].minute == 53  # 1536036780000 ms -> 04:53:00 UTC
+
+
+def test_recent_minutes_drops_forming_minute_and_incomplete_rows(monkeypatch):
+    import asyncio
+    monkeypatch.setattr(mf, "_now_ms", lambda: 1536036870000)  # 10s into the 04:54 minute
+    payload = {"results": [
+        {"t": 1536036780000, "o": 1, "h": 1, "l": 1, "c": 1, "v": 1},
+        {"t": 1536036840000, "o": 2, "h": 2, "l": 2, "c": 2, "v": 2},   # forming
+        {"t": 1536036720000, "o": 3, "h": 3, "l": 3, "v": 3}]}          # no close
+    _mount(monkeypatch, lambda request: httpx.Response(200, json=payload))
+    rows = asyncio.run(mf.recent_minutes("AAPL", "K"))
+    assert [r["close"] for r in rows] == [1]
+
+
+def test_recent_minutes_errors_never_carry_key_or_url(monkeypatch):
+    import asyncio
+    _mount(monkeypatch, lambda request: httpx.Response(403, json={}))
+    with pytest.raises(RuntimeError) as err:
+        asyncio.run(mf.recent_minutes("AAPL", "SECRETK"))
+    assert "403" in str(err.value) and "SECRETK" not in str(err.value) and "http" not in str(err.value)
+
+    def boom(request):
+        raise httpx.ConnectError("https://x/?k=SECRETK")
+    _mount(monkeypatch, boom)
+    with pytest.raises(RuntimeError) as err:
+        asyncio.run(mf.recent_minutes("AAPL", "SECRETK"))
+    assert "ConnectError" in str(err.value) and "SECRETK" not in str(err.value)
+
+
+def test_recent_minutes_empty_key_raises():
+    import asyncio
+    with pytest.raises(RuntimeError, match="MASSIVE_API_KEY is not set"):
+        asyncio.run(mf.recent_minutes("AAPL", ""))

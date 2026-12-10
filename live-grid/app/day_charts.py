@@ -100,7 +100,9 @@ def number(value):
 
 
 class DayCharts:
-    def __init__(self, history, metadata, *, now=None, recent_us_minutes=None):
+    def __init__(self, history, metadata, *, now=None, recent_us_minutes=None,
+                 us_source: str = 'eodhd'):
+        self.us_source = us_source
         self.history = history
         self.metadata = metadata
         self.recent_us_minutes = recent_us_minutes
@@ -131,13 +133,15 @@ class DayCharts:
             raise ValueError('response too large')
         return payload
 
-    @staticmethod
-    def blank(symbol, error=None):
+    def _src(self, symbol):
+        return self.us_source if classify(symbol) == 'us' else 'eodhd'
+
+    def blank(self, symbol, error=None):
         tile = dict(symbol=symbol, name=None, logo_path=None,
                     session=dict(date=None, timezone='America/New_York', label='US regular session',
                                  status='unknown'), previous_close=None, price=None, change=None,
                     change_percent=None, points=[], as_of=None, status='empty',
-                    source='eodhd', coverage={'first_bar': None, 'last_bar': None,
+                    source=self._src(symbol), coverage={'first_bar': None, 'last_bar': None,
                                                'partial': True, 'bar_count': 0})
         if error:
             tile.update(status='error', error_code=error)
@@ -196,9 +200,9 @@ class DayCharts:
         # price or an arbitrary earlier minute as the percent baseline.
         minute_start = previous if symbol == 'BTC-USD' else sessions[0][1].date()
         bars, history_meta = await self.history(symbol, '1m', str(minute_start),
-                                     str(min(now, closed).date()), 'eodhd')
+                                     str(min(now, closed).date()), self._src(symbol))
         try:
-            daily, _ = await self.history(symbol, '1d', str(previous), str(latest_previous), 'eodhd')
+            daily, _ = await self.history(symbol, '1d', str(previous), str(latest_previous), self._src(symbol))
         except Exception:
             if symbol != 'BTC-USD':
                 raise
@@ -243,8 +247,8 @@ class DayCharts:
                     recent = await self.recent_us_minutes(symbol)
                 additions = session_points(recent, sessions[-1:], now.replace(second=0, microsecond=0))
                 if additions:
-                    tile['source'] = ('eodhd+real-time minute history' if points
-                                      else 'eodhd real-time minute history')
+                    tile['source'] = (f'{self.us_source}+real-time minute history' if points
+                                      else f'{self.us_source} real-time minute history')
                     points.update(additions)
             except (RuntimeError, TimeoutError, ValueError):
                 # Preserve completed sessions from the primary fetch if the
@@ -252,7 +256,7 @@ class DayCharts:
                 pass
         ordered = [dict(time=t, value=v) for t, v in sorted(points.items())]
         if crypto and history_meta.get('rows_from_ticks', 0) > 0:
-            tile['source'] = 'eodhd+kdb ticks'
+            tile['source'] = self._src(symbol) + '+kdb ticks'
         if crypto and history_meta.get('rows_from_coinbase', 0) > 0:
             tile['source'] += '+coinbase'
         tile.update(session=session, points=ordered,
@@ -311,7 +315,7 @@ class DayCharts:
         now = self.now()
         info, opened, closed, _ = select_session(now)
         base = dict(schema_version=1, symbol=symbol, interval=interval, session=info,
-                    source='eodhd', bars=[])
+                    source=self.us_source, bars=[])
         if info['status'] == 'open':
             return dict(base, mode='stream')
         if interval == '1s':
@@ -332,7 +336,7 @@ class DayCharts:
             async with asyncio.timeout(19):
                 async with self.work:
                     rows, meta = await self.history(base['symbol'], '1m', str(opened.date()),
-                                                 str(closed.date()), 'eodhd')
+                                                 str(closed.date()), self._src(base['symbol']))
                     if len(rows) > 10000:
                         raise ValueError('history budget')
                     clean = {}

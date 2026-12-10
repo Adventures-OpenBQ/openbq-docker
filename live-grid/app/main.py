@@ -166,7 +166,7 @@ async def fill_gaps(symbol, interval, ticks, lo, hi, store, key, meta, provider=
     """
     from openbq_kdb.aggregate import aggregate_ticks, bucket_ns
 
-    from app import gapfill
+    from app import gapfill, massive_feed
     from app.classify import classify
     from app.series import _row_dt, resample
 
@@ -178,7 +178,10 @@ async def fill_gaps(symbol, interval, ticks, lo, hi, store, key, meta, provider=
     kind = classify(symbol)
     try:
         if kind == "us":
-            fill = await gapfill.recent_minutes(symbol, key)
+            if us_feed() == "massive":
+                fill = await massive_feed.recent_minutes(symbol, os.getenv("MASSIVE_API_KEY", ""))
+            else:
+                fill = await gapfill.recent_minutes(symbol, key)
         elif kind == "crypto":
             fill, _ = await fetch_series(symbol, "1m", str(lo.date()), str(hi.date()), provider)
         else:
@@ -620,8 +623,12 @@ def create_app(*, api_key: str | None = None, seed_client=None, client_factory=N
 
     from app.gapfill import recent_minutes
 
-    day_service = DayCharts(day_history, day_metadata,
-                            recent_us_minutes=(lambda symbol: recent_minutes(symbol, key)) if key else None)
+    from app import massive_feed
+    if us_feed() == "massive":
+        recent_us = lambda symbol: massive_feed.recent_minutes(symbol, os.getenv("MASSIVE_API_KEY", ""))  # noqa: E731
+    else:
+        recent_us = (lambda symbol: recent_minutes(symbol, key)) if key else None
+    day_service = DayCharts(day_history, day_metadata, recent_us_minutes=recent_us, us_source=us_feed())
     app.state.day_charts = day_service
 
     @app.get("/day_charts")

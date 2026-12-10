@@ -577,3 +577,29 @@ def test_quote_fanout_reuses_text_without_changing_subscription_filtering(monkey
             time.sleep(0.01)
         assert sender.stats()["active_sockets"] == 0
         assert sender.stats()["retained_rows"] == 0
+
+
+def test_fill_gaps_us_uses_the_vendor_selected_minutes(monkeypatch):
+    import asyncio
+    from datetime import datetime
+    from app import gapfill, main, massive_feed
+
+    calls = []
+
+    async def eod(symbol, key):
+        calls.append(("eodhd", key))
+        return []
+
+    async def mas(symbol, key):
+        calls.append(("massive", key))
+        return []
+    monkeypatch.setattr(gapfill, "recent_minutes", eod)
+    monkeypatch.setattr(massive_feed, "recent_minutes", mas)
+    monkeypatch.setenv("MASSIVE_API_KEY", "M")
+    lo, hi = datetime(2026, 12, 4, 15), datetime(2026, 12, 4, 16)
+
+    monkeypatch.delenv("LIVE_GRID_US_FEED", raising=False)
+    asyncio.run(main.fill_gaps("AAPL", "1m", [], lo, hi, None, "E", {}))
+    monkeypatch.setenv("LIVE_GRID_US_FEED", "massive")
+    asyncio.run(main.fill_gaps("AAPL", "1m", [], lo, hi, None, "E", {}))
+    assert calls == [("eodhd", "E"), ("massive", "M")]
