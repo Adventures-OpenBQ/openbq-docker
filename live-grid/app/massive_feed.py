@@ -138,7 +138,6 @@ class MassiveFeedClient:
         self.message: str | None = None
 
     def start(self) -> None:
-        self._drop = fetch_trade_drop_codes(self._api_key)
         self._ws = websocket.WebSocketApp(
             MASSIVE_WS, on_open=self._on_open, on_message=self._on_message,
             on_error=self._on_error, on_close=self._on_close)
@@ -146,6 +145,11 @@ class MassiveFeedClient:
         self._thread.start()
 
     def _run(self) -> None:
+        # Fetched here, not in start(): FeedManager calls start() on the event loop and this is a
+        # blocking HTTP call. Fails open (empty set) like before.
+        self._drop = fetch_trade_drop_codes(self._api_key)
+        if self._stopping:  # run_forever resets keep_running, so a stop() during the fetch would be lost
+            return
         try:
             # websocket-client 1.9.2 re-runs on_open on every reconnect and keeps looping while
             # keep_running; ws.close() (stop or terminal status) clears it, so no reconnect follows.

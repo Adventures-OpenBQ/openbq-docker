@@ -258,12 +258,29 @@ def test_start_runs_thread_and_stop_ends_it(fake_app):
     c.start()
     app = fake_app.instances[0]
     assert app.url == "wss://socket.massive.com/stocks" and app.reconnect
+    c._thread.join(0.2)  # let the drop-set fetch and on_open run
     assert c._drop == frozenset({37})
-    c._thread.join(0.2)  # let on_open run
     assert c._thread.is_alive() and c.running is True
     c.stop()
     assert not c._thread.is_alive() and c.running is False
     c.stop()  # idempotent
+
+
+def test_start_fetches_the_drop_set_off_the_calling_thread(fake_app, monkeypatch):
+    release, callers = threading.Event(), []
+
+    def slow_fetch(key):
+        callers.append(threading.current_thread())
+        release.wait(5)
+        return frozenset({37})
+    monkeypatch.setattr(mf, "fetch_trade_drop_codes", slow_fetch)
+    c = mf.MassiveFeedClient("K", "us", ["AAPL"])
+    c.start()  # returns while the fetch is still blocked
+    assert threading.current_thread() not in callers and not release.is_set()
+    release.set()
+    c._thread.join(0.5)
+    assert c._drop == frozenset({37}) and callers == [c._thread]
+    c.stop()
 
 
 def test_stop_before_start_is_safe():
