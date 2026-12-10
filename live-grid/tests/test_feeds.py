@@ -256,7 +256,10 @@ class TestLifecycle:
         m = make_manager(fake_ws_client_factory)
         status = m.status()
         assert set(status.keys()) == {"us", "crypto", "forex"}
-        assert status["us"] == {"symbols": [], "running": False, "last_tick_age_s": None, "refused": None}
+        assert status["us"] == {
+            "symbols": [], "running": False, "stopped_reason": None, "last_tick_age_s": None,
+            "refused": None,
+        }
 
 
 class TestLiveness:
@@ -358,6 +361,46 @@ class TestLiveness:
         asyncio.run(m._sync_feeds())
         fake_ws_client_factory.built[0].stop.assert_called_once()
         assert "us" not in m._clients
+
+    def test_status_reports_stopped_reason(self, fake_ws_client_factory):
+        m, _ = self.make(fake_ws_client_factory)
+        m.register("c1", ["AAPL"])
+        asyncio.run(m._sync_feeds())
+        fake_ws_client_factory.built[0].running = False
+        fake_ws_client_factory.built[0].stopped_reason = "max_connections"
+        assert m.status()["us"]["stopped_reason"] == "max_connections"
+        assert m.status()["crypto"]["stopped_reason"] is None
+
+    def test_liveness_does_not_rebuild_terminally_stopped_feed(self, fake_ws_client_factory):
+        m, t = self.make(fake_ws_client_factory)
+        m.register("c1", ["AAPL"])
+        asyncio.run(m._sync_feeds())
+        client = fake_ws_client_factory.built[0]
+        client.running = False
+        client.stopped_reason = "max_connections"
+        m._rebuild_pending = False  # register() set it; setup noise, not the signal
+        t["now"] += feeds_mod.STALE_AFTER + 1
+        asyncio.run(m._check_liveness(when=self.MARKET_OPEN))
+        assert not m._rebuild_pending
+        asyncio.run(m._sync_feeds())
+        assert len(fake_ws_client_factory.built) == 1  # no reconnect loop
+        client.stop.assert_not_called()
+        assert m._clients["us"] is client
+
+    def test_watchlist_change_rebuilds_terminally_stopped_feed(self, fake_ws_client_factory):
+        m, t = self.make(fake_ws_client_factory)
+        m.register("c1", ["AAPL"])
+        asyncio.run(m._sync_feeds())
+        client = fake_ws_client_factory.built[0]
+        client.running = False
+        client.stopped_reason = "max_connections"
+        t["now"] += feeds_mod.STALE_AFTER + 1
+        asyncio.run(m._check_liveness(when=self.MARKET_OPEN))
+        m.register("c2", ["MSFT"])  # watchlist change retries the feed
+        asyncio.run(m._sync_feeds())
+        client.stop.assert_called_once()
+        assert len(fake_ws_client_factory.built) == 2
+        assert fake_ws_client_factory.built[1].symbols == ["AAPL", "MSFT"]
 
     def test_weekday_gate_excludes_saturday_within_market_hours(self, fake_ws_client_factory):
         assert not feeds_mod._expect_ticks("us", self.MARKET_SATURDAY)
