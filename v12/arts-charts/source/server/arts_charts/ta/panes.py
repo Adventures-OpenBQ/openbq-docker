@@ -132,7 +132,7 @@ def shift_times(times: list, offset: int) -> list:
     VALUES inside the frame silently loses the leading ones -- the frame stops
     at the last bar and has no rows to hold them. Displacing the timestamps
     instead keeps the frame rectangular and lets the renderer draw past the
-    last candle, which is what both Plotly and lightweight-charts allow.
+    last candle, which is what both Plotly and the KLineChart renderer allow.
 
     Timestamps beyond either end are synthesized from the smallest gap
     observed between any two adjacent, non-null entries -- not just the

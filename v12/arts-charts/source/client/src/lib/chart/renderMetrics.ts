@@ -2,11 +2,8 @@
 // SPDX-License-Identifier: BUSL-1.1
 
 /** Local aggregate diagnostics only: no series IDs, payloads, samples or network writes. */
-export type SeriesUpdateResult = {
-  mode: "replace" | "tail" | "skip";
-  pointsSubmitted: number;
-  pointsCompared: number;
-};
+// Kept for hosts that import them from the package entry: since the KLineChart port no drawing path reports here, so
+// every counter reads 0.
 function empty(enabled: boolean) {
   return { enabled, operations: 0, replacements: 0, tailUpdates: 0, skips: 0,
     pointsSubmitted: 0, pointsCompared: 0, totalMs: 0, maxMs: 0 };
@@ -16,16 +13,3 @@ let metrics = empty(false);
 export function configureRenderMetrics(enabled: boolean): void { metrics = empty(enabled); }
 export function readRenderMetrics(): ReturnType<typeof empty> { return { ...metrics }; }
 
-export function measureSeriesUpdate(run: () => SeriesUpdateResult): SeriesUpdateResult {
-  if (!metrics.enabled) return run();
-  const start = performance.now();
-  const result = run();
-  const elapsed = performance.now() - start;
-  metrics.operations++;
-  metrics[result.mode === "replace" ? "replacements" : result.mode === "tail" ? "tailUpdates" : "skips"]++;
-  metrics.pointsSubmitted += result.pointsSubmitted;
-  metrics.pointsCompared += result.pointsCompared;
-  metrics.totalMs += elapsed;
-  metrics.maxMs = Math.max(metrics.maxMs, elapsed);
-  return result;
-}

@@ -9,7 +9,7 @@
  * v12.3.x. This module is the pure part of that: the label a series shows,
  * the `Performance(...)` notation, the one-time migration off
  * `studies`/`panes`, and the socket's `indicators` string derived from the
- * study series. Nothing here touches lightweight-charts or React.
+ * study series. Nothing here touches the chart library or React.
  */
 import type { ChartCardState, Series, SeriesType, StudyInstance } from "../types";
 import { indicatorsParam, type AnchorResolver } from "./indicatorsParam";

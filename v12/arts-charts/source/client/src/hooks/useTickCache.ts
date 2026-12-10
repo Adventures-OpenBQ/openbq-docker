@@ -178,7 +178,7 @@ export function useTickCache({
           // and a line point between two bars is a new slot on the chart's
           // one shared time scale: an anchor's ~200 points re-spaced the whole
           // x axis the moment it was added (2026-09-15). At a wider interval
-          // bucketing can land two rows in one bar, and lightweight-charts
+          // bucketing can land two rows in one bar, and the chart
           // needs unique ascending times, so the later row wins -- the same
           // rule the live-tick fold below uses.
           const points: { time: number; value: number }[] = [];
@@ -273,7 +273,7 @@ export function useTickCache({
           if (newPoints === undefined) return series;
           const points = [...series.points];
           for (const point of newPoints) {
-            // `points` is a TIME SERIES: lightweight-charts needs it
+            // `points` is a TIME SERIES: the chart needs it
             // ascending and unique, so an out-of-order tick's point is
             // dropped here -- same discipline as the candle loop above --
             // even though it already counted toward pv/vol above.

@@ -70,3 +70,23 @@ export function liveNote(symbol: string, live: LiveState, reason: SeriesMeta["li
 export function volumeNote(liveVolume: SeriesMeta["liveVolume"]): string | null {
   return liveVolume === "venue" ? "Today's volume counts one venue's trades only, so it reads low against earlier days" : null;
 }
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/**
+ * The note on a folded answer that starts later than the window asked for
+ * (bar-fold spec, "Telling the user about reach"), or null. `reachFrom` is the
+ * server's YYYY-MM-DD, read as date parts so no timezone moves the day. Clock
+ * vs open is not in the answer's meta, so the card passes its `barStart`.
+ */
+export function reachNote(
+  interval: string,
+  meta: { sourceWidth?: string | null; reachFrom?: string | null },
+  barStart?: string,
+): string | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(meta.reachFrom ?? "");
+  if (!m || !MONTHS[Number(m[2]) - 1]) return null;
+  const date = `${Number(m[3])} ${MONTHS[Number(m[2]) - 1]}`;
+  if (barStart === "clock") return `${interval === "1h" ? "On-the-hour" : "Clock-aligned"} bars reach back to ${date}`;
+  return `Folded from ${meta.sourceWidth ?? "finer"} bars; reach back to ${date}`;
+}

@@ -3,132 +3,44 @@
 
 /**
  * The glue between one chart per panel (v12.4.0, spec: panels and series).
- * A card used to be ONE lightweight-charts instance with stacked panes, so
- * the library kept the panes on one time axis and one crosshair for free;
- * a panel is now its own instance, and that sharing is this module's job --
- * plus the `ymin`/`ymax` links, which let a panel borrow another panel's
- * y-range.
+ * A panel is its own KLineChart, so the shared time axis and crosshair are
+ * this module's job -- scroll, zoom and crosshair are `linkCharts` (kline/sync.ts),
+ * which this wires to each panel's own crosshair value -- plus the `ymin`/`ymax`
+ * links, which let a panel borrow another panel's y-range.
  *
- * Everything here is a plain function over chart handles, or over numbers
- * alone, so the parts that decide anything (the mirroring guard, the link
- * resolution in dependency order, the sub-window clamp) are testable
- * without React or a canvas. `PanelHost` owns the lifecycle that calls
- * them.
+ * The parts that decide anything (the link resolution in dependency order,
+ * the sub-window clamp) are plain functions over numbers, testable without
+ * React or a canvas. `PanelHost` owns the lifecycle that calls them.
  */
-import type {
-  IChartApi, ISeriesApi, LogicalRange, MouseEventParams, SeriesType, Time,
-} from "lightweight-charts";
+import { linkCharts, type Chart } from "./kline";
 import type { PanelDef } from "./panels";
-import { logOnce } from "../logger";
 
 /** Which of a panel's two price scales a series is on. */
 export type Side = "left" | "right";
 
 /**
  * A price range, in AutoscaleInfo's own field names. `PanelHost` converts
- * at the chart boundary: `IPriceScaleApi` reads and writes `{ from, to }`.
+ * at the chart boundary: KLineChart reports and takes `{ from, to }`.
  */
 export type Range = { minValue: number; maxValue: number };
 
-/**
- * One time axis across every panel: whichever chart the user scrolls or
- * zooms pushes its logical range onto all the others. `applying` is the
- * re-entrancy guard -- without it every mirrored `setVisibleLogicalRange`
- * fires the target's own handler and the charts push the range back and
- * forth forever. Each `onSynced` step runs, in order, INSIDE the guard, after the mirror, which
- * is where a panel with an `xs`/`xe` sub-window re-clamps itself: its
- * correction is a range change like any other, and must not be mirrored
- * back out to the panels that are showing the full window.
- *
- * Returns the unsubscribe.
- */
-export function syncTimeScales(charts: IChartApi[], ...onSynced: (() => void)[]): () => void {
-  let applying = false;
-  const handlers = charts.map((chart, source) => {
-    const handler = (range: LogicalRange | null): void => {
-      if (applying || range === null) return;
-      applying = true;
-      // The library calls this from inside the call that moved the view (a setData in a card effect): a throw here --
-      // a panel mid-swap or already removed -- would surface there and unmount the card (ON-19). Each panel and the
-      // each after-sync step are tried on their own, and a refusal is logged instead.
-      const attempt = (step: () => void) => {
-        try {
-          step();
-        } catch (err) {
-          void logOnce("chart-callback:panel sync", `panel sync failed: ${err instanceof Error ? err.message : String(err)}`);
-        }
-      };
-      try {
-        charts.forEach((other, i) => { if (i !== source) attempt(() => other.timeScale().setVisibleLogicalRange(range)); });
-        onSynced.forEach(attempt);
-      } finally {
-        applying = false;
-      }
-    };
-    chart.timeScale().subscribeVisibleLogicalRangeChange(handler);
-    return handler;
-  });
-  return () => { charts.forEach((chart, i) => { chart.timeScale().unsubscribeVisibleLogicalRangeChange(handlers[i]); }); };
-}
+/** A panel's own crosshair value at a bar's timestamp (null: it has none there). */
+export type CrosshairValue = (timestamp: number) => number | null;
 
 /**
- * A series' price at a TIME, whichever of the two datum shapes it holds.
- *
- * By time, not by the hovered panel's logical index (the branch-end round,
- * finding 8): a performance line starts at its anchor and a study line has
- * its warm-up nulls filtered out, so their index spaces are offset from the
- * hovered panel's and the mirrored line sat on a different bar.
- *
- * ponytail: a linear scan per panel per pointer move, as the legend already
- * does over the same arrays. Binary search is the upgrade if a card ever
- * holds enough points for it to show.
+ * One time axis and one crosshair across every panel: the chart under the
+ * pointer (`leaderOf`) leads, the others follow. A follower's crosshair is
+ * placed by the hovered bar's timestamp, and its horizontal line sits on the
+ * value `valueFor(i)` gives for that bar -- the same per-panel choice the
+ * old `syncCrosshair` made -- or shows the vertical line alone when a panel
+ * has none. Returns the unsubscribe.
  */
-function priceAt(series: ISeriesApi<SeriesType>, time: Time): number | null {
-  const item = series.data().find((point) => point.time === time) as { value?: number; close?: number } | undefined;
-  if (item === undefined) return null;
-  if (typeof item.value === "number") return item.value;
-  return typeof item.close === "number" ? item.close : null;
-}
-
-/**
- * One crosshair across every panel: the hovered chart's time becomes a
- * crosshair on all the others, and a mouse leaving the card clears them.
- * `seriesFor` names the series each panel hangs its crosshair on (the
- * renderer sets it when it attaches the panel's first series); a panel
- * with no series yet is just skipped.
- *
- * ponytail: the mirrored panel's HORIZONTAL line sits on its own series at
- * that time, not at the pointer's y -- `setCrosshairPosition` takes a
- * price, and the library has no time-only crosshair. The vertical line,
- * which is what "one crosshair" means here, is exact. A pane primitive
- * drawing the vertical line itself is the upgrade if the horizontal one
- * ever misleads.
- */
-export function syncCrosshair(
-  charts: IChartApi[],
-  seriesFor: (index: number) => ISeriesApi<SeriesType> | null,
+export function syncPanels(
+  charts: Chart[],
+  leaderOf: () => Chart | null,
+  valueFor: (index: number) => CrosshairValue | null,
 ): () => void {
-  let applying = false;
-  const handlers = charts.map((chart, source) => {
-    const handler = (param: MouseEventParams<Time>): void => {
-      if (applying) return;
-      applying = true;
-      try {
-        charts.forEach((other, i) => {
-          if (i === source) return;
-          const series = seriesFor(i);
-          const price = series === null || param.time === undefined ? null : priceAt(series, param.time);
-          if (param.time === undefined || series === null || price === null) { other.clearCrosshairPosition(); return; }
-          other.setCrosshairPosition(price, param.time, series);
-        });
-      } finally {
-        applying = false;
-      }
-    };
-    chart.subscribeCrosshairMove(handler);
-    return handler;
-  });
-  return () => { charts.forEach((chart, i) => { chart.unsubscribeCrosshairMove(handlers[i]); }); };
+  return linkCharts(charts, leaderOf, (chart, timestamp) => valueFor(charts.indexOf(chart))?.(timestamp) ?? null);
 }
 
 /**

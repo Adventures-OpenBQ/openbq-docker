@@ -1,4 +1,4 @@
-// Copyright 2026 SecretoftheUniverse.com LLC. Licensed under BUSL-1.1.
+// Copyright 2026 SecretoftheUniverse.com LLC. Licensed under the Business Source License 1.1.
 // SPDX-License-Identifier: BUSL-1.1
 import { useEffect, useRef, useState } from 'react';
 import { getHost } from '../host';

@@ -124,3 +124,17 @@ export function parseIntervalDuration(text: string): IntervalDuration | { error:
   }
   return { seconds, wire: `${amount}${WIRE_UNIT[unit]}`, label: humanizeDuration(seconds) };
 }
+
+/**
+ * Whether the open/clock bar-start choice is offered at `wire` (bar-fold spec, "Where bars
+ * start"): an intraday width that does not divide 30 minutes (those already agree, the way
+ * `streamOnGrid` reads it) on a market that has sessions. The client mirror of the server's
+ * `wants_clock` eligibility; daily and longer widths, and anything unparseable, are never offered.
+ */
+export function offersClock(wire: string, utcDayMarket: boolean): boolean {
+  // Wire text, not grammar text: `m` here is a minute, so parseIntervalDuration (the box's grammar) would read 15m as months.
+  const m = /^(\d+)([smhd])$/.exec(wire);
+  if (utcDayMarket || m === null) return false;
+  const seconds = Number(m[1]) * WIRE_SECONDS[m[2] === "m" ? "min" : m[2]];
+  return seconds > 0 && seconds < 86_400 && 1800 % seconds !== 0;
+}

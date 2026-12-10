@@ -140,10 +140,6 @@
 }
 .chart-popover-field-preview { color: var(--text-muted); }
 .chart-popover-field-error { color: var(--down); }
-.chart-status-credit { color: var(--text-muted); }
-.chart-status-credit a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
-.chart-status-credit a:hover,
-.chart-status-credit a:focus-visible { color: var(--text); }
 .chart-status-dot {
   display: inline-block;
   width: 8px;
@@ -822,6 +818,20 @@
   pointer-events: none;
   white-space: nowrap;
 }
+.chart-note {
+  position: absolute;
+  z-index: 4;
+  width: 12em;
+  padding: 2px 6px;
+  background: var(--bg-panel);
+  border: 1px solid var(--accent);
+  border-radius: 4px;
+  color: var(--text);
+  font-size: var(--font-size-11);
+}
+.chart-scales { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; padding: 2px 8px; font-size: var(--font-size-10); }
+.chart-scales-note { color: var(--text-muted); }
+.arts-charts[data-short="true"] .chart-scales { display: none; }
 .chart-params[data-narrow="true"] .chart-range-chips { display: none; }
 .chart-params[data-narrow="true"] .chart-range-select { display: inline-block; }
 .chart-params[data-narrow="true"] .chart-range-custom { display: inline-block; }
@@ -839,10 +849,10 @@
 /* A narrow or short card's status bar: one flex row instead of three grid thirds, whose
    cells overflowed into each other once their text no longer fitted (text over text). The
    diagnostics (route, last bar, session, counts) go; the state stays whole, a warning and
-   the parameter summary shrink and ellipsise, and the TradingView credit never shrinks. */
+   the parameter summary shrink and ellipsise. */
 .arts-charts:is([data-narrow="true"], [data-short="true"]) .chart-status { display: flex; gap: 0 8px; }
 .arts-charts:is([data-narrow="true"], [data-short="true"]) .chart-status > .chart-status-group:first-child > span:not(:first-child):not(.chart-status-warning),
-.arts-charts:is([data-narrow="true"], [data-short="true"]) .chart-status > .chart-status-group:last-child > span:not(.chart-status-credit) { display: none; }
+.arts-charts:is([data-narrow="true"], [data-short="true"]) .chart-status > .chart-status-group:last-child > span { display: none; }
 .arts-charts:is([data-narrow="true"], [data-short="true"]) .chart-status > .chart-status-group { flex-wrap: nowrap; min-width: 0; white-space: nowrap; }
 .arts-charts:is([data-narrow="true"], [data-short="true"]) .chart-status > .chart-status-group:first-child { flex: 0 1 auto; }
 .arts-charts:is([data-narrow="true"], [data-short="true"]) .chart-status-warning { min-width: 0; overflow: hidden; text-overflow: ellipsis; }

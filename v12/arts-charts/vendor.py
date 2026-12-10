@@ -22,7 +22,7 @@ REPOSITORY = 'https://github.com/Adventures-OpenBQ/arts-charts-openbq'
 # The server package, the client's render page (snapshots draw the real card) with what it
 # imports, and the plugin package's build (the image serves the ZIP). Nothing else is shipped.
 PATHS = ['LICENSE', 'server/pyproject.toml', 'server/arts_charts',
-         'client/package.json', 'client/pnpm-lock.yaml', 'client/tsconfig.json',
+         'client/package.json', 'client/pnpm-lock.yaml', 'client/pnpm-workspace.yaml', 'client/patches', 'client/tsconfig.json',
          'client/vite.render.config.ts', 'client/vite.plugin.config.ts', 'client/plugin', 'client/render', 'client/src', 'client/LICENSE',
          'client/ARTS_CHARTS_TERMS.md', 'client/THIRD_PARTY_NOTICES.md', 'dev/tokens.css']
 

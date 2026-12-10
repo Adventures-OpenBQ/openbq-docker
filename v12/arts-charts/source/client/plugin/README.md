@@ -1,3 +1,6 @@
+<!-- Copyright 2026 SecretoftheUniverse.com LLC. Licensed under the Business Source License 1.1. -->
+<!-- SPDX-License-Identifier: BUSL-1.1 -->
+
 # Art’s Charts for BDOBB
 
 The optional widget runs the Art’s Charts renderer inside BDOBB’s installed plugin frame. It requires a native BDOBB build with ZIP installation, grouped parameter traits and the read-only backend command, plus an Art’s Charts backend serving the root widget manifest.

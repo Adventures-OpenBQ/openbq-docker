@@ -4,6 +4,11 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
+patchedDependencies:
+  klinecharts@10.1.1:
+    hash: e0f7048e017eaddb96a34f55e7dedafbbbfff7f55eddbc8a850eb75eefa114d9
+    path: patches/klinecharts@10.1.1.patch
+
 importers:
 
   .:
@@ -39,9 +44,9 @@ importers:
       jsdom:
         specifier: ^25.0.1
         version: 25.0.1
-      lightweight-charts:
-        specifier: 5.0.8
-        version: 5.0.8
+      klinecharts:
+        specifier: 10.1.1
+        version: 10.1.1(patch_hash=e0f7048e017eaddb96a34f55e7dedafbbbfff7f55eddbc8a850eb75eefa114d9)
       react:
         specifier: ^19.0.0
         version: 19.3.1
@@ -898,9 +903,6 @@ packages:
     resolution: {integrity: sha512-KfYbmpRm0VbLjEvVa9yGwCi9GI34xvi7A/HXYWQO65CSD2u3MczUJSuwXKFIxlGsgBQizV9q5J9NHj4VG0n+pA==}
     engines: {node: '>=12.0.0'}
 
-  fancy-canvas@2.1.0:
-    resolution: {integrity: sha512-nifxXJ95JNLFR2NgRV4/MxVP45G9909wJTEKz5fg/TZS20JJZA6hfgRVh/bC9bwl2zBtBNcYPjiBE4njQHVBwQ==}
-
   fdir@6.5.0:
     resolution: {integrity: sha512-tIbYtZbucOs0BRGqPJkshJUYdL+SDH7dVM8gjy+ERp3WAUjLEFJE+02kanyHtwjWOnwrKYBiwAmM0p4kLJAnXg==}
     engines: {node: '>=12.0.0'}
@@ -995,8 +997,8 @@ packages:
     engines: {node: '>=6'}
     hasBin: true
 
-  lightweight-charts@5.0.8:
-    resolution: {integrity: sha512-dNBK5TlNcG78RUnxYRAZP4XpY5bkp3EE0PPjFFPkdIZ8RvnvL2JLgTb1BLh40trHhgJl51b1bCz8678GpnKvIw==}
+  klinecharts@10.1.1:
+    resolution: {integrity: sha512-M0vlViOKTFaXfvKW1oOT+ZCt3LbVtIgmgJN6m+c7Fqf3vQdMD4lDtbxjZwAIrbAsU12C134ssBQyjwVx66jZ0g==}
 
   loupe@3.2.1:
     resolution: {integrity: sha512-CdzqowRJCeLU72bHvWqwRBBlLcMEtIvGrlvef74kMnV2AolS9Y8xUv1I0U/MNAWMhBlKIoyuEgoJ0t/bbwHbLQ==}
@@ -2055,8 +2057,6 @@ snapshots:
 
   expect-type@1.4.0: {}
 
-  fancy-canvas@2.1.0: {}
-
   fdir@6.5.0(picomatch@4.0.7):
     optionalDependencies:
       picomatch: 4.0.7
@@ -2166,9 +2166,7 @@ snapshots:
 
   json5@2.2.3: {}
 
-  lightweight-charts@5.0.8:
-    dependencies:
-      fancy-canvas: 2.1.0
+  klinecharts@10.1.1(patch_hash=e0f7048e017eaddb96a34f55e7dedafbbbfff7f55eddbc8a850eb75eefa114d9): {}
 
   loupe@3.2.1: {}
 
