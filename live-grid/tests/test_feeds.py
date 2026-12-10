@@ -371,21 +371,20 @@ class TestLiveness:
         assert m.status()["us"]["stopped_reason"] == "max_connections"
         assert m.status()["crypto"]["stopped_reason"] is None
 
-    def test_liveness_does_not_rebuild_terminally_stopped_feed(self, fake_ws_client_factory):
+    def test_liveness_rebuilds_a_stopped_feed_after_stale_after(self, fake_ws_client_factory):
+        """A client stopped by its vendor (stopped_reason) is rebuilt once per STALE_AFTER like any
+        silent feed: the refusal tracking, not a terminal skip, bounds the retries."""
         m, t = self.make(fake_ws_client_factory)
         m.register("c1", ["AAPL"])
         asyncio.run(m._sync_feeds())
         client = fake_ws_client_factory.built[0]
         client.running = False
         client.stopped_reason = "max_connections"
-        m._rebuild_pending = False  # register() set it; setup noise, not the signal
         t["now"] += feeds_mod.STALE_AFTER + 1
         asyncio.run(m._check_liveness(when=self.MARKET_OPEN))
-        assert not m._rebuild_pending
         asyncio.run(m._sync_feeds())
-        assert len(fake_ws_client_factory.built) == 1  # no reconnect loop
-        client.stop.assert_not_called()
-        assert m._clients["us"] is client
+        assert len(fake_ws_client_factory.built) == 2
+        client.stop.assert_called_once()
 
     def test_watchlist_change_rebuilds_terminally_stopped_feed(self, fake_ws_client_factory):
         m, t = self.make(fake_ws_client_factory)

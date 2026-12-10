@@ -263,11 +263,15 @@ from EODHD. Unset, live-grid behaves exactly as before.
   condition-codes endpoint; if that fails the filter fails open and every
   trade is applied.
 - Massive allows one stock WebSocket per key, so run this on one machine only.
-  At the connection limit the client stops and does **not** reconnect; `/health`
-  shows `us_feed`, `feeds.us.running` false and `feeds.us.stopped_reason`. The
-  wire string the client matches for that limit (`max_connections`) is the
-  former-Polygon value and is not confirmed against Massive's docs. A
-  watchlist change retries.
+  A Massive status event other than the connect, auth and subscribe acks
+  (`connected`, `auth_success`, `success`) is a refusal, handled like EODHD's:
+  one warning per distinct message, `feeds.us.refused` on `/health`, the US
+  symbols under `refused` in `/api/subscriptions`, and the feed rebuilt every
+  5 minutes at any hour until a trade arrives. On `auth_failed` or the
+  connection limit the client also closes its socket (`feeds.us.running` false,
+  `feeds.us.stopped_reason` set) instead of reconnecting by itself. The wire
+  string matched for that limit (`max_connections`) is the former-Polygon value
+  and is not confirmed against Massive's docs.
 - History and day charts call `/api/v1/massive/...` on the API image
   (the separately vendored `openbq-massive` package) and are unavailable until
   that image serves it.

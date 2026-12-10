@@ -363,3 +363,92 @@ def test_live_condition_codes_have_update_rules():
     import os
     drop = mf.fetch_trade_drop_codes(os.environ["MASSIVE_API_KEY"])
     assert 37 in drop and 2 in drop and 12 not in drop  # odd lot and average price dropped, extended hours kept
+
+
+# --- Massive refusals through FeedManager's refusal tracking ---
+
+
+class TestMassiveRefusal:
+    """The real client, unstarted (no network), fed status frames through its own _on_message."""
+
+    KEY = "synthetic_massive_key_only_for_tests"
+    CLOSED = __import__("datetime").datetime(2026, 9, 2, 2, 0, tzinfo=__import__("datetime").timezone.utc)
+
+    def make(self, monkeypatch):
+        import asyncio
+
+        from app.feeds import FeedManager
+        from app.quotes import QuoteTable
+        monkeypatch.setattr(mf.MassiveFeedClient, "start", lambda self: None)
+        built = []
+
+        def factory(api_key, feed, symbols):
+            built.append(mf.MassiveFeedClient(self.KEY, feed, symbols))
+            return built[-1]
+
+        t = {"now": 1000.0}
+        m = FeedManager("eodhd-key", QuoteTable(), client_factory=factory, rebuild_delay=0.0,
+                        clock=lambda: t["now"])
+        m.register("c1", ["AAPL", "MSFT"])
+        asyncio.run(m._sync_feeds())
+        return m, t, built
+
+    def test_auth_failed_is_refused_with_one_warning_and_no_key(self, monkeypatch, fake_socket, caplog):
+        m, _, built = self.make(monkeypatch)
+        c = built[0]
+        with caplog.at_level("INFO", logger="live-grid"):
+            c._on_message(fake_socket, _status("connected", message="Connected Successfully"))
+            m._drain_all()
+            c._on_message(fake_socket, _status("auth_failed", message=f"authentication failed: {self.KEY}"))
+            for _ in range(3):
+                m._drain_all()
+        refused = m.status()["us"]["refused"]
+        assert refused and "authentication failed" in refused and self.KEY not in refused
+        warnings = [r for r in caplog.records if r.levelname == "WARNING"]
+        assert len(warnings) == 1 and "refused" in warnings[0].getMessage()
+        assert self.KEY not in caplog.text and "wss://" not in caplog.text
+        assert fake_socket.closed and c.stopped_reason == "auth_failed"
+
+    def test_max_connections_is_refused_and_rebuilt_every_stale_period(self, monkeypatch, fake_socket):
+        import asyncio
+
+        import app.feeds as feeds_mod
+        m, t, built = self.make(monkeypatch)
+        built[0]._on_message(fake_socket, _status("max_connections", message="Maximum number of connections exceeded."))
+        m._drain_all()
+        assert m.status()["us"]["refused"] == "Maximum number of connections exceeded."
+        m._rebuild_pending = False
+        t["now"] += feeds_mod.STALE_AFTER + 1
+        asyncio.run(m._check_liveness(when=self.CLOSED))
+        asyncio.run(m._sync_feeds())
+        assert len(built) == 2
+
+    def test_a_subscribe_error_is_refused_but_keeps_the_socket(self, monkeypatch, fake_socket):
+        m, _, built = self.make(monkeypatch)
+        built[0]._on_message(fake_socket, _status("error", message="not entitled to T.MSFT"))
+        m._drain_all()
+        assert m.status()["us"]["refused"] == "not entitled to T.MSFT"
+        assert not fake_socket.closed and built[0].stopped_reason is None
+
+    def test_connect_auth_and_subscribe_acks_are_not_refusals(self, monkeypatch, fake_socket, caplog):
+        m, _, built = self.make(monkeypatch)
+        with caplog.at_level("INFO", logger="live-grid"):
+            for status in ("connected", "auth_success", "success"):
+                built[0]._on_message(fake_socket, _status(status, message="ok"))
+                m._drain_all()
+        assert m.status()["us"]["refused"] is None and not caplog.records
+
+    def test_a_trade_after_a_refusal_clears_it(self, monkeypatch, fake_socket, caplog):
+        m, _, built = self.make(monkeypatch)
+        built[0]._on_message(fake_socket, _status("error", message="x"))
+        m._drain_all()
+        built[0]._on_message(fake_socket, json.dumps([{"ev": "T", "sym": "AAPL", "p": 1.0, "s": 1, "t": 1}]))
+        with caplog.at_level("INFO", logger="live-grid"):
+            m._drain_all()
+        assert m.status()["us"]["refused"] is None and "recovered" in caplog.text
+
+    def test_refused_us_symbols_are_listed_in_subscriptions(self, monkeypatch, fake_socket):
+        m, _, built = self.make(monkeypatch)
+        built[0]._on_message(fake_socket, _status("auth_failed", message="authentication failed"))
+        m._drain_all()
+        assert sorted(s for st in m.status().values() if st["refused"] for s in st["symbols"]) == ["AAPL", "MSFT"]

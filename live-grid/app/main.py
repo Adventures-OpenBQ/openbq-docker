@@ -1076,7 +1076,7 @@ def create_app(*, api_key: str | None = None, seed_client=None, client_factory=N
             "pinned": pinned,
             "leased": leased,
             "groups": groups,
-            # Symbols of every feed EODHD refused (the chart server reads this to flag a card).
+            # Symbols of every feed its vendor refused (the chart server reads this to flag a card).
             "refused": sorted(sym for state in manager.status().values() if state["refused"]
                               for sym in state["symbols"]),
         }

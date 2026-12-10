@@ -23,6 +23,9 @@ MASSIVE_WS = "wss://socket.massive.com/stocks"
 RECONNECT_SECONDS = 5
 # Form T / Extended Hours: pre/post-market trades are kept even though they do not update the day's high/low/open/close.
 KEEP_CODES = frozenset({12})
+# Status events that are not a refusal: the connect, auth and subscribe acks (wire strings per
+# the branch plan; any other status, e.g. auth_failed, max_connections, error, is a refusal).
+ACK_STATUSES = frozenset({"connected", "auth_success", "success"})
 
 
 def _client() -> httpx.Client:
@@ -130,6 +133,9 @@ class MassiveFeedClient:
         self.running = False
         self.data_list: list[dict] = []
         self.stopped_reason: str | None = None
+        # The EODHD SDK's last-frame surface FeedManager._check_refusal reads: a refusal sets an
+        # {"status", "message"} frame, a kept trade sets a code-less frame (clears the refusal).
+        self.message: str | None = None
 
     def start(self) -> None:
         self._drop = fetch_trade_drop_codes(self._api_key)
@@ -181,6 +187,7 @@ class MassiveFeedClient:
                 row = translate(event, self._drop)
                 if row is not None:
                     self.data_list.append(row)
+                    self.message = "{}"
 
     def _on_status(self, ws, event: dict) -> None:
         status = event.get("status")
@@ -189,10 +196,16 @@ class MassiveFeedClient:
         elif status == "auth_success":
             self._authed = True
             ws.send(json.dumps({"action": "subscribe", "params": ",".join(f"T.{s}" for s in self._symbols)}))
-        elif is_connection_limit(event) or status == "auth_failed":
+        if status in ACK_STATUSES:
+            return
+        text = str(event.get("message") or f"status {status}")
+        if self._api_key:
+            text = text.replace(self._api_key, "***")
+        self.message = json.dumps({"status": status, "message": text})
+        if is_connection_limit(event) or status == "auth_failed":
             self.stopped_reason = status
             self.running = False
-            ws.close()  # clears keep_running, so run_forever does not reconnect
+            ws.close()  # clears keep_running; FeedManager rebuilds a refused feed every STALE_AFTER
 
     def _on_error(self, ws, error) -> None:
         # class name only: the message can embed the URL or a header
