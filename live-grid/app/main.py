@@ -33,6 +33,7 @@ from openbq_ta.studies import sync_dir
 from app import bars_widget
 from app.auth import BasicAuthMiddleware, auth_enabled
 from app.classify import FEEDS, classify, normalize
+from app import feeds
 from app.feeds import FeedManager
 from app.figure import build_figure
 from app.leases import DEFAULT_TTL, MAX_LEASE_TTL_S, LeaseRegistry
@@ -367,6 +368,14 @@ def create_app(*, api_key: str | None = None, seed_client=None, client_factory=N
         on_seed=live_seed_changed,
     )
     manager_kwargs = {} if client_factory is None else {"client_factory": client_factory}
+    if client_factory is None and us_feed() == "massive":
+        def _massive_or_eodhd(feed_key, feed, symbols):
+            if feed == "us":
+                from app.massive_feed import MassiveFeedClient
+                # A missing key raises KeyError('MASSIVE_API_KEY') (the name only); FeedManager logs it.
+                return MassiveFeedClient(os.environ["MASSIVE_API_KEY"], feed, symbols)
+            return feeds._build_client(feed_key, feed, symbols)
+        manager_kwargs = {"client_factory": _massive_or_eodhd}
     manager = FeedManager(key or "", quotes, recorder=recorder, **manager_kwargs)
     leases = LeaseRegistry(manager, ttl=float(os.getenv("LIVE_GRID_LEASE_TTL_S", DEFAULT_TTL)))
     tasks: dict = {}  # background task -> its crashes (L4, supervise)
@@ -902,7 +911,8 @@ def create_app(*, api_key: str | None = None, seed_client=None, client_factory=N
 
     @app.get("/health")
     def health():
-        body = {"status": "ok", "feeds": manager.status(), "leases": len(leases)}
+        body = {"status": "ok", "feeds": manager.status(), "leases": len(leases),
+                "us_feed": us_feed()}
         body["feeds_bad_messages"] = manager.bad_messages
         body["quote_fanout"] = quote_fanout.stats()
         if tasks:
