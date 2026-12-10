@@ -337,3 +337,29 @@ def test_recent_minutes_empty_key_raises():
     import asyncio
     with pytest.raises(RuntimeError, match="MASSIVE_API_KEY is not set"):
         asyncio.run(mf.recent_minutes("AAPL", ""))
+
+
+@pytest.mark.network
+def test_live_massive_trades_during_market_hours():
+    # Opens the key's single stock WebSocket: run alone, with nothing else using that key.
+    import os
+    import time
+    c = mf.MassiveFeedClient(os.environ["MASSIVE_API_KEY"], "us", ["AAPL"])
+    c.start()
+    try:
+        deadline = time.time() + 30
+        while time.time() < deadline and not c.data_list and c.stopped_reason is None:
+            time.sleep(0.5)
+        assert c.stopped_reason is None, f"feed stopped: {c.stopped_reason}"
+        assert c.running and c.data_list, "no trades within 30s (market closed or not entitled)"
+        row = c.data_list[0]
+        assert set(row) == {"s", "p", "v", "t"} and row["s"] == "AAPL"
+    finally:
+        c.stop()
+
+
+@pytest.mark.network
+def test_live_condition_codes_have_update_rules():
+    import os
+    drop = mf.fetch_trade_drop_codes(os.environ["MASSIVE_API_KEY"])
+    assert 37 in drop and 2 in drop and 12 not in drop  # odd lot and average price dropped, extended hours kept

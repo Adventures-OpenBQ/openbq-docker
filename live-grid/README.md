@@ -246,6 +246,41 @@ off `type: iframe`, or adding a credential the iframe can carry. Until one is
 chosen, the subscriptions widget does not work through the guard — and since auth is on by default in
 this stack, that is the widget's default state, not an opt-in one.
 
+### Massive US feed (optional)
+
+`LIVE_GRID_US_FEED=massive` moves the US equity path from EODHD to Massive:
+live ticks, the REST seed, history, the minute gap-fill and the day charts.
+Crypto and forex stay on EODHD, and the day charts still take names and logos
+from EODHD. Unset, live-grid behaves exactly as before.
+
+`MASSIVE_API_KEY` is required only then. It is read from the environment only
+(compose passes it through `credentials.env`) and sent as
+`Authorization: Bearer` (REST) or in the WebSocket auth frame, never in a URL.
+
+- Trades only, so US bid/ask stay empty. Pre- and post-market trades are kept.
+- Trades whose condition codes do not update the consolidated high/low or
+  open/close are dropped. The codes are fetched at startup from Massive's
+  condition-codes endpoint; if that fails the filter fails open and every
+  trade is applied.
+- Massive allows one stock WebSocket per key, so run this on one machine only.
+  At the connection limit the client stops and does **not** reconnect; `/health`
+  shows `us_feed`, `feeds.us.running` false and `feeds.us.stopped_reason`. The
+  wire string the client matches for that limit (`max_connections`) is the
+  former-Polygon value and is not confirmed against Massive's docs. A
+  watchlist change retries.
+- History and day charts call `/api/v1/massive/...` on the API image
+  (the separately vendored `openbq-massive` package) and are unavailable until
+  that image serves it.
+
+Live smoke test: put one line
+`MASSIVE_API_KEY=<a 1Password secret reference to your Massive key>` in a file
+kept outside git, then from `live-grid/` run
+
+    op run --env-file <that file> -- python -m pytest -m network tests/test_massive_feed.py
+
+It opens the key's single stock WebSocket, so run it once and with nothing else
+(for example a running live-grid with the switch on) using that key.
+
 ## Test
 
     pip install -e .[dev] && pytest          # all mocked, no key, no kdb+ needed
