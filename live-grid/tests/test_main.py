@@ -599,14 +599,14 @@ def test_fill_gaps_us_uses_the_vendor_selected_minutes(monkeypatch):
     monkeypatch.setenv("MASSIVE_API_KEY", "M")
     lo, hi = datetime(2026, 12, 4, 15), datetime(2026, 12, 4, 16)
 
-    monkeypatch.delenv("LIVE_GRID_US_FEED", raising=False)
+    import app.openbb_client as oc
     asyncio.run(main.fill_gaps("AAPL", "1m", [], lo, hi, None, "E", {}))
-    monkeypatch.setenv("LIVE_GRID_US_FEED", "massive")
+    monkeypatch.setattr(oc, "FEED_VENDORS", oc.parse_feeds("us=massive"))
     asyncio.run(main.fill_gaps("AAPL", "1m", [], lo, hi, None, "E", {}))
     assert calls == [("eodhd", "E"), ("massive", "M")]
 
 
-# --- LIVE_GRID_US_FEED wiring (Massive US feed) ---------------------------------
+# --- LIVE_GRID_FEEDS wiring (Massive US feed) ------------------------------------
 
 class _StubMassive:
     built: list = []
@@ -632,7 +632,7 @@ def _real_factory_client(monkeypatch):
 def test_unset_switch_changes_nothing(monkeypatch):
     import app.feeds as feeds
     import app.massive_feed as mf
-    monkeypatch.delenv("LIVE_GRID_US_FEED", raising=False)
+    monkeypatch.delenv("LIVE_GRID_FEEDS", raising=False)
     monkeypatch.delenv("MASSIVE_API_KEY", raising=False)
 
     def boom(*a, **k):
@@ -640,7 +640,7 @@ def test_unset_switch_changes_nothing(monkeypatch):
     monkeypatch.setattr(mf, "MassiveFeedClient", boom)
     client = _real_factory_client(monkeypatch)
     body = client.get("/health").json()
-    assert body["us_feed"] == "eodhd"
+    assert body["feed_vendors"] == {"us": "eodhd", "crypto": "eodhd", "forex": "eodhd"}
     assert body["feeds"]["us"]["stopped_reason"] is None
     assert client.app.state.manager._client_factory is feeds._build_client
     assert client.app.state.day_charts.us_source == "eodhd"
@@ -649,7 +649,7 @@ def test_unset_switch_changes_nothing(monkeypatch):
 def test_massive_switch_routes_only_us_to_massive(monkeypatch):
     import app.feeds as feeds
     import app.massive_feed as mf
-    monkeypatch.setenv("LIVE_GRID_US_FEED", "massive")
+    monkeypatch.setenv("LIVE_GRID_FEEDS", "us=massive")
     monkeypatch.setenv("MASSIVE_API_KEY", "K")
     _StubMassive.built = []
     monkeypatch.setattr(mf, "MassiveFeedClient", _StubMassive)
@@ -657,7 +657,8 @@ def test_massive_switch_routes_only_us_to_massive(monkeypatch):
     monkeypatch.setattr(feeds, "_build_client",
                         lambda key, feed, symbols: eodhd_calls.append((key, feed, list(symbols))) or _NullWs())
     client = _real_factory_client(monkeypatch)
-    assert client.get("/health").json()["us_feed"] == "massive"
+    assert client.get("/health").json()["feed_vendors"] == {
+        "us": "massive", "crypto": "eodhd", "forex": "eodhd"}
     factory = client.app.state.manager._client_factory
     factory("test-key", "us", ["AAPL"])
     factory("test-key", "crypto", ["BTC-USD"])
@@ -668,7 +669,7 @@ def test_massive_switch_routes_only_us_to_massive(monkeypatch):
 
 def test_missing_massive_key_leaves_us_down_and_app_up(monkeypatch):
     import asyncio
-    monkeypatch.setenv("LIVE_GRID_US_FEED", "massive")
+    monkeypatch.setenv("LIVE_GRID_FEEDS", "us=massive")
     monkeypatch.delenv("MASSIVE_API_KEY", raising=False)
     client = _real_factory_client(monkeypatch)
     manager = client.app.state.manager
@@ -683,19 +684,25 @@ def test_missing_massive_key_leaves_us_down_and_app_up(monkeypatch):
 
 
 def test_terminal_massive_stop_is_visible_on_health(monkeypatch):
-    monkeypatch.setenv("LIVE_GRID_US_FEED", "massive")
+    monkeypatch.setenv("LIVE_GRID_FEEDS", "us=massive")
     client = _real_factory_client(monkeypatch)
     stub = _StubMassive("K", "us", ["AAPL"])
     stub.stopped_reason = "max_connections"
     client.app.state.manager._clients["us"] = stub
     body = client.get("/health").json()
-    assert body["us_feed"] == "massive"
+    assert body["feed_vendors"]["us"] == "massive"
     assert body["feeds"]["us"]["running"] is False
     assert body["feeds"]["us"]["stopped_reason"] == "max_connections"
 
 
 def test_day_charts_use_massive_minutes_without_an_eodhd_key(monkeypatch):
-    monkeypatch.setenv("LIVE_GRID_US_FEED", "massive")
+    monkeypatch.setenv("LIVE_GRID_FEEDS", "us=massive")
     app = create_app(api_key=None, seed_client=FakeRest(), client_factory=lambda *a, **k: _NullWs())
     assert app.state.day_charts.recent_us_minutes is not None
     assert app.state.day_charts.us_source == "massive"
+
+
+def test_a_bad_live_grid_feeds_stops_startup_naming_the_entry(monkeypatch):
+    monkeypatch.setenv("LIVE_GRID_FEEDS", "us=massive,forex=massive")
+    with pytest.raises(ValueError, match="LIVE_GRID_FEEDS entry 'forex=massive'"):
+        create_app(api_key="test-key", seed_client=FakeRest(), client_factory=lambda *a, **k: _NullWs())

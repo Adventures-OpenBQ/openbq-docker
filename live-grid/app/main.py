@@ -38,7 +38,8 @@ from app.feeds import FeedManager
 from app.figure import build_figure
 from app.leases import DEFAULT_TTL, MAX_LEASE_TTL_S, LeaseRegistry
 from app.massive_feed import MassiveSnapshotClient, SeedDispatcher
-from app.openbb_client import fetch_series, us_feed
+from app import openbb_client
+from app.openbb_client import feed_vendor, fetch_series
 from app.quotes import QuoteTable
 from app.quote_fanout import QuoteFanout
 from app.quote_delivery import publish_quotes
@@ -179,7 +180,7 @@ async def fill_gaps(symbol, interval, ticks, lo, hi, store, key, meta, provider=
     kind = classify(symbol)
     try:
         if kind == "us":
-            if us_feed() == "massive":
+            if feed_vendor("us") == "massive":
                 fill = await massive_feed.recent_minutes(symbol, os.getenv("MASSIVE_API_KEY", ""))
             else:
                 fill = await gapfill.recent_minutes(symbol, key)
@@ -295,6 +296,8 @@ def create_app(*, api_key: str | None = None, seed_client=None, client_factory=N
     """Build the app. Test seams: `seed_client` replaces the SDK REST client,
     `client_factory` supplies mock feed sockets, and `quote_fanout` lets the
     replay compare the original sender without adding a deployment switch."""
+    # Parsed once: a bad LIVE_GRID_FEEDS entry raises here and stops the service at startup.
+    openbb_client.FEED_VENDORS = openbb_client.parse_feeds(os.getenv("LIVE_GRID_FEEDS"))
     key = api_key if api_key is not None else _api_key()
     quote_fanout = quote_fanout if quote_fanout is not None else QuoteFanout()
 
@@ -368,7 +371,7 @@ def create_app(*, api_key: str | None = None, seed_client=None, client_factory=N
         on_seed=live_seed_changed,
     )
     manager_kwargs = {} if client_factory is None else {"client_factory": client_factory}
-    if client_factory is None and us_feed() == "massive":
+    if client_factory is None and feed_vendor("us") == "massive":
         def _massive_or_eodhd(feed_key, feed, symbols):
             if feed == "us":
                 from app.massive_feed import MassiveFeedClient
@@ -516,12 +519,12 @@ def create_app(*, api_key: str | None = None, seed_client=None, client_factory=N
                     )
                 return _rest_client(key)
 
-            if us_feed() == "massive":
+            if feed_vendor("us") == "massive":
                 massive_key = os.environ.get("MASSIVE_API_KEY")
                 if not massive_key:
                     raise HTTPException(
                         status_code=500,
-                        detail="MASSIVE_API_KEY is not set (LIVE_GRID_US_FEED=massive).",
+                        detail="MASSIVE_API_KEY is not set (LIVE_GRID_FEEDS us=massive).",
                     )
                 return SeedDispatcher(MassiveSnapshotClient(massive_key), eodhd)  # not cached: env is read per call
             seed_client = eodhd()
@@ -633,11 +636,11 @@ def create_app(*, api_key: str | None = None, seed_client=None, client_factory=N
     from app.gapfill import recent_minutes
 
     from app import massive_feed
-    if us_feed() == "massive":
+    if feed_vendor("us") == "massive":
         recent_us = lambda symbol: massive_feed.recent_minutes(symbol, os.getenv("MASSIVE_API_KEY", ""))  # noqa: E731
     else:
         recent_us = (lambda symbol: recent_minutes(symbol, key)) if key else None
-    day_service = DayCharts(day_history, day_metadata, recent_us_minutes=recent_us, us_source=us_feed())
+    day_service = DayCharts(day_history, day_metadata, recent_us_minutes=recent_us, us_source=feed_vendor("us"))
     app.state.day_charts = day_service
 
     @app.get("/day_charts")
@@ -912,7 +915,7 @@ def create_app(*, api_key: str | None = None, seed_client=None, client_factory=N
     @app.get("/health")
     def health():
         body = {"status": "ok", "feeds": manager.status(), "leases": len(leases),
-                "us_feed": us_feed()}
+                "feed_vendors": dict(openbb_client.FEED_VENDORS)}
         body["feeds_bad_messages"] = manager.bad_messages
         body["quote_fanout"] = quote_fanout.stats()
         if tasks:

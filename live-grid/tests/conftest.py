@@ -15,6 +15,14 @@ def _tick_spool_in_tmp(tmp_path, monkeypatch):
     monkeypatch.setenv("LIVE_GRID_SPOOL_DIR", str(tmp_path / "spool"))
 
 
+@pytest.fixture(autouse=True)
+def _default_feed_vendors(monkeypatch):
+    """create_app sets openbb_client.FEED_VENDORS from LIVE_GRID_FEEDS; undo it per test."""
+    import app.openbb_client as oc
+    monkeypatch.delenv("LIVE_GRID_FEEDS", raising=False)
+    monkeypatch.setattr(oc, "FEED_VENDORS", oc.parse_feeds(None))
+
+
 @pytest.fixture
 def fake_ws_client_factory():
     """Stand-in for feeds._build_client; records every client it builds."""

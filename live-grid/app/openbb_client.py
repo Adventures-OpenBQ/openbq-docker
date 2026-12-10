@@ -54,9 +54,45 @@ def history_namespace() -> str:
 _FUTURES_ROUTE = ("yfinance/futures/historical", "yfinance")
 
 
-def us_feed() -> str:
-    """"massive" when LIVE_GRID_US_FEED selects it for US symbols, else "eodhd". Read per call."""
-    return "massive" if os.getenv("LIVE_GRID_US_FEED", "").strip().lower() == "massive" else "eodhd"
+VENDORS = ("eodhd", "massive")
+_VENDOR_CLASSES = {"massive": ("us",)}  # the Massive client here serves US stocks only
+
+
+def parse_feeds(raw: str | None) -> dict[str, str]:
+    """LIVE_GRID_FEEDS ("us=massive,crypto=eodhd") as {class: vendor}; an unnamed class is eodhd.
+    A bad entry raises ValueError naming it, so the service stops at startup."""
+    from app.classify import FEEDS
+
+    out = dict.fromkeys(FEEDS, "eodhd")
+    seen: set[str] = set()
+    for entry in (raw or "").split(","):
+        if not entry.strip():
+            continue
+        cls, sep, vendor = (part.strip().lower() for part in entry.partition("="))
+        if not (sep and cls and vendor):
+            why = "not class=vendor"
+        elif cls not in FEEDS:
+            why = f"unknown class (one of {', '.join(FEEDS)})"
+        elif vendor not in VENDORS:
+            why = f"unknown vendor (one of {', '.join(VENDORS)})"
+        elif cls in seen:
+            why = "duplicate class"
+        elif cls not in _VENDOR_CLASSES.get(vendor, FEEDS):
+            why = f"{vendor} serves {', '.join(_VENDOR_CLASSES[vendor])} only"
+        else:
+            seen.add(cls)
+            out[cls] = vendor
+            continue
+        raise ValueError(f"LIVE_GRID_FEEDS entry {entry.strip()!r}: {why}")
+    return out
+
+
+# Set once by main.create_app from LIVE_GRID_FEEDS; the default is every class on EODHD.
+FEED_VENDORS: dict[str, str] = parse_feeds(None)
+
+
+def feed_vendor(feed: str) -> str:
+    return FEED_VENDORS.get(feed, "eodhd")
 
 
 def history_route(symbol: str, provider: str) -> tuple[str, str]:
@@ -66,7 +102,7 @@ def history_route(symbol: str, provider: str) -> tuple[str, str]:
     if classify(symbol) == "futures":
         return _FUTURES_ROUTE
     # US-on-massive overrides OPENBB_HISTORY_NAMESPACE for the US class only.
-    if classify(symbol) == "us" and us_feed() == "massive":
+    if classify(symbol) == "us" and feed_vendor("us") == "massive":
         return f"massive/{history_endpoint(symbol)}", "massive"
     namespace = history_namespace()
     if namespace:

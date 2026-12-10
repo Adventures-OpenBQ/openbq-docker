@@ -246,12 +246,25 @@ off `type: iframe`, or adding a credential the iframe can carry. Until one is
 chosen, the subscriptions widget does not work through the guard — and since auth is on by default in
 this stack, that is the widget's default state, not an opt-in one.
 
+### Live price vendor per asset class (`LIVE_GRID_FEEDS`)
+
+`LIVE_GRID_FEEDS` says where live prices come from, per asset class: a
+comma-separated list of `class=vendor`, for example
+`LIVE_GRID_FEEDS=us=massive,crypto=eodhd,forex=eodhd`. Classes are `us`,
+`crypto` and `forex`; vendors are `eodhd` and `massive`. A class not named, and
+every class when the variable is unset, uses `eodhd` (the behaviour before this
+setting). It is parsed once at startup: an unknown class or vendor, a class
+named twice, an entry without `=`, or `crypto=massive` / `forex=massive` (the
+Massive client serves US stocks only) stops live-grid with one error naming the
+entry. `/health` reports the vendor per class under `feed_vendors`. Compose
+passes it, like the keys, from `credentials.env`.
+
 ### Massive US feed (optional)
 
-`LIVE_GRID_US_FEED=massive` moves the US equity path from EODHD to Massive:
-live ticks, the REST seed, history, the minute gap-fill and the day charts.
-Crypto and forex stay on EODHD, and the day charts still take names and logos
-from EODHD. Unset, live-grid behaves exactly as before.
+`us=massive` in `LIVE_GRID_FEEDS` moves the US equity path from EODHD to
+Massive: live ticks, the REST seed, history, the minute gap-fill and the day
+charts. Crypto and forex stay on EODHD, and the day charts still take names and
+logos from EODHD.
 
 `MASSIVE_API_KEY` is required only then. It is read from the environment only
 (compose passes it through `credentials.env`) and sent as
@@ -283,7 +296,7 @@ kept outside git, then from `live-grid/` run
     op run --env-file <that file> -- python -m pytest -m network tests/test_massive_feed.py
 
 It opens the key's single stock WebSocket, so run it once and with nothing else
-(for example a running live-grid with the switch on) using that key.
+(for example a running live-grid with `us=massive`) using that key.
 
 ## Test
 

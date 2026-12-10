@@ -91,7 +91,7 @@ def _app(monkeypatch, calls):
 
 
 def test_live_grid_dispatches_per_class_when_massive(monkeypatch):
-    monkeypatch.setenv("LIVE_GRID_US_FEED", "massive")
+    monkeypatch.setenv("LIVE_GRID_FEEDS", "us=massive")
     monkeypatch.setenv("MASSIVE_API_KEY", "K")
     paths, calls = [], []
 
@@ -106,14 +106,14 @@ def test_live_grid_dispatches_per_class_when_massive(monkeypatch):
 
 
 def test_live_grid_massive_without_key_is_500_naming_the_variable(monkeypatch):
-    monkeypatch.setenv("LIVE_GRID_US_FEED", "massive")
+    monkeypatch.setenv("LIVE_GRID_FEEDS", "us=massive")
     monkeypatch.delenv("MASSIVE_API_KEY", raising=False)
     resp = _app(monkeypatch, []).get("/live_grid?symbol=AAPL")
     assert resp.status_code == 500 and "MASSIVE_API_KEY" in resp.text
 
 
 def test_live_grid_default_feed_is_eodhd_only(monkeypatch):
-    monkeypatch.delenv("LIVE_GRID_US_FEED", raising=False)
+    monkeypatch.delenv("LIVE_GRID_FEEDS", raising=False)
     calls = []
     _app(monkeypatch, calls).get("/live_grid?symbol=AAPL")
     assert calls == [("eodhd", "AAPL.US")]
