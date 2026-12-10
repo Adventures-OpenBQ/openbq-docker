@@ -26,6 +26,7 @@ def fake_ws_client_factory():
         client.symbols = list(symbols)
         client.data_list = []
         client.running = True
+        client.stopped_reason = None
         built.append(client)
         return client
 

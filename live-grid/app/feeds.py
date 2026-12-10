@@ -209,6 +209,7 @@ class FeedManager:
             feed: {
                 "symbols": sorted(self._active.get(feed, frozenset()) - self._rejected[feed]),
                 "running": bool(getattr(self._clients.get(feed), "running", False)),
+                "stopped_reason": getattr(self._clients.get(feed), "stopped_reason", None),
                 # Age of the last buffer activity -- the honest liveness
                 # signal; `running` is only the SDK's connection flag.
                 "last_tick_age_s": (
@@ -340,6 +341,9 @@ class FeedManager:
         self._last_liveness = now
         for feed in list(self._clients):
             if not _expect_ticks(feed, when):
+                continue
+            # Terminal stop (e.g. connection limit): rebuilding would loop; a watchlist change still retries.
+            if getattr(self._clients[feed], "stopped_reason", None):
                 continue
             age = now - self._last_tick.get(feed, now)
             if age < STALE_AFTER:
