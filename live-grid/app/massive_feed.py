@@ -5,13 +5,18 @@
 as a bearer header (REST) and never appears in a URL, log line or exception
 text: failures log the status code or exception class name alone."""
 
+import json
 import logging
+import threading
 
 import httpx
+import websocket
 
 log = logging.getLogger("live-grid")
 
 MASSIVE_REST = "https://api.massive.com"
+MASSIVE_WS = "wss://socket.massive.com/stocks"
+RECONNECT_SECONDS = 5
 # Form T / Extended Hours: pre/post-market trades are kept even though they do not update the day's high/low/open/close.
 KEEP_CODES = frozenset({12})
 
@@ -49,3 +54,106 @@ def fetch_trade_drop_codes(api_key: str) -> frozenset[int]:
         log.warning("massive conditions fetch failed: %s", type(exc).__name__)
         return frozenset()
     return frozenset(codes - KEEP_CODES)
+
+
+def translate(event: dict, drop: frozenset[int]) -> dict | None:
+    """A Massive trade event as live-grid's tick row, or None when it is not a kept trade."""
+    if event.get("ev") != "T" or event.get("sym") is None or event.get("p") is None:
+        return None
+    if any(code in drop for code in event.get("c") or []):
+        return None
+    return {"s": event["sym"], "p": event["p"], "v": event.get("s"), "t": event.get("t")}
+
+
+def is_connection_limit(status_msg: dict) -> bool:
+    # shortcut: the exact wire string at the connection limit is not confirmed by the provided docs
+    # (they only state one connection per asset class); the network smoke test pins it.
+    return status_msg.get("ev") == "status" and status_msg.get("status") == "max_connections"
+
+
+class MassiveFeedClient:
+    """Massive trade WebSocket. The key is held only to build the auth frame."""
+
+    def __init__(self, api_key: str, feed: str, symbols: list[str]):
+        self._api_key = api_key
+        self._feed = feed
+        self._symbols = list(symbols)
+        self._drop: frozenset[int] = frozenset()
+        self._authed = False
+        self._stopping = False
+        self._ws: websocket.WebSocketApp | None = None
+        self._thread: threading.Thread | None = None
+        self.running = False
+        self.data_list: list[dict] = []
+        self.stopped_reason: str | None = None
+
+    def start(self) -> None:
+        self._drop = fetch_trade_drop_codes(self._api_key)
+        self._ws = websocket.WebSocketApp(
+            MASSIVE_WS, on_open=self._on_open, on_message=self._on_message,
+            on_error=self._on_error, on_close=self._on_close)
+        self._thread = threading.Thread(target=self._run, daemon=True, name="massive-feed")
+        self._thread.start()
+
+    def _run(self) -> None:
+        try:
+            # websocket-client 1.9.2 re-runs on_open on every reconnect and keeps looping while
+            # keep_running; ws.close() (stop or terminal status) clears it, so no reconnect follows.
+            self._ws.run_forever(reconnect=RECONNECT_SECONDS)
+        except Exception as exc:
+            log.warning("massive feed stopped: %s", type(exc).__name__)
+        self.running = False
+
+    def stop(self) -> None:
+        self._stopping = True
+        try:
+            if self._ws is not None:
+                self._ws.close()
+        except Exception as exc:
+            log.warning("massive feed stop failed: %s", type(exc).__name__)
+        # run_forever may sit in a select of up to ~10s; the thread is a daemon, so wait only briefly
+        if self._thread is not None:
+            self._thread.join(timeout=2)
+        self.running = False
+
+    def _on_open(self, ws) -> None:
+        if self._stopping:  # a reconnect that raced stop()
+            ws.close()
+            return
+        self._authed = False  # the server sends `connected` again, so auth and subscribe re-run
+        self.running = True
+
+    def _on_message(self, ws, raw) -> None:
+        try:
+            events = json.loads(raw)
+        except (TypeError, ValueError):
+            return
+        for event in events if isinstance(events, list) else [events]:
+            if not isinstance(event, dict):
+                continue
+            if event.get("ev") == "status":
+                self._on_status(ws, event)
+            else:
+                row = translate(event, self._drop)
+                if row is not None:
+                    self.data_list.append(row)
+
+    def _on_status(self, ws, event: dict) -> None:
+        status = event.get("status")
+        if status == "connected":
+            ws.send(json.dumps({"action": "auth", "params": self._api_key}))
+        elif status == "auth_success":
+            self._authed = True
+            ws.send(json.dumps({"action": "subscribe", "params": ",".join(f"T.{s}" for s in self._symbols)}))
+        elif is_connection_limit(event) or status == "auth_failed":
+            self.stopped_reason = status
+            self.running = False
+            ws.close()  # clears keep_running, so run_forever does not reconnect
+
+    def _on_error(self, ws, error) -> None:
+        # class name only: the message can embed the URL or a header
+        log.warning("massive feed error: %s", type(error).__name__)
+        self.running = False  # a drop surfaces here; the library does not fire on_close while reconnecting
+
+    def _on_close(self, ws, code, reason) -> None:
+        self.running = False
