@@ -83,6 +83,7 @@ class LiveGridBars:
         self._base = base_url.rstrip("/")
         self._auth, self._transport, self._clock = auth, transport, clock
         self._covered: frozenset[str] | None = frozenset()  # None: unknown, live-grid failed
+        self._refused: frozenset[str] = frozenset()
         self._covered_until = float("-inf")
         # ponytail: one pacer per symbol, never evicted -- bounded by the symbols charts ask for.
         self._pacers: dict[str, HistoryPacer] = {}
@@ -139,19 +140,23 @@ class LiveGridBars:
 
     async def covers(self, symbol: str) -> bool | None:
         """Whether live-grid holds `symbol` at the vendor; None when its subscriptions cannot
-        be read (down, refusing, unreachable)."""
+        be read (down, refusing, unreachable) or the vendor refuses its feed (`refused`)."""
         if self._clock() >= self._covered_until:
             try:
                 payload = await self._get("/api/subscriptions")
                 self._covered = frozenset(str(s).strip().upper() for s in
                                           [*payload["pinned"], *payload["leased"]])
+                # Symbols the vendor refuses (e.g. its symbol limit): held, but no feed.
+                self._refused = frozenset(str(s).strip().upper()
+                                          for s in payload.get("refused") or ())
             except Exception as exc:  # noqa: BLE001 - live-grid down: coverage unknown
                 log.warning("live-grid subscriptions unavailable (%s)", _brief(exc))
                 self._covered = None
             self._covered_until = self._clock() + COVERAGE_S
-        if self._covered is None:
+        symbol = symbol.strip().upper()
+        if self._covered is None or symbol in self._refused:
             return None
-        return symbol.strip().upper() in self._covered
+        return symbol in self._covered
 
     async def _tape(self, symbol, interval, start, _end, _provider) -> Tape:
         payload = await self._get("/ticks", {"symbol": symbol, "interval": interval,

@@ -889,7 +889,11 @@ function ChartCard({
     () => (liveCard ? liveCandles(cardBars.candles, forming, tick.candles, onGrid) : null),
     [liveCard, cardBars.candles, forming, tick.candles, onGrid],
   );
-  const liveText = liveCard ? liveNote(symbol, cardBars.meta?.live ?? null, cardBars.meta?.liveReason ?? null) : null;
+  // A plugin card not drawing stream candles (the provider refusing the feed, an off-grid width) polls the composed
+  // /series: it says only that live data is unavailable. Its other reasons are not a stream card's, and while it
+  // streams the poll's meta is stale.
+  const feedUnavailable = stream !== IDLE_STREAM && !streamed && cardBars.meta?.live === false && cardBars.meta.liveReason === "unavailable";
+  const liveText = liveCard || feedUnavailable ? liveNote(symbol, cardBars.meta?.live ?? null, cardBars.meta?.liveReason ?? null) : null;
   const reachText = reachNote(interval, cardBars.meta ?? {}, state.barStart);
   const volumeText = liveCard ? volumeNote(cardBars.meta?.liveVolume ?? null) : null;
   // Regular FILTERS the bars (user ruling 2026-09-24, reversing "dims, never
@@ -4367,7 +4371,7 @@ function ChartCard({
       </div>
       {short ? null : rangeNotes.map((note) => <div key={note} className="chart-range-note" role="status" title={note}>{note}</div>)}
       {/* Mounted on every live card, empty or not, so a screen reader announces the note that arrives in it. */}
-      {liveCard || reachText !== null ? <div className="chart-live-note" role="status" title={[liveText, volumeText, reachText].filter(Boolean).join(" ") || undefined}>{liveText}{volumeText === null ? null : <div>{volumeText}</div>}{reachText === null ? null : <div>{reachText}</div>}</div> : null}
+      {liveCard || liveText !== null || reachText !== null ? <div className="chart-live-note" role="status" title={[liveText, volumeText, reachText].filter(Boolean).join(" ") || undefined}>{liveText}{volumeText === null ? null : <div>{volumeText}</div>}{reachText === null ? null : <div>{reachText}</div>}</div> : null}
       {(state.levels ?? []).some((level) => level.origin !== undefined) && (
         <div role="group" aria-label="Proposed levels">
           {(state.levels ?? []).map((level, index) =>
