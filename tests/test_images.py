@@ -86,6 +86,18 @@ class ApiImages(unittest.TestCase):
                 self.assertIn("/wheels/openbq_eodhd-9.0.5-py3-none-any.whl /tmp/ext/", text)
                 self.assertIn("python /tmp/ext-verify/eodhd/verify.py", text)
 
+    def test_every_api_image_builds_installs_and_gates_openbq_massive(self):
+        for name in API_DOCKERFILES:
+            text = dockerfile(name)
+            with self.subTest(name):
+                self.assertIn("COPY v9/massive/source /massive", text)
+                self.assertIn("--wheel-dir /wheels /massive", text)
+                self.assertIn("/wheels/openbq_massive-0.1.0-py3-none-any.whl /tmp/ext/", text)
+                self.assertIn("python /tmp/ext-verify/massive/verify.py", text)
+        # Massive has no demo key: the example names it only as a commented placeholder.
+        self.assertIn("# MASSIVE_API_KEY=\n", (ROOT / "credentials.env.example").read_text())
+        self.assertNotIn("MASSIVE", (ROOT / "credentials.demo.env").read_text())
+
     def test_the_api_service_gets_eodhd_api_key_from_the_credentials_files(self):
         import yaml
 

@@ -10,6 +10,9 @@ RUN python -m pip wheel --no-deps --no-build-isolation --wheel-dir /wheels /vide
 # EODHD SDK vendored at openbq_eodhd/_vendor/eodhd.
 COPY v9/eodhd/source /eodhd
 RUN python -m pip wheel --no-deps --no-build-isolation --wheel-dir /wheels /eodhd
+# v9: openbq-massive 0.1.0 (Adventures-OpenBQ/openbq-massive public commit in v9/massive/source.json), the Massive provider; no vendored SDK.
+COPY v9/massive/source /massive
+RUN python -m pip wheel --no-deps --no-build-isolation --wheel-dir /wheels /massive
 
 FROM python:3.12-slim@sha256:02108f5d322dd89f1c9e552442c25acb0543dfdbc455693a5599624f20d9155d AS odp
 ENV PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1
@@ -37,13 +40,17 @@ COPY --from=extensions-build /wheels/openbb_videos-3.0.1-py3-none-any.whl /wheel
 # v9: EODHD provider extension, served as obb.eodhd.* (/api/v1/eodhd/*) with its "EODHD" app (the v3
 # stage builds FROM api, so it has it too). Its dependencies (numpy, pandas, requests, rich) are all in requirements.lock, so --no-deps.
 COPY --from=extensions-build /wheels/openbq_eodhd-9.0.5-py3-none-any.whl /tmp/ext/
+# v9: Massive provider extension, served as obb.massive.* (/api/v1/massive/*). Its dependencies (openbb-core, pandas) are in requirements.lock, so --no-deps.
+COPY --from=extensions-build /wheels/openbq_massive-0.1.0-py3-none-any.whl /tmp/ext/
 RUN python -m pip install --no-deps /tmp/ext/*.whl && python -m pip check && openbb-build && rm -rf /tmp/ext
 COPY v3/videos/verify.py /tmp/ext-verify/videos.py
 COPY v3/econdb/verify.py /tmp/ext-verify/econdb/verify.py
 COPY v3/econdb/tests /tmp/ext-verify/econdb/tests
 COPY v9/eodhd/verify.py /tmp/ext-verify/eodhd/verify.py
 COPY v9/eodhd/tests /tmp/ext-verify/eodhd/tests
-RUN python /tmp/ext-verify/videos.py && python /tmp/ext-verify/econdb/verify.py && python /tmp/ext-verify/eodhd/verify.py && rm -rf /tmp/ext-verify
+COPY v9/massive/verify.py /tmp/ext-verify/massive/verify.py
+COPY v9/massive/tests /tmp/ext-verify/massive/tests
+RUN python /tmp/ext-verify/videos.py && python /tmp/ext-verify/econdb/verify.py && python /tmp/ext-verify/eodhd/verify.py && python /tmp/ext-verify/massive/verify.py && rm -rf /tmp/ext-verify
 COPY lanes/openbq_lanes.py /usr/local/lib/python3.12/site-packages/openbq_lanes.py
 WORKDIR /workspace
 # BDOBB example dashboards, appended to /apps.json by the lanes hook (examples/bdobb/README.md).
