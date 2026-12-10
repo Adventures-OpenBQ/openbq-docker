@@ -36,7 +36,8 @@ from app.classify import FEEDS, classify, normalize
 from app.feeds import FeedManager
 from app.figure import build_figure
 from app.leases import DEFAULT_TTL, MAX_LEASE_TTL_S, LeaseRegistry
-from app.openbb_client import fetch_series
+from app.massive_feed import MassiveSnapshotClient, SeedDispatcher
+from app.openbb_client import fetch_series, us_feed
 from app.quotes import QuoteTable
 from app.quote_fanout import QuoteFanout
 from app.quote_delivery import publish_quotes
@@ -494,13 +495,24 @@ def create_app(*, api_key: str | None = None, seed_client=None, client_factory=N
     def _seed_client():
         nonlocal seed_client
         if seed_client is None:
-            if not key:
-                raise HTTPException(
-                    status_code=500,
-                    detail="EODHD_API_KEY is not set. Put it in credentials.env "
-                    "(the public demo websocket key covers the default watchlist).",
-                )
-            seed_client = _rest_client(key)
+            def eodhd():
+                if not key:
+                    raise HTTPException(
+                        status_code=500,
+                        detail="EODHD_API_KEY is not set. Put it in credentials.env "
+                        "(the public demo websocket key covers the default watchlist).",
+                    )
+                return _rest_client(key)
+
+            if us_feed() == "massive":
+                massive_key = os.environ.get("MASSIVE_API_KEY")
+                if not massive_key:
+                    raise HTTPException(
+                        status_code=500,
+                        detail="MASSIVE_API_KEY is not set (LIVE_GRID_US_FEED=massive).",
+                    )
+                return SeedDispatcher(MassiveSnapshotClient(massive_key), eodhd)  # not cached: env is read per call
+            seed_client = eodhd()
         return seed_client
 
     _STATIC = Path(__file__).parent / "static"

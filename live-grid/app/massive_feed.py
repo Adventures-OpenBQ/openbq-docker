@@ -12,6 +12,8 @@ import threading
 import httpx
 import websocket
 
+from app.classify import classify, normalize
+
 log = logging.getLogger("live-grid")
 
 MASSIVE_REST = "https://api.massive.com"
@@ -157,3 +159,58 @@ class MassiveFeedClient:
 
     def _on_close(self, ws, code, reason) -> None:
         self.running = False
+
+
+class MassiveSnapshotClient:
+    """Single-ticker snapshot in the EODHD real-time shape quotes._seed_one reads."""
+
+    def __init__(self, api_key: str):
+        self._api_key = api_key
+
+    def get_live_stock_prices(self, ticker: str) -> dict:
+        symbol = ticker[:-3] if ticker.upper().endswith(".US") else ticker
+        url = f"{MASSIVE_REST}/v2/snapshot/locale/us/markets/stocks/tickers/{symbol}"
+        try:
+            with _client() as client:
+                response = client.get(url, headers=_bearer(self._api_key))
+            if response.status_code != 200:
+                log.warning("massive snapshot failed: HTTP %s", response.status_code)
+                return {}
+            t = response.json().get("ticker") or {}
+        except Exception as exc:  # callers degrade a falsy snapshot to a blank row
+            log.warning("massive snapshot failed: %s", type(exc).__name__)
+            return {}
+        day = t.get("day") or {}
+        return {
+            "close": (t.get("lastTrade") or {}).get("p", day.get("c")),
+            "previousClose": (t.get("prevDay") or {}).get("c"),
+            "change": t.get("todaysChange"),
+            "change_p": t.get("todaysChangePerc"),
+            "volume": day.get("v"),
+            "open": day.get("o"),
+            "high": day.get("h"),
+            "low": day.get("l"),
+        }
+
+
+class SeedDispatcher:
+    """Seed client: US snapshots from Massive, everything else (crypto/forex quotes and
+    every other method, e.g. symbol metadata) from the lazily built EODHD client."""
+
+    def __init__(self, massive, eodhd_factory):
+        self._massive = massive
+        self._eodhd_factory = eodhd_factory
+        self._eodhd = None
+
+    def _eodhd_client(self):
+        if self._eodhd is None:
+            self._eodhd = self._eodhd_factory()
+        return self._eodhd
+
+    def get_live_stock_prices(self, ticker: str):
+        if classify(normalize(ticker) or ticker) == "us":
+            return self._massive.get_live_stock_prices(ticker=ticker)
+        return self._eodhd_client().get_live_stock_prices(ticker=ticker)
+
+    def __getattr__(self, name):
+        return getattr(self._eodhd_client(), name)
