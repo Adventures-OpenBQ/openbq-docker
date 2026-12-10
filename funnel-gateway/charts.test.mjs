@@ -74,6 +74,18 @@ test("the card rows take a symbol list of up to five tickers; other rows keep th
   assert.equal(chartsSocketTarget("/ta_series_ws?symbol=AAPL,MSFT", ORIGIN), null);
 });
 
+test("bar_start (open|clock) rides every route the chart server reads it on, and nothing else", () => {
+  for (const [method, path] of [["GET", "/series?symbol=AAPL&interval=5m&bar_start=clock"], ["POST", "/series?symbol=AAPL&interval=5m&bar_start=clock"],
+                                ["GET", "/ta_snapshot?symbol=AAPL&interval=5m&bar_start=open"]])
+    assert.equal(chartsRoute(u(path), method)?.kind, "json", `${method} ${path}`);
+  assert.equal(chartsSocketTarget("/ta_series_ws?symbol=AAPL&bar_start=clock", ORIGIN), "/ta_series_ws?symbol=AAPL&bar_start=clock");
+  assert.equal(chartsSocketTarget("/arts_chart_ws?symbol=AAPL&bar_start=clock", ORIGIN), "/arts_chart_ws?symbol=AAPL&bar_start=clock");
+  for (const path of ["/series?bar_start=close", "/series?bar_start=", "/series?bar_start=Clock", "/series?bar_start=clock&bar_start=open"])
+    assert.equal(chartsRoute(u(path), "GET"), null, path);
+  assert.equal(chartsSocketTarget("/ta_series_ws?bar_start=close", ORIGIN), null);
+  assert.equal(chartsRoute(u(`/charts/${id}/snapshot.png?bar_start=clock`), "GET"), null);
+});
+
 test("unlisted routes, methods, keys, values and path tricks are refused", () => {
   for (const [method, path] of [
     ["GET", "/charts/"], ["GET", `/charts/${id}/`], ["GET", `/charts/${"abcdefab-abcd-4bcd-8bcd-abcdefabcdef".toUpperCase()}`], ["GET", "/charts/not-a-uuid"],

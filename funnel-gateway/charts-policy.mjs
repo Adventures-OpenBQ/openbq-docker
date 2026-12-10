@@ -21,6 +21,7 @@ const VALUES = {
   symbol: /^[A-Za-z0-9.^_-]{1,24}(?:=[FX])?$/, interval: /^[1-9][0-9]{0,2}[smhdwM]$/,
   start: INSTANT, end: INSTANT, anchor: INSTANT,
   provider: /^(?:yfinance|eodhd|temporaldb)$/, session: /^(?:extended|regular|24hr)$/,
+  bar_start: /^(?:open|clock)$/,
   source: /^(?:local|eodhd)$/, macro: /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/,
   // `^` is a cross-symbol study's vs ticker (ratio:vs=^GSPC); the server checks every vs against its own ticker rule.
   indicators: /^[A-Za-z0-9:=.,+_^-]{0,240}$/, basis: /^(?:adjusted|raw)$/,
@@ -32,7 +33,8 @@ const VALUES = {
 // The arts_chart card's params: its symbol box is a comma list of up to five tickers, each the single-ticker rule.
 const TICKER = VALUES.symbol.source.slice(1, -1);
 const CARD = { symbol: new RegExp(`^${TICKER}(?:,${TICKER}){0,4}$`) };
-const SERIES = ["symbol", "interval", "start", "end", "provider", "session"];
+// bar_start (2.1.0's clock bars) is read by /series and, through study_params, every study route and socket.
+const SERIES = ["symbol", "interval", "start", "end", "provider", "session", "bar_start"];
 // What /ta_series_ws reads (arts_charts router.ta_series_ws); /ta_snapshot adds `fresh`.
 const STUDY = [...SERIES, "source", "macro", "indicators", "anchor", "basis", "warmup"];
 // [methods, path, query keys, kind, value rules that replace VALUES on this row]
