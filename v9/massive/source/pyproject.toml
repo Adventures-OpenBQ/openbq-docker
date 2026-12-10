@@ -1,0 +1,66 @@
+# Copyright 2026 SecretoftheUniverse.com LLC. Licensed under the Apache License, Version 2.0.
+# SPDX-License-Identifier: Apache-2.0
+
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "openbq-massive"
+version = "0.1.0"
+description = "Massive (massive.com) provider extension for OpenBB"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "Apache-2.0" }
+authors = [{name = "SecretoftheUniverse.com LLC"}]
+dependencies = [
+    "openbb-core>=2.0.1,<3",
+    "pandas>=2.1.0",
+]
+
+# Registers the `massive` provider with OpenBB's plugin system.
+[project.entry-points."openbb_provider_extension"]
+massive = "openbq_massive:massive_provider"
+
+# Mounts the obb.massive.* router (added in a later task) at /api/v1/massive.
+[project.entry-points."openbb_core_extension"]
+massive = "openbq_massive.massive_router:router"
+
+[tool.setuptools.packages.find]
+include = ["openbq_massive*"]
+
+[tool.setuptools.package-data]
+openbq_massive = ["py.typed"]
+
+[project.optional-dependencies]
+# openbb-* routers + platform-api are test-only: they populate the CommandMap
+# that the mirror-router tests are pinned to.
+dev = [
+    "ruff==0.15.22",
+    "pytest",
+    "openbb-equity==2.0.0",
+    "openbb-etf==2.0.0",
+    "openbb-crypto==2.0.0",
+    "openbb-currency==2.0.0",
+    "openbb-index==2.0.0",
+    "openbb-news==2.0.0",
+    "openbb-derivatives==2.0.0",
+    "openbb-platform-api==2.0.1",
+]
+
+[tool.ruff]
+target-version = "py310"
+line-length = 100
+exclude = [".git", "__pycache__", "*.egg-info", "build", "dist", "tests/__pycache__"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+markers = ["network: hits the live Massive API"]
+
+[tool.ruff.lint]
+ignore = [
+    # Import-outside-toplevel is intentional: lazy imports avoid loading
+    # heavy deps at module-import time.
+    "PLC0415",
+]
