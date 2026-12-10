@@ -8,11 +8,13 @@ text: failures log the status code or exception class name alone."""
 import json
 import logging
 import threading
+import time
 
 import httpx
 import websocket
 
 from app.classify import classify, normalize
+from app.gapfill import _stamp
 
 log = logging.getLogger("live-grid")
 
@@ -25,6 +27,14 @@ KEEP_CODES = frozenset({12})
 
 def _client() -> httpx.Client:
     return httpx.Client(timeout=10.0)
+
+
+def _async_client() -> httpx.AsyncClient:
+    return httpx.AsyncClient(timeout=10.0)
+
+
+def _now_ms() -> int:
+    return int(time.time() * 1000)
 
 
 def _bearer(api_key: str) -> dict:
@@ -56,6 +66,38 @@ def fetch_trade_drop_codes(api_key: str) -> frozenset[int]:
         log.warning("massive conditions fetch failed: %s", type(exc).__name__)
         return frozenset()
     return frozenset(codes - KEEP_CODES)
+
+
+async def recent_minutes(symbol: str, api_key: str) -> list[dict]:
+    """Recent closed 1m bars for one US equity as history rows (gapfill.parse_history's shape).
+    Raises RuntimeError without the URL or key in the text."""
+    if not api_key:
+        raise RuntimeError("MASSIVE_API_KEY is not set")
+    now = _now_ms()
+    url = f"{MASSIVE_REST}/v2/aggs/ticker/{symbol}/range/1/minute/{now - 4 * 3600_000}/{now}"
+    try:
+        async with _async_client() as client:
+            response = await client.get(url, params={"adjusted": "true", "sort": "asc", "limit": 5000},
+                                        headers=_bearer(api_key))
+    except httpx.HTTPError as exc:
+        raise RuntimeError(f"massive recent minutes unreachable: {type(exc).__name__}") from None
+    if response.status_code != 200:
+        raise RuntimeError(f"massive recent minutes failed: HTTP {response.status_code}")
+    try:
+        results = response.json().get("results") or []
+    except ValueError:
+        raise RuntimeError("massive recent minutes: invalid response") from None
+    forming = _stamp(now - now % 60_000)
+    rows = []
+    for bar in results:
+        stamp = _stamp(bar.get("t")) if isinstance(bar, dict) else None
+        if stamp is None or any(bar.get(k) is None for k in "ohlc"):
+            continue
+        if stamp >= forming:  # still-forming minute; fill_gaps wants closed bars
+            continue
+        rows.append({"date": stamp, "open": bar["o"], "high": bar["h"], "low": bar["l"],
+                     "close": bar["c"], "volume": bar.get("v")})
+    return rows[-120:]
 
 
 def translate(event: dict, drop: frozenset[int]) -> dict | None:

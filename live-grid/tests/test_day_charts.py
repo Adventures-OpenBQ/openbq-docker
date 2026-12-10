@@ -346,3 +346,19 @@ def test_day_chart_route_preserves_archive_and_uses_only_current_session(monkeyp
     assert [p['value'] for p in tile['points']] == expected
     assert tile['price'] == expected[-1]
     assert tile['source'] == ('eodhd+real-time minute history' if fallback == 'recent' else 'eodhd')
+
+
+async def test_us_source_massive_labels_us_tiles_only():
+    providers = []
+    async def history(symbol, interval, start, end, provider):
+        providers.append((symbol, provider))
+        return ([{'date': '2026-12-03', 'close': 100}] if interval == '1d' else []), {}
+    async def recent(symbol):
+        return [{'date': '2026-12-04T15:58:00Z', 'close': 102}]
+    service = DayCharts(history, lambda s: {}, now=lambda: instant('2026-12-04T16:00:30Z'),
+                        recent_us_minutes=recent, us_source='massive')
+    tiles = {t['symbol']: t for t in (await service.batch(['AAPL', 'BTC-USD']))['tiles']}
+    assert tiles['AAPL']['source'] == 'massive real-time minute history'
+    assert tiles['BTC-USD']['source'] == 'eodhd'
+    assert {p for s, p in providers if s == 'AAPL'} == {'massive'}
+    assert {p for s, p in providers if s == 'BTC-USD'} == {'eodhd'}
