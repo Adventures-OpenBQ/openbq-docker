@@ -54,12 +54,20 @@ def history_namespace() -> str:
 _FUTURES_ROUTE = ("yfinance/futures/historical", "yfinance")
 
 
+def us_feed() -> str:
+    """"massive" when LIVE_GRID_US_FEED selects it for US symbols, else "eodhd". Read per call."""
+    return "massive" if os.getenv("LIVE_GRID_US_FEED", "").strip().lower() == "massive" else "eodhd"
+
+
 def history_route(symbol: str, provider: str) -> tuple[str, str]:
     """(route under /api/v1/, provider) for one history fetch."""
     from app.classify import classify
 
     if classify(symbol) == "futures":
         return _FUTURES_ROUTE
+    # US-on-massive overrides OPENBB_HISTORY_NAMESPACE for the US class only.
+    if classify(symbol) == "us" and us_feed() == "massive":
+        return f"massive/{history_endpoint(symbol)}", "massive"
     namespace = history_namespace()
     if namespace:
         return f"{namespace}/{history_endpoint(symbol)}", namespace
