@@ -271,6 +271,8 @@ logos from EODHD.
 `Authorization: Bearer` (REST) or in the WebSocket auth frame, never in a URL.
 
 - Trades only, so US bid/ask stay empty. Pre- and post-market trades are kept.
+- Share classes keep the dash spelling here (`BRK-B`); live-grid sends Massive
+  its dot spelling (`BRK.B`) and maps trades back to the dash.
 - Trades whose condition codes do not update the consolidated high/low or
   open/close are dropped. The codes are fetched at startup from Massive's
   condition-codes endpoint; if that fails the filter fails open and every

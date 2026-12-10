@@ -117,6 +117,10 @@ async def fetch_series(
     import httpx
 
     route, provider = history_route(symbol, provider)
+    if provider == "massive":  # the provider passes the symbol through; no response field is read back
+        from app.massive_feed import to_massive
+
+        symbol = to_massive(symbol)
     params = {
         "symbol": symbol, "provider": provider, "interval": interval,
         "start_date": start, "end_date": end,

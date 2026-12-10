@@ -44,6 +44,15 @@ def _bearer(api_key: str) -> dict:
     return {"Authorization": f"Bearer {api_key}"}
 
 
+# live-grid spells US share classes with a dash (BRK-B, as EODHD does); Massive uses a dot (BRK.B).
+def to_massive(symbol: str) -> str:
+    return symbol.replace("-", ".")
+
+
+def from_massive(symbol: str) -> str:
+    return symbol.replace(".", "-")
+
+
 def fetch_trade_drop_codes(api_key: str) -> frozenset[int]:
     """Trade-condition ids that update neither consolidated high/low nor
     open/close. Fails open: any error yields an empty set (nothing dropped)."""
@@ -77,7 +86,7 @@ async def recent_minutes(symbol: str, api_key: str) -> list[dict]:
     if not api_key:
         raise RuntimeError("MASSIVE_API_KEY is not set")
     now = _now_ms()
-    url = f"{MASSIVE_REST}/v2/aggs/ticker/{symbol}/range/1/minute/{now - 4 * 3600_000}/{now}"
+    url = f"{MASSIVE_REST}/v2/aggs/ticker/{to_massive(symbol)}/range/1/minute/{now - 4 * 3600_000}/{now}"
     try:
         async with _async_client() as client:
             response = await client.get(url, params={"adjusted": "true", "sort": "asc", "limit": 5000},
@@ -109,7 +118,7 @@ def translate(event: dict, drop: frozenset[int]) -> dict | None:
         return None
     if any(code in drop for code in event.get("c") or []):
         return None
-    return {"s": event["sym"], "p": event["p"], "v": event.get("s"), "t": event.get("t")}
+    return {"s": from_massive(event["sym"]), "p": event["p"], "v": event.get("s"), "t": event.get("t")}
 
 
 def is_connection_limit(status_msg: dict) -> bool:
@@ -199,7 +208,7 @@ class MassiveFeedClient:
             ws.send(json.dumps({"action": "auth", "params": self._api_key}))
         elif status == "auth_success":
             self._authed = True
-            ws.send(json.dumps({"action": "subscribe", "params": ",".join(f"T.{s}" for s in self._symbols)}))
+            ws.send(json.dumps({"action": "subscribe", "params": ",".join(f"T.{to_massive(s)}" for s in self._symbols)}))
         if status in ACK_STATUSES:
             return
         text = str(event.get("message") or f"status {status}")
@@ -228,7 +237,7 @@ class MassiveSnapshotClient:
 
     def get_live_stock_prices(self, ticker: str) -> dict:
         symbol = ticker[:-3] if ticker.upper().endswith(".US") else ticker
-        url = f"{MASSIVE_REST}/v2/snapshot/locale/us/markets/stocks/tickers/{symbol}"
+        url = f"{MASSIVE_REST}/v2/snapshot/locale/us/markets/stocks/tickers/{to_massive(symbol)}"
         try:
             with _client() as client:
                 response = client.get(url, headers=_bearer(self._api_key))

@@ -469,3 +469,58 @@ class TestMassiveRefusal:
         built[0]._on_message(fake_socket, _status("auth_failed", message="authentication failed"))
         m._drain_all()
         assert sorted(s for st in m.status().values() if st["refused"] for s in st["symbols"]) == ["AAPL", "MSFT"]
+
+
+# --- Share classes: live-grid's BRK-B is Massive's BRK.B on the wire ---
+
+
+def test_share_class_subscribes_in_massive_form(fake_socket):
+    c = mf.MassiveFeedClient("K", "us", ["AAPL", "BRK-B"])
+    c._on_message(fake_socket, _status("connected"))
+    c._on_message(fake_socket, _status("auth_success"))
+    assert fake_socket.sent[1] == {"action": "subscribe", "params": "T.AAPL,T.BRK.B"}
+
+
+def test_inbound_share_class_trade_updates_the_dash_row(monkeypatch):
+    import asyncio
+
+    from app.feeds import FeedManager
+    from app.quotes import QuoteTable
+    monkeypatch.setattr(mf.MassiveFeedClient, "start", lambda self: None)
+    built = []
+    m = FeedManager("k", QuoteTable(), rebuild_delay=0.0,
+                    client_factory=lambda k, f, s: built.append(mf.MassiveFeedClient("K", f, s)) or built[-1])
+    m.register("c1", ["BRK-B"])
+    asyncio.run(m._sync_feeds())
+    built[0]._on_message(None, json.dumps([{"ev": "T", "sym": "BRK.B", "p": 480.5, "s": 3, "t": 1}]))
+    m._drain_all()
+    assert m.pop_dirty("c1") == {"BRK-B"}
+
+
+def test_recent_minutes_url_carries_massive_share_class(monkeypatch):
+    import asyncio
+    seen = []
+    _mount(monkeypatch, lambda request: seen.append(request.url.path) or httpx.Response(200, json={"results": []}))
+    asyncio.run(mf.recent_minutes("BRK-B", "K"))
+    assert seen[0].startswith("/v2/aggs/ticker/BRK.B/range/1/minute/")
+
+
+def test_snapshot_url_carries_massive_share_class(monkeypatch):
+    seen = []
+    _patch(monkeypatch, lambda request: seen.append(request.url.path) or httpx.Response(200, json={"ticker": {}}))
+    mf.MassiveSnapshotClient("K").get_live_stock_prices(ticker="BRK-B.US")
+    assert seen == ["/v2/snapshot/locale/us/markets/stocks/tickers/BRK.B"]
+
+
+def test_stack_history_sends_massive_share_class(monkeypatch):
+    import asyncio
+
+    import app.openbb_client as oc
+    monkeypatch.setattr(oc, "FEED_VENDORS", oc.parse_feeds("us=massive"))
+    seen = []
+    real = httpx.AsyncClient
+    monkeypatch.setattr(httpx, "AsyncClient", lambda **kw: real(**kw, transport=httpx.MockTransport(
+        lambda request: seen.append(request.url) or httpx.Response(200, json={"results": []}))))
+    asyncio.run(oc.fetch_series("BRK-B", "1d", "2026-01-02", "2026-01-09"))
+    assert seen[0].path == "/api/v1/massive/equity/price/historical"
+    assert seen[0].params["symbol"] == "BRK.B" and seen[0].params["provider"] == "massive"
