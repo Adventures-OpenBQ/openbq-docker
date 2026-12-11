@@ -340,7 +340,7 @@ class FeedManager:
         if code is None:
             if self._refused[feed] is not None:
                 self._refused[feed] = None
-                log.info("%s feed recovered: ticks are arriving", feed)
+                log.info("%s feed recovered: the vendor accepted the connection again or a trade arrived", feed)
         elif code != 200:
             message = str(frame.get("message") or f"status {code}")[:200]
             if message != self._refused[feed]:

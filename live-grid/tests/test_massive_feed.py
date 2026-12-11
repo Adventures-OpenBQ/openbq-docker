@@ -393,6 +393,64 @@ def test_owner_knocked_off_repeatedly_hits_the_reconnect_limit(dropping_app, mon
     assert c.stopped_reason == "reconnect_limit" and c.running is False
 
 
+def _fighting_app(base, clock, stable_on=lambda run: False):
+    """Two owners in market hours: each connection signs in, gets a kept trade, and is then
+    knocked off by the other owner. On runs where stable_on(run), it first stays signed in
+    past the stability window. From run `hold_from` on the connection stays up until close()."""
+    class Fight(base):
+        runs, hold_from = 0, None
+
+        def run_forever(self, **_):
+            self.done.clear()  # the knock-off's ws.close() set it on the previous run
+            Fight.runs += 1
+            cb = self.callbacks
+            cb["on_open"](self)
+            cb["on_message"](self, _status("connected"))
+            cb["on_message"](self, _status("auth_success"))
+            cb["on_message"](self, json.dumps([{"ev": "T", "sym": "AAPL", "p": 1.0, "s": 1, "t": 1}]))
+            if Fight.hold_from is not None and Fight.runs >= Fight.hold_from:
+                self.done.wait(10)
+            else:
+                if stable_on(Fight.runs):
+                    clock["now"] += mf.OWNER_STABLE_SECONDS + 1
+                cb["on_message"](self, _status("max_connections", message="x"))  # closes the socket
+            cb["on_close"](self, 1008, "")
+    return Fight
+
+
+def test_two_owners_trading_still_hit_the_knock_off_limit(dropping_app, monkeypatch):
+    clock = {"now": 1000.0}
+    monkeypatch.setattr(mf, "_monotonic", lambda: clock["now"])
+    Fight = _fighting_app(dropping_app, clock)
+    monkeypatch.setattr(mf.websocket, "WebSocketApp", Fight)
+    c = mf.MassiveFeedClient("K", "us", ["AAPL"], owner=True)
+    c.start()
+    c._thread.join(2)
+    c.stop()  # ends a fight the cap did not stop, so the asserts below fail cleanly
+    assert Fight.runs == mf.RECONNECT_LIMIT + 1  # retook the socket RECONNECT_LIMIT times, then stopped
+    assert c.stopped_reason == "reconnect_limit" and c.running is False
+    msg = json.loads(c.message)
+    assert msg["status"] == "reconnect_limit" and "LIVE_GRID_MASSIVE_OWNER" in msg["message"]
+
+
+def test_a_stable_owner_connection_restarts_the_knock_off_count(dropping_app, monkeypatch):
+    import time
+    clock = {"now": 1000.0}
+    monkeypatch.setattr(mf, "_monotonic", lambda: clock["now"])
+    Fight = _fighting_app(dropping_app, clock, stable_on=lambda run: run % 3 == 0)
+    Fight.hold_from = 3 * mf.RECONNECT_LIMIT
+    monkeypatch.setattr(mf.websocket, "WebSocketApp", Fight)
+    c = mf.MassiveFeedClient("K", "us", ["AAPL"], owner=True)
+    c.start()
+    deadline = time.time() + 2
+    while Fight.runs < Fight.hold_from and time.time() < deadline:
+        time.sleep(0.01)
+    try:
+        assert Fight.runs == Fight.hold_from and c.stopped_reason is None and c.running is True
+    finally:
+        c.stop()
+
+
 def test_a_kept_trade_resets_the_reconnect_count(dropping_app):
     import time
     dropping_app.trade_on = staticmethod(lambda run: run % 3 == 0)
@@ -570,6 +628,32 @@ class TestMassiveRefusal:
         assert m.status()["us"]["refused"] is None and m.status()["us"]["running"] is True
         warnings = [r.getMessage() for r in caplog.records if r.levelname == "WARNING"]
         assert len(warnings) == 1 and "LIVE_GRID_MASSIVE_OWNER" in warnings[0] and "restart" not in warnings[0]
+        # Only the sign-in succeeded: the line must not claim ticks are arriving.
+        infos = [r.getMessage() for r in caplog.records if r.levelname == "INFO"]
+        assert infos == ["us feed recovered: the vendor accepted the connection again or a trade arrived"]
+
+    def test_owner_fight_stop_is_refused_and_rebuilt_with_a_fresh_count(self, monkeypatch, dropping_app):
+        import asyncio
+
+        import app.feeds as feeds_mod
+        clock = {"now": 1000.0}
+        monkeypatch.setattr(mf, "_monotonic", lambda: clock["now"])
+        Fight = _fighting_app(dropping_app, clock)
+        m, t, built = self.make(monkeypatch, owner=True)
+        c = built[0]
+        c._ws = Fight(mf.MASSIVE_WS, on_open=c._on_open, on_message=c._on_message,
+                      on_error=c._on_error, on_close=c._on_close)
+        runner = threading.Thread(target=c._run, daemon=True)  # the real reconnect loop
+        runner.start()
+        runner.join(2)
+        c.stop()  # ends a fight the cap did not stop, so the asserts below fail cleanly
+        m._drain_all()
+        st = m.status()["us"]
+        assert st["stopped_reason"] == "reconnect_limit" and "LIVE_GRID_MASSIVE_OWNER" in st["refused"]
+        t["now"] += feeds_mod.STALE_AFTER + 1
+        asyncio.run(m._check_liveness(when=self.CLOSED))
+        asyncio.run(m._sync_feeds())
+        assert len(built) == 2 and built[1]._knockoffs == 0  # the next round starts a fresh count
 
     def test_auth_failed_is_still_rebuilt_every_stale_period(self, monkeypatch, fake_socket):
         import asyncio

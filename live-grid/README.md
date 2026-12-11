@@ -293,7 +293,10 @@ logos from EODHD.
   stack as the owner of the key's socket: on `max_connections` it reconnects
   after 5 seconds and so takes the socket back, still capped by the reconnect
   limit below. `/health` reports it as `massive_owner`. Set it on ONE stack per
-  key only; two owners knock each other off.
+  key only; two owners knock each other off. After 5 retakes in a row that each
+  lost the socket within 60 seconds of signing in (trades or not), an owner
+  stops as `reconnect_limit` with a refusal naming `LIVE_GRID_MASSIVE_OWNER`, and
+  is rebuilt every 5 minutes, so a fight resumes for one round each time.
 - A dropped socket reconnects after 5 seconds (`feeds.us.running` is false until
   it has reconnected and authenticated). After 5 reconnects in a row with no
   trade the client stops (`stopped_reason` `reconnect_limit`), is reported as
