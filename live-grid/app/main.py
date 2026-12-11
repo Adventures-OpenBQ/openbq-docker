@@ -299,6 +299,8 @@ def create_app(*, api_key: str | None = None, seed_client=None, client_factory=N
     # Parsed once: a bad LIVE_GRID_FEEDS entry raises here and stops the service at startup.
     openbb_client.FEED_VENDORS = openbb_client.parse_feeds(os.getenv("LIVE_GRID_FEEDS"))
     key = api_key if api_key is not None else _api_key()
+    # This stack owns the Massive key's one socket: a max_connections refusal reconnects.
+    massive_owner = os.getenv("LIVE_GRID_MASSIVE_OWNER", "").strip().lower() in ("1", "true", "yes", "on")
     quote_fanout = quote_fanout if quote_fanout is not None else QuoteFanout()
 
     recorder = None
@@ -376,7 +378,7 @@ def create_app(*, api_key: str | None = None, seed_client=None, client_factory=N
             if feed == "us":
                 from app.massive_feed import MassiveFeedClient
                 # A missing key raises KeyError('MASSIVE_API_KEY') (the name only); FeedManager logs it.
-                return MassiveFeedClient(os.environ["MASSIVE_API_KEY"], feed, symbols)
+                return MassiveFeedClient(os.environ["MASSIVE_API_KEY"], feed, symbols, owner=massive_owner)
             return feeds._build_client(feed_key, feed, symbols)
         manager_kwargs = {"client_factory": _massive_or_eodhd}
     manager = FeedManager(key or "", quotes, recorder=recorder, **manager_kwargs)
@@ -915,7 +917,7 @@ def create_app(*, api_key: str | None = None, seed_client=None, client_factory=N
     @app.get("/health")
     def health():
         body = {"status": "ok", "feeds": manager.status(), "leases": len(leases),
-                "feed_vendors": dict(openbb_client.FEED_VENDORS)}
+                "feed_vendors": dict(openbb_client.FEED_VENDORS), "massive_owner": massive_owner}
         body["feeds_bad_messages"] = manager.bad_messages
         body["quote_fanout"] = quote_fanout.stats()
         if tasks:

@@ -115,6 +115,7 @@ class ApiImages(unittest.TestCase):
         # An `environment:` entry would override credentials.env's value (with empty, if unset).
         self.assertNotIn("LIVE_GRID_FEEDS", lg["environment"])
         self.assertNotIn("MASSIVE_API_KEY", lg["environment"])
+        self.assertNotIn("LIVE_GRID_MASSIVE_OWNER", lg["environment"])
         example = (ROOT / "credentials.env.example").read_text().splitlines()
         self.assertIn("# LIVE_GRID_FEEDS=us=massive,crypto=eodhd,forex=eodhd", example)
         self.assertIn("# MASSIVE_API_KEY=", example)
