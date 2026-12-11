@@ -284,9 +284,15 @@ logos from EODHD.
   symbols under `refused` in `/api/subscriptions`, and the feed rebuilt every
   5 minutes at any hour until a trade arrives. On `auth_failed` or the
   connection limit the client also closes its socket (`feeds.us.running` false,
-  `feeds.us.stopped_reason` set) instead of reconnecting by itself. The wire
-  string matched for that limit (`max_connections`) is the former-Polygon value
-  and is not confirmed against Massive's docs.
+  `feeds.us.stopped_reason` set) instead of reconnecting by itself. The
+  connection limit (`max_connections`) is terminal: another connection holds
+  the key's socket, so the feed stays refused and is not rebuilt until live-grid
+  restarts or the watchlist changes. The wire string matched for that limit is
+  the former-Polygon value and is not confirmed against Massive's docs.
+- A dropped socket reconnects after 5 seconds (`feeds.us.running` is false until
+  it has reconnected and authenticated). After 5 reconnects in a row with no
+  trade the client stops (`stopped_reason` `reconnect_limit`), is reported as
+  refused like the cases above, and is rebuilt every 5 minutes.
 - History and day charts call `/api/v1/massive/...` on the API image
   (the separately vendored `openbq-massive` package) and are unavailable until
   that image serves it.

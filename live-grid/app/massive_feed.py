@@ -21,6 +21,9 @@ log = logging.getLogger("live-grid")
 MASSIVE_REST = "https://api.massive.com"
 MASSIVE_WS = "wss://socket.massive.com/stocks"
 RECONNECT_SECONDS = 5
+# Consecutive reconnects with no kept trade before the client stops itself (stopped_reason
+# reconnect_limit, surfaced as a refusal); FeedManager rebuilds it every STALE_AFTER.
+RECONNECT_LIMIT = 5
 # Form T / Extended Hours: pre/post-market trades are kept even though they do not update the day's high/low/open/close.
 KEEP_CODES = frozenset({12})
 # Status events that are not a refusal: the connect, auth and subscribe acks (wire strings per
@@ -137,6 +140,8 @@ class MassiveFeedClient:
         self._drop: frozenset[int] = frozenset()
         self._authed = False
         self._stopping = False
+        self._wake = threading.Event()  # cuts the reconnect delay short on stop()
+        self._reconnects = 0  # since the last kept trade
         self._ws: websocket.WebSocketApp | None = None
         self._thread: threading.Thread | None = None
         self.running = False
@@ -157,18 +162,30 @@ class MassiveFeedClient:
         # Fetched here, not in start(): FeedManager calls start() on the event loop and this is a
         # blocking HTTP call. Fails open (empty set) like before.
         self._drop = fetch_trade_drop_codes(self._api_key)
-        if self._stopping:  # run_forever resets keep_running, so a stop() during the fetch would be lost
-            return
-        try:
-            # websocket-client 1.9.2 re-runs on_open on every reconnect and keeps looping while
-            # keep_running; ws.close() (stop or terminal status) clears it, so no reconnect follows.
-            self._ws.run_forever(reconnect=RECONNECT_SECONDS)
-        except Exception as exc:
-            log.warning("massive feed stopped: %s", type(exc).__name__)
+        # Reconnects here, not via run_forever(reconnect=...): websocket-client 1.9.2 reports a drop
+        # it is about to retry through no callback (handleDisconnect skips on_error and on_close), so
+        # `running` could not fall. Without it every drop or failed connect ends in on_close and
+        # run_forever returns. Checked before each run: run_forever resets keep_running, so a stop()
+        # or terminal status that landed between runs would otherwise be lost.
+        while not self._stopping and self.stopped_reason is None:
+            try:
+                self._ws.run_forever()
+            except Exception as exc:
+                log.warning("massive feed stopped: %s", type(exc).__name__)
+            if self._stopping or self.stopped_reason is not None:
+                break
+            if self._reconnects >= RECONNECT_LIMIT:
+                self.stopped_reason = "reconnect_limit"
+                self.message = json.dumps({"status": "reconnect_limit", "message": (
+                    f"connection dropped {RECONNECT_LIMIT + 1} times in a row with no trade")})
+                break
+            self._reconnects += 1
+            self._wake.wait(RECONNECT_SECONDS)
         self.running = False
 
     def stop(self) -> None:
         self._stopping = True
+        self._wake.set()
         try:
             if self._ws is not None:
                 self._ws.close()
@@ -184,7 +201,6 @@ class MassiveFeedClient:
             ws.close()
             return
         self._authed = False  # the server sends `connected` again, so auth and subscribe re-run
-        self.running = True
 
     def _on_message(self, ws, raw) -> None:
         try:
@@ -201,6 +217,7 @@ class MassiveFeedClient:
                 if row is not None:
                     self.data_list.append(row)
                     self.message = "{}"
+                    self._reconnects = 0
 
     def _on_status(self, ws, event: dict) -> None:
         status = event.get("status")
@@ -208,6 +225,7 @@ class MassiveFeedClient:
             ws.send(json.dumps({"action": "auth", "params": self._api_key}))
         elif status == "auth_success":
             self._authed = True
+            self.running = True
             ws.send(json.dumps({"action": "subscribe", "params": ",".join(f"T.{to_massive(s)}" for s in self._symbols)}))
         if status in ACK_STATUSES:
             return
@@ -218,15 +236,16 @@ class MassiveFeedClient:
         if is_connection_limit(event) or status == "auth_failed":
             self.stopped_reason = status
             self.running = False
-            ws.close()  # clears keep_running; FeedManager rebuilds a refused feed every STALE_AFTER
+            # _run does not reconnect after a stopped_reason. FeedManager rebuilds auth_failed every
+            # STALE_AFTER; max_connections stays stopped until a restart or watchlist change.
+            ws.close()
 
     def _on_error(self, ws, error) -> None:
         # class name only: the message can embed the URL or a header
         log.warning("massive feed error: %s", type(error).__name__)
-        self.running = False  # a drop surfaces here; the library does not fire on_close while reconnecting
 
     def _on_close(self, ws, code, reason) -> None:
-        self.running = False
+        self.running = False  # every drop ends here: run_forever runs without its own reconnect
 
 
 class MassiveSnapshotClient:

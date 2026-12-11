@@ -7,6 +7,8 @@ import asyncio
 import json
 from unittest.mock import MagicMock
 
+import pytest
+
 import app.feeds as feeds_mod
 from app.feeds import FeedManager
 from app.quotes import QuoteTable
@@ -371,9 +373,24 @@ class TestLiveness:
         assert m.status()["us"]["stopped_reason"] == "max_connections"
         assert m.status()["crypto"]["stopped_reason"] is None
 
-    def test_liveness_rebuilds_a_stopped_feed_after_stale_after(self, fake_ws_client_factory):
+    @pytest.mark.parametrize("reason", ["auth_failed", "reconnect_limit"])
+    def test_liveness_rebuilds_a_stopped_feed_after_stale_after(self, fake_ws_client_factory, reason):
         """A client stopped by its vendor (stopped_reason) is rebuilt once per STALE_AFTER like any
-        silent feed: the refusal tracking, not a terminal skip, bounds the retries."""
+        silent feed: the refusal tracking bounds the retries."""
+        m, t = self.make(fake_ws_client_factory)
+        m.register("c1", ["AAPL"])
+        asyncio.run(m._sync_feeds())
+        client = fake_ws_client_factory.built[0]
+        client.running = False
+        client.stopped_reason = reason
+        t["now"] += feeds_mod.STALE_AFTER + 1
+        asyncio.run(m._check_liveness(when=self.MARKET_OPEN))
+        asyncio.run(m._sync_feeds())
+        assert len(fake_ws_client_factory.built) == 2
+        client.stop.assert_called_once()
+
+    def test_liveness_leaves_a_max_connections_feed_stopped(self, fake_ws_client_factory):
+        """Another connection holds the key's one socket: retrying would only fight it."""
         m, t = self.make(fake_ws_client_factory)
         m.register("c1", ["AAPL"])
         asyncio.run(m._sync_feeds())
@@ -383,8 +400,8 @@ class TestLiveness:
         t["now"] += feeds_mod.STALE_AFTER + 1
         asyncio.run(m._check_liveness(when=self.MARKET_OPEN))
         asyncio.run(m._sync_feeds())
-        assert len(fake_ws_client_factory.built) == 2
-        client.stop.assert_called_once()
+        assert len(fake_ws_client_factory.built) == 1 and m._clients["us"] is client
+        client.stop.assert_not_called()
 
     def test_watchlist_change_rebuilds_terminally_stopped_feed(self, fake_ws_client_factory):
         m, t = self.make(fake_ws_client_factory)

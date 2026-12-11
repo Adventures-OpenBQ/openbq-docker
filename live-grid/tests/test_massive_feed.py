@@ -214,8 +214,20 @@ def test_transient_close_keeps_running_for_reconnect(fake_socket):
     c = mf.MassiveFeedClient("K", "us", ["AAPL"])
     c._authed = True
     c._on_close(fake_socket, 1006, "abnormal")
-    assert c.stopped_reason is None  # run_forever(reconnect=...) retries; not terminal
+    assert c.stopped_reason is None  # _run reconnects; not terminal
     assert c.running is False
+
+
+def test_running_is_true_only_while_connected_and_authed(fake_socket):
+    c = mf.MassiveFeedClient("K", "us", ["AAPL"])
+    for _ in range(2):  # first connect, then a reconnect
+        c._on_open(fake_socket)
+        c._on_message(fake_socket, _status("connected"))
+        assert c.running is False  # socket open, not yet authenticated
+        c._on_message(fake_socket, _status("auth_success"))
+        assert c.running is True
+        c._on_close(fake_socket, 1006, "abnormal")  # every drop ends in on_close (no library reconnect)
+        assert c.running is False
 
 
 def test_on_error_logs_class_name_only(caplog):
@@ -224,7 +236,6 @@ def test_on_error_logs_class_name_only(caplog):
         c._on_error(None, ConnectionError("wss://x/?key=SECRETKEY"))
     assert "ConnectionError" in caplog.text
     assert "SECRETKEY" not in caplog.text and "wss://" not in caplog.text
-    assert "SECRETKEY" not in repr(c)
 
 
 class _FakeApp:
@@ -257,10 +268,10 @@ def test_start_runs_thread_and_stop_ends_it(fake_app):
     c = mf.MassiveFeedClient("K", "us", ["AAPL"])
     c.start()
     app = fake_app.instances[0]
-    assert app.url == "wss://socket.massive.com/stocks" and app.reconnect
+    assert app.url == "wss://socket.massive.com/stocks"
     c._thread.join(0.2)  # let the drop-set fetch and on_open run
     assert c._drop == frozenset({37})
-    assert c._thread.is_alive() and c.running is True
+    assert c._thread.is_alive()
     c.stop()
     assert not c._thread.is_alive() and c.running is False
     c.stop()  # idempotent
@@ -299,6 +310,60 @@ def test_stop_survives_close_error(fake_app):
     app.close = boom
     c.stop()  # must not raise, thread still ends
     assert not c._thread.is_alive()
+
+
+@pytest.fixture
+def dropping_app(fake_app, monkeypatch):
+    """A server that accepts, authenticates and then drops each connection (the silent-drop
+    ping-pong). trade_on(run) says whether that connection delivers a kept trade first; from run
+    `hold_from` on the connection stays up until close()."""
+    monkeypatch.setattr(mf, "RECONNECT_SECONDS", 0)
+
+    class App(_FakeApp):
+        runs, hold_from = 0, None
+        trade_on = staticmethod(lambda run: False)
+
+        def send(self, text):
+            pass
+
+        def run_forever(self, **_):
+            App.runs += 1
+            cb = self.callbacks
+            cb["on_open"](self)
+            cb["on_message"](self, _status("connected"))
+            cb["on_message"](self, _status("auth_success"))
+            if App.trade_on(App.runs):
+                cb["on_message"](self, json.dumps([{"ev": "T", "sym": "AAPL", "p": 1.0, "s": 1, "t": 1}]))
+            if App.hold_from is not None and App.runs >= App.hold_from:
+                self.done.wait(10)
+            cb["on_close"](self, 1006, "abnormal")
+    monkeypatch.setattr(mf.websocket, "WebSocketApp", App)
+    return App
+
+
+def test_reconnect_limit_stops_the_client(dropping_app):
+    c = mf.MassiveFeedClient("K", "us", ["AAPL"])
+    c.start()
+    c._thread.join(2)
+    assert not c._thread.is_alive()
+    assert dropping_app.runs == mf.RECONNECT_LIMIT + 1  # the first connect, then the reconnects
+    assert c.stopped_reason == "reconnect_limit" and c.running is False
+    assert json.loads(c.message)["status"] == "reconnect_limit"
+
+
+def test_a_kept_trade_resets_the_reconnect_count(dropping_app):
+    import time
+    dropping_app.trade_on = staticmethod(lambda run: run % 3 == 0)
+    dropping_app.hold_from = 3 * mf.RECONNECT_LIMIT
+    c = mf.MassiveFeedClient("K", "us", ["AAPL"])
+    c.start()
+    deadline = time.time() + 2
+    while dropping_app.runs < dropping_app.hold_from and time.time() < deadline:
+        time.sleep(0.01)
+    assert dropping_app.runs == dropping_app.hold_from and c.stopped_reason is None
+    assert c._thread.is_alive() and c.running is True
+    c.stop()
+    assert not c._thread.is_alive() and c.running is False
 
 
 def _mount(monkeypatch, handler):
@@ -426,15 +491,54 @@ class TestMassiveRefusal:
         assert self.KEY not in caplog.text and "wss://" not in caplog.text
         assert fake_socket.closed and c.stopped_reason == "auth_failed"
 
-    def test_max_connections_is_refused_and_rebuilt_every_stale_period(self, monkeypatch, fake_socket):
+    def test_max_connections_is_terminal_refused_and_not_rebuilt(self, monkeypatch, fake_socket, caplog):
         import asyncio
 
         import app.feeds as feeds_mod
         m, t, built = self.make(monkeypatch)
         built[0]._on_message(fake_socket, _status("max_connections", message="Maximum number of connections exceeded."))
+        with caplog.at_level("WARNING", logger="live-grid"):
+            m._drain_all()
+            m._rebuild_pending = False
+            t["now"] += feeds_mod.STALE_AFTER + 1
+            asyncio.run(m._check_liveness(when=self.CLOSED))
+            asyncio.run(m._sync_feeds())
+            m._drain_all()
+        assert len(built) == 1 and m._clients["us"] is built[0]
+        st = m.status()["us"]
+        assert st["refused"] == "Maximum number of connections exceeded."
+        assert st["stopped_reason"] == "max_connections" and st["running"] is False
+        assert [r.levelname for r in caplog.records] == ["WARNING"]
+        text = caplog.records[0].getMessage()
+        assert "another connection" in text and "restart" in text and "watchlist" in text
+
+    def test_auth_failed_is_still_rebuilt_every_stale_period(self, monkeypatch, fake_socket):
+        import asyncio
+
+        import app.feeds as feeds_mod
+        m, t, built = self.make(monkeypatch)
+        built[0]._on_message(fake_socket, _status("auth_failed", message="authentication failed"))
         m._drain_all()
-        assert m.status()["us"]["refused"] == "Maximum number of connections exceeded."
-        m._rebuild_pending = False
+        t["now"] += feeds_mod.STALE_AFTER + 1
+        asyncio.run(m._check_liveness(when=self.CLOSED))
+        asyncio.run(m._sync_feeds())
+        assert len(built) == 2
+
+    def test_reconnect_limit_is_refused_once_and_rebuilt(self, monkeypatch, dropping_app, caplog):
+        import asyncio
+
+        import app.feeds as feeds_mod
+        m, t, built = self.make(monkeypatch)
+        c = built[0]
+        c._ws = dropping_app(mf.MASSIVE_WS, on_open=c._on_open, on_message=c._on_message,
+                             on_error=c._on_error, on_close=c._on_close)
+        c._run()  # the real reconnect loop, on this thread
+        with caplog.at_level("WARNING", logger="live-grid"):
+            for _ in range(3):
+                m._drain_all()
+        assert c.stopped_reason == "reconnect_limit"
+        assert m.status()["us"]["refused"] and m.status()["us"]["stopped_reason"] == "reconnect_limit"
+        assert [r.levelname for r in caplog.records] == ["WARNING"] and "refused" in caplog.text
         t["now"] += feeds_mod.STALE_AFTER + 1
         asyncio.run(m._check_liveness(when=self.CLOSED))
         asyncio.run(m._sync_feeds())

@@ -345,8 +345,12 @@ class FeedManager:
             message = str(frame.get("message") or f"status {code}")[:200]
             if message != self._refused[feed]:
                 self._refused[feed] = message
-                log.warning("%s feed refused: %s; keeping its %d symbols, retrying every %.0fs",
-                            feed, message, len(self._active.get(feed, ())), STALE_AFTER)
+                if code == "max_connections":  # Massive: terminal, see _check_liveness
+                    log.warning("%s feed refused: %s; another connection holds this key's socket, so it "
+                                "is not retried: restart live-grid or change the watchlist", feed, message)
+                else:
+                    log.warning("%s feed refused: %s; keeping its %d symbols, retrying every %.0fs",
+                                feed, message, len(self._active.get(feed, ())), STALE_AFTER)
 
     async def _check_liveness(self, when: datetime | None = None) -> None:
         """Detect a zombie feed: connected, 'running', delivering nothing.
@@ -370,6 +374,9 @@ class FeedManager:
             return
         self._last_liveness = now
         for feed in list(self._clients):
+            # Another connection holds the key's one socket (Massive): a retry would only fight it.
+            if getattr(self._clients[feed], "stopped_reason", None) == "max_connections":
+                continue
             # A refused feed is retried at any hour: the refusal, not the market, keeps it silent.
             if not (_expect_ticks(feed, when) or self._refused[feed]):
                 continue
