@@ -30,9 +30,10 @@ const VALUES = {
   limit: /^(?:[1-9]|[1-9][0-9]|1[0-9]{2}|200)$/, before: /^[A-Za-z0-9_-]{1,512}$/,
   chart_id: exact(ID), t: /^[A-Za-z0-9_-]{1,2048}\.[A-Za-z0-9_-]{16,128}$/,
 };
-// The arts_chart card's params: its symbol box is a comma list of up to five tickers, each the single-ticker rule.
+// The arts_chart card's params: its symbol box is a comma list of up to twenty tickers, each the single-ticker rule;
+// the widget draws the first five and the chart server reads the first, so a longer linked group must not be refused.
 const TICKER = VALUES.symbol.source.slice(1, -1);
-const CARD = { symbol: new RegExp(`^${TICKER}(?:,${TICKER}){0,4}$`) };
+const CARD = { symbol: new RegExp(`^${TICKER}(?:,${TICKER}){0,19}$`) };
 // bar_start (2.1.0's clock bars) is read by /series and, through study_params, every study route and socket.
 const SERIES = ["symbol", "interval", "start", "end", "provider", "session", "bar_start"];
 // What /ta_series_ws reads (arts_charts router.ta_series_ws); /ta_snapshot adds `fresh`.

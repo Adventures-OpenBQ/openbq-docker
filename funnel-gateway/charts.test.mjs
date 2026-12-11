@@ -59,13 +59,14 @@ test("POST /series, the card's core:data:query endpoint, is admitted with the ca
     assert.equal(chartsRoute(u(path), "POST"), null, path);
 });
 
-test("the card rows take a symbol list of up to five tickers; other rows keep the single ticker", () => {
+test("the card rows take a symbol list of up to twenty tickers; other rows keep the single ticker", () => {
   const five = "AAPL,MSFT,CL%3DF,%5EGSPC,BRK.B";
-  for (const symbol of ["AAPL", "AAPL%2CMSFT", "AAPL,MSFT", five]) {
+  const list = n => Array.from({ length: n }, (_, i) => "T" + String.fromCharCode(65 + i)).join(",");
+  for (const symbol of ["AAPL", "AAPL%2CMSFT", "AAPL,MSFT", five, "TSLA,MSFT,AMZN,GOOGL,AAPL,NVDA", list(20)]) {
     assert.equal(chartsRoute(u(`/series?symbol=${symbol}&interval=1d`), "POST")?.kind, "json", symbol);
     assert.ok(chartsSocketTarget(`/arts_chart_ws?symbol=${symbol}&interval=1d`, ORIGIN), symbol);
   }
-  for (const symbol of [`${five},TSLA`, "AAPL,", ",AAPL", "AAPL,,MSFT", "AAPL,%20MSFT", "AAPL%3DY,MSFT"]) {
+  for (const symbol of [list(21), `${list(19)},AAPL%3DY`, "AAPL,", ",AAPL", "AAPL,,MSFT", "AAPL,%20MSFT", "AAPL%3DY,MSFT"]) {
     assert.equal(chartsRoute(u(`/series?symbol=${symbol}`), "POST"), null, symbol);
     assert.equal(chartsSocketTarget(`/arts_chart_ws?symbol=${symbol}`, ORIGIN), null, symbol);
   }
