@@ -161,7 +161,7 @@ class Results:
         if (
             column.session not in ("regular", "extended", "24hr")
             or column.basis not in ("adjusted", "raw")
-            or column.provider not in ("", "yfinance", "eodhd", "temporaldb")
+            or column.provider not in ("", "yfinance", "eodhd", "massive", "temporaldb")
             or not re.fullmatch(r"[1-9][0-9]{0,4}[smhdwM]", column.interval)
         ):
             return None, "STUDY_CONTEXT_UNSUPPORTED"

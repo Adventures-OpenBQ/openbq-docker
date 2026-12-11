@@ -89,11 +89,11 @@ def create_app(bars: BarSource | None = None, calendar: ExchangeCalendar | None 
         calendar = ExchangeCalendar(url, auth=auth)
         # The calendar restamps yfinance's months with their first trading day.
         history = {p: OdpBars(url, auth=auth, provider=p, calendar=calendar)
-                   for p in ("yfinance", "eodhd")}
+                   for p in ("yfinance", "eodhd", "massive")}
         # An extended intraday chart's yfinance history carries pre and after hours.
         extended = {"yfinance": OdpBars(url, auth=auth, provider="yfinance", prepost=True)}
     else:
-        history, extended = {"yfinance": bars, "eodhd": bars}, {}
+        history, extended = {"yfinance": bars, "eodhd": bars, "massive": bars}, {}
     if temporal is None and os.environ.get("ARTS_CHARTS_TEMPORAL_URL"):
         token = os.environ.get("ARTS_CHARTS_TEMPORAL_TOKEN")
         if not token:

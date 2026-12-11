@@ -47,6 +47,10 @@ INTERVALS = {
     # grammar spells them.
     "eodhd": {"1m": "1m", "5m": "5m", "1h": "1h", "60m": "1h", "1d": "1d", "1w": "1W",
               "1M": "1M"},
+    # Massive's accepted widths: 1m 2m 5m 15m 30m 90m 1h 1d 1W 1M; `60m` is its `1h`.
+    # A `^` index symbol reaches Massive as `I:<name>`, so it needs Massive's own name: `^SPX`, not `^GSPC`.
+    "massive": {"1m": "1m", "2m": "2m", "5m": "5m", "15m": "15m", "30m": "30m",
+                "60m": "1h", "90m": "90m", "1h": "1h", "1d": "1d", "1w": "1W", "1M": "1M"},
 }
 
 #: The asset class's EODHD route, as live-grid's openbb_client.history_route picks it
@@ -96,6 +100,9 @@ SOURCE_REACH = {
     "yfinance": {"1m": 7, "2m": 60, "5m": 60, "15m": 60, "30m": 60, "90m": 60,
                  "60m": 730, "1h": 730},
     "eodhd": {"1m": 120, "5m": 2000, "1h": 2000, "60m": 2000},
+    # Massive builds every width from the same ticks, so equal depth: the widest divisor wins.
+    # shortcut: 3650 is a ranking value, not a measured depth; never clamped, so harmless if short.
+    "massive": dict.fromkeys(("1m", "2m", "5m", "15m", "30m", "90m", "60m", "1h"), 3650),
 }
 
 
@@ -143,7 +150,8 @@ def servable_interval(interval: str, provider: str, clock: bool) -> None:
 def history_path(symbol: str, provider: str) -> str:
     if provider == "yfinance":
         return YFINANCE_PATH
-    return f"/api/v1/eodhd/{EODHD_CLASS.get(classify(symbol), 'equity')}/price/historical"
+    namespace = "massive" if provider == "massive" else "eodhd"
+    return f"/api/v1/{namespace}/{EODHD_CLASS.get(classify(symbol), 'equity')}/price/historical"
 
 
 class OdpBars:
@@ -211,7 +219,7 @@ class OdpBars:
             # as an instant it lands the evening before or 04:00 UTC. A
             # session's bar is its date, as live-grid's daily history always was.
             bars = [{**bar, "date": str(bar.get("date"))[:10]} for bar in bars]
-        if interval in ("1w", "1M") and self._provider == "yfinance":
+        if interval in ("1w", "1M") and self._provider in ("yfinance", "massive"):
             bars = await self._first_sessions(symbol, bars, start)
         meta = (payload.get("extra") or {}).get("results_metadata") or dict(UNKNOWN_META)
         return bars, meta
