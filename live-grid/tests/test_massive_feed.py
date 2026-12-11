@@ -578,6 +578,16 @@ class TestMassiveRefusal:
 # --- Share classes: live-grid's BRK-B is Massive's BRK.B on the wire ---
 
 
+_SYMBOL_PAIRS = [("AAPL", "AAPL"), ("BRK-B", "BRK.B"), ("BF-A", "BF.A"),
+                 ("BAC-PL", "BACpL"), ("WFC-PZ", "WFCpZ"), ("XYZ-P", "XYZp")]
+
+
+@pytest.mark.parametrize("stack,massive", _SYMBOL_PAIRS)
+def test_symbol_spelling_round_trips(stack, massive):
+    assert mf.to_massive(stack) == massive
+    assert mf.from_massive(massive) == stack
+
+
 def test_share_class_subscribes_in_massive_form(fake_socket):
     c = mf.MassiveFeedClient("K", "us", ["AAPL", "BRK-B"])
     c._on_message(fake_socket, _status("connected"))

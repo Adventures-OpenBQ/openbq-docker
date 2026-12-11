@@ -47,13 +47,18 @@ def _bearer(api_key: str) -> dict:
     return {"Authorization": f"Bearer {api_key}"}
 
 
-# live-grid spells US share classes with a dash (BRK-B, as EODHD does); Massive uses a dot (BRK.B).
+# live-grid spells US share classes with a dash (BRK-B, as EODHD does); Massive uses a dot (BRK.B),
+# and for preferreds root + "p" + series with no separator (BAC-PL -> BACpL, bare BAC-P -> BACp).
 def to_massive(symbol: str) -> str:
+    root, dash, suffix = symbol.partition("-")
+    if dash and suffix[:1] == "P" and suffix.isalpha():
+        return f"{root}p{suffix[1:]}"
     return symbol.replace("-", ".")
 
 
 def from_massive(symbol: str) -> str:
-    return symbol.replace(".", "-")
+    root, p, series = symbol.partition("p")
+    return f"{root}-P{series}" if p else symbol.replace(".", "-")
 
 
 def fetch_trade_drop_codes(api_key: str) -> frozenset[int]:
