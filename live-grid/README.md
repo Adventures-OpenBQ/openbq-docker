@@ -287,13 +287,17 @@ logos from EODHD.
   `feeds.us.stopped_reason` set) instead of reconnecting by itself. The
   connection limit (`max_connections`) is terminal (except for an owner, below):
   another connection holds the key's socket, so the feed stays refused and is
-  not rebuilt until live-grid restarts or the watchlist changes. The wire string matched for that limit is
-  the former-Polygon value and is not confirmed against Massive's docs.
+  not rebuilt until live-grid restarts or the watchlist changes. The wire string matched for that limit was
+  measured on Massive's socket (2026-12-10): a second connection on the key is accepted and
+  the older one is sent `max_connections`, then closed with code 1008.
 - `LIVE_GRID_MASSIVE_OWNER=true` (also `1`, `yes`, `on`; default off) marks this
   stack as the owner of the key's socket: on `max_connections` it reconnects
   after 5 seconds and so takes the socket back, still capped by the reconnect
   limit below. `/health` reports it as `massive_owner`. Set it on ONE stack per
-  key only; two owners knock each other off.
+  key only; two owners knock each other off. After 5 retakes in a row that each
+  lost the socket within 60 seconds of signing in (trades or not), an owner
+  stops as `reconnect_limit` with a refusal naming `LIVE_GRID_MASSIVE_OWNER`, and
+  is rebuilt every 5 minutes, so a fight resumes for one round each time.
 - A dropped socket reconnects after 5 seconds (`feeds.us.running` is false until
   it has reconnected and authenticated). After 5 reconnects in a row with no
   trade the client stops (`stopped_reason` `reconnect_limit`), is reported as

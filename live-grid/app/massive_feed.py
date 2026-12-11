@@ -23,8 +23,10 @@ MASSIVE_WS = "wss://socket.massive.com/stocks"
 RECONNECT_SECONDS = 5
 # Consecutive reconnects with no kept trade before the client stops itself (stopped_reason
 # reconnect_limit, surfaced as a refusal); FeedManager rebuilds it every STALE_AFTER. It also caps
-# an owner (LIVE_GRID_MASSIVE_OWNER) retaking the socket, so two owners on one key stop fighting.
+# an owner (LIVE_GRID_MASSIVE_OWNER) retaking the socket, trades or not, so two owners stop fighting.
 RECONNECT_LIMIT = 5
+# An owner signed in this long before a max_connections knock-off was stable: its knock-off count restarts.
+OWNER_STABLE_SECONDS = 60
 # Form T / Extended Hours: pre/post-market trades are kept even though they do not update the day's high/low/open/close.
 KEEP_CODES = frozenset({12})
 # Status events that are not a refusal: the connect, auth and subscribe acks (wire strings per
@@ -42,6 +44,10 @@ def _async_client() -> httpx.AsyncClient:
 
 def _now_ms() -> int:
     return int(time.time() * 1000)
+
+
+def _monotonic() -> float:
+    return time.monotonic()
 
 
 def _bearer(api_key: str) -> dict:
@@ -131,8 +137,8 @@ def translate(event: dict, drop: frozenset[int]) -> dict | None:
 
 
 def is_connection_limit(status_msg: dict) -> bool:
-    # shortcut: the exact wire string at the connection limit is not confirmed by the provided docs
-    # (they only state one connection per asset class); the network smoke test pins it.
+    # Measured on the wire (2026-12-10): Massive keeps the newest connection on a key and sends the
+    # older one this status, then closes it with code 1008.
     return status_msg.get("ev") == "status" and status_msg.get("status") == "max_connections"
 
 
@@ -151,6 +157,8 @@ class MassiveFeedClient:
         self._stopping = False
         self._wake = threading.Event()  # cuts the reconnect delay short on stop()
         self._reconnects = 0  # since the last kept trade
+        self._knockoffs = 0  # an owner's max_connections in a row; a kept trade does not reset it
+        self._signed_in_at = 0.0  # _monotonic() at the last auth_success
         self._ws: websocket.WebSocketApp | None = None
         self._thread: threading.Thread | None = None
         self.running = False
@@ -182,6 +190,12 @@ class MassiveFeedClient:
             except Exception as exc:
                 log.warning("massive feed stopped: %s", type(exc).__name__)
             if self._stopping or self.stopped_reason is not None:
+                break
+            if self._knockoffs > RECONNECT_LIMIT:  # retook the socket RECONNECT_LIMIT times, lost it each time
+                self.stopped_reason = "reconnect_limit"
+                self.message = json.dumps({"status": "reconnect_limit", "message": (
+                    f"another connection took this key's socket {self._knockoffs} times in a row; only one "
+                    "stack per key may set LIVE_GRID_MASSIVE_OWNER")})
                 break
             if self._reconnects >= RECONNECT_LIMIT:
                 self.stopped_reason = "reconnect_limit"
@@ -235,6 +249,7 @@ class MassiveFeedClient:
         elif status == "auth_success":
             self._authed = True
             self.running = True
+            self._signed_in_at = _monotonic()
             if self._owner:  # the socket is retaken: end a max_connections refusal (code-less frame)
                 self.message = "{}"
             ws.send(json.dumps({"action": "subscribe", "params": ",".join(f"T.{to_massive(s)}" for s in self._symbols)}))
@@ -247,10 +262,14 @@ class MassiveFeedClient:
         if is_connection_limit(event) or status == "auth_failed":
             if not (self._owner and is_connection_limit(event)):
                 self.stopped_reason = status
+            else:
+                if _monotonic() - self._signed_in_at >= OWNER_STABLE_SECONDS:
+                    self._knockoffs = 0  # the last sign-in held: not a fight
+                self._knockoffs += 1
             self.running = False
             # _run does not reconnect after a stopped_reason. FeedManager rebuilds auth_failed every
             # STALE_AFTER; max_connections stays stopped until a restart or watchlist change, except
-            # for an owner, which _run reconnects like any drop (capped by RECONNECT_LIMIT).
+            # for an owner, which _run reconnects like any drop (capped by RECONNECT_LIMIT knock-offs).
             ws.close()
 
     def _on_error(self, ws, error) -> None:
