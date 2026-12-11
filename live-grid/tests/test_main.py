@@ -176,6 +176,14 @@ def test_price_keeps_the_change_flash():
     assert defs["price"].get("enableCellChangeWs") is not False
 
 
+def test_price_stays_coloured_by_the_days_change():
+    # The flash fades; these rules keep the price green or red between ticks.
+    body = make_client().get("/widgets.json").json()
+    params = {c["field"]: c for c in body["live_grid"]["data"]["table"]["columnsDefs"]}["price"]["renderFnParams"]
+    assert params["colorValueKey"] == "change"
+    assert [(r["condition"], r["value"]) for r in params["colorRules"]] == [("gt", 0), ("lt", 0)]
+
+
 def test_price_columns_print_in_full_and_volume_stays_abbreviated():
     # A live price must show every tick: abbreviated, 2,493.47 -> 2,494.29 both
     # read "2.49K" and the cell looks frozen (web test, 2026-10-12). BDOBB
