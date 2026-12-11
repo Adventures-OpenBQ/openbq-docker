@@ -49,7 +49,19 @@
        "showCellChange"
       ],
       "renderFnParams": {
-       "colorValueKey": "change"
+       "colorValueKey": "change",
+       "colorRules": [
+        {
+         "condition": "gt",
+         "value": 0,
+         "color": "#22c55e"
+        },
+        {
+         "condition": "lt",
+         "value": 0,
+         "color": "#ef4444"
+        }
+       ]
       },
       "align": "right",
       "abbreviate": false
