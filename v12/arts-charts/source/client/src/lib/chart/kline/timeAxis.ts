@@ -1,6 +1,7 @@
 // Copyright 2026 SecretoftheUniverse.com LLC. Licensed under the Business Source License 1.1.
 // SPDX-License-Identifier: BUSL-1.1
 import { registerIndicator, registerXAxis, utils, type Chart, type IndicatorTemplate, type XAxisTemplate } from "klinecharts";
+import { formatClock } from "../formats";
 import { computeTicks, localPartsFn, type LocalParts, type TimeAxisResult } from "./axisTicks";
 
 export const ART_TIME_AXIS = "art_time";
@@ -79,6 +80,12 @@ export function registerTimeAxis(): void {
 export function attachTimeAxis(chart: Chart, intervalSec: number): void {
   intervals.set(chart.id, intervalSec);
   chart.setStyles({ grid: { vertical: { show: false } } });
+  // The library picks the crosshair's time text from the period (always "day" here); the bar interval picks it instead.
+  chart.setFormatter({
+    formatDate: ({ dateTimeFormat, timestamp, template, type }) => type === "crosshair"
+      ? formatClock(timestamp / 1000, intervalSec, dateTimeFormat.resolvedOptions().timeZone)
+      : utils.formatDate(dateTimeFormat, timestamp, template),
+  });
   chart.overrideXAxis({
     name: ART_TIME_AXIS,
     createTicks: ({ range, bounding }) =>

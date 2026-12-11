@@ -41,8 +41,8 @@ RUN pip install --no-deps /srv/server && pip check
 RUN playwright install --with-deps --only-shell chromium && chmod -R a+rX /ms-playwright
 COPY --from=render /src/client/render/dist /srv/render
 COPY source/LICENSE source/client/ARTS_CHARTS_TERMS.md source/client/THIRD_PARTY_NOTICES.md /srv/licenses/
-COPY --from=plugin /c/dist/arts-charts-2.1.0.zip /srv/plugin/arts-charts-2.1.0.zip
-ENV ARTS_CHARTS_PLUGIN_ZIP=/srv/plugin/arts-charts-2.1.0.zip
+COPY --from=plugin /c/dist/arts-charts-2.1.1.zip /srv/plugin/arts-charts-2.1.1.zip
+ENV ARTS_CHARTS_PLUGIN_ZIP=/srv/plugin/arts-charts-2.1.1.zip
 ENV ARTS_CHARTS_RENDER_DIR=/srv/render ARTS_CHARTS_DB=sqlite:////data/arts-charts.db
 # Unprivileged; /data is the arts-charts-data volume (a new volume inherits this owner).
 RUN install -d -o 10001 -g 10001 /data
