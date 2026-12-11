@@ -19,7 +19,6 @@ from pydantic import Field
 from openbq_massive.models._bars import QUALIFIERS, bar_rows, strip_prefix
 from openbq_massive.models._client import massive_get, massive_get_object
 
-_TZ = {"stocks": "ny", "options": "ny", "indices": "ny", "fx": "utc", "crypto": "utc"}
 PREV_MARKETS = ("stocks", "options", "indices", "fx", "crypto")
 SUMMARY_LOCALE = {"stocks": "us", "fx": "global", "crypto": "global"}
 TICKER_SUMMARY_MARKETS = ("stocks", "crypto", "indices", "options")
@@ -83,8 +82,7 @@ class MassivePreviousDayBarFetcher(Fetcher[MassivePreviousDayBarQueryParams, lis
 
     @staticmethod
     def transform_data(query, data: list[dict], **kwargs: Any) -> list[MassiveBarData]:
-        tz = _TZ[query.market.strip().lower()]
-        rows = bar_rows(data, "1d", tz)
+        rows = bar_rows(data, "1d")
         return [MassiveBarData(symbol=d.get("T"), **r) for d, r in zip(data, rows)]
 
 
@@ -123,7 +121,7 @@ class MassiveDailyMarketSummaryFetcher(
     @staticmethod
     def transform_data(query, data: list[dict], **kwargs: Any) -> list[MassiveBarData]:
         # Grouped rows carry the window end timestamp; the requested date is the bar date.
-        rows = bar_rows(data, "1d", "utc")
+        rows = bar_rows(data, "1d")
         return [
             MassiveBarData(symbol=d.get("T"), **{**r, "date": query.date})
             for d, r in zip(data, rows)

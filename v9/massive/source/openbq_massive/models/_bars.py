@@ -5,7 +5,6 @@
 
 from datetime import date, datetime, timezone
 from typing import Any
-from zoneinfo import ZoneInfo
 
 from openbb_core.app.model.abstract.error import OpenBBError
 
@@ -26,7 +25,6 @@ _INTERVALS = {
 }
 INTERVAL_CHOICES = list(_INTERVALS)
 _DAILY_PLUS = {"1d", "1W", "1M"}
-_NY = ZoneInfo("America/New_York")
 
 
 def interval_to_mult_timespan(interval: str) -> tuple[int, str]:
@@ -119,19 +117,21 @@ async def aggs_bars(
     return await massive_get(credentials, path, params, limit=limit)
 
 
-def stamp(t_ms: int, interval: str, tz: str) -> date | datetime:
-    """ms epoch -> session date (daily+, in tz 'ny' or 'utc') or tz-aware UTC datetime."""
+def stamp(t_ms: int, interval: str) -> date | datetime:
+    """ms epoch -> session date (daily+) or tz-aware UTC datetime."""
     dt = datetime.fromtimestamp(t_ms / 1000, tz=timezone.utc)
     if interval not in _DAILY_PLUS:
         return dt
-    return (dt.astimezone(_NY) if tz == "ny" else dt).date()
+    # The UTC date, for stocks too: Massive stamps a daily stock bar at midnight New York or,
+    # from 2026-12-07, at 02:00 UTC of the session date, which is the day before in New York.
+    return dt.date()
 
 
-def bar_rows(rows: list[dict], interval: str, tz: str) -> list[dict]:
+def bar_rows(rows: list[dict], interval: str) -> list[dict]:
     """Map Massive o/h/l/c/v/vw/n/t rows to standard field names."""
     return [
         {
-            "date": stamp(r["t"], interval, tz),
+            "date": stamp(r["t"], interval),
             "open": r.get("o"),
             "high": r.get("h"),
             "low": r.get("l"),

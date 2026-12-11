@@ -48,9 +48,10 @@ def _run(fetcher, creds, **params):
     return fetcher.transform_data(q, raw)
 
 
-def test_equity_daily_bar_stamped_ny_session_date(mock_http, massive_credentials):
-    # 2024-01-03 02:00 UTC is still 2024-01-02 in New York.
-    mock_http(_payload(_ms(2024, 1, 3, 2), _ms(2024, 1, 3, 21)))
+def test_equity_daily_bar_stamped_session_date(mock_http, massive_credentials):
+    # Both stamps Massive has used for a daily bar: midnight New York (05:00 UTC), and
+    # 02:00 UTC of the session date (seen live from 2026-12-07), which is the evening before in New York.
+    mock_http(_payload(_ms(2024, 1, 2, 5), _ms(2024, 1, 3, 2)))
     rows = _run(MassiveEquityHistoricalFetcher, massive_credentials, symbol="AAPL", interval="1d")
     assert rows[0].date.isoformat() == "2024-01-02"
     assert rows[1].date.isoformat() == "2024-01-03"
@@ -98,18 +99,17 @@ def test_crypto_and_forex_prefixes(mock_http, massive_credentials):
 
 
 def test_crypto_daily_bar_uses_utc_date(mock_http, massive_credentials):
-    # 02:00 UTC on Jan 3 is Jan 2 in NY but must stay Jan 3 for crypto.
     mock_http(_payload(_ms(2024, 1, 3, 2)))
     rows = _run(MassiveCryptoHistoricalFetcher, massive_credentials, symbol="BTC-USD")
     assert rows[0].date.isoformat() == "2024-01-03"
 
 
-def test_forex_daily_bar_uses_utc_date_and_index_ny(mock_http, massive_credentials):
+def test_forex_and_index_daily_bars_use_utc_date(mock_http, massive_credentials):
     mock_http(_payload(_ms(2024, 1, 3, 2)))
     fx = _run(MassiveCurrencyHistoricalFetcher, massive_credentials, symbol="EURUSD")
     idx = _run(MassiveIndexHistoricalFetcher, massive_credentials, symbol="^GSPC")
     assert fx[0].date.isoformat() == "2024-01-03"
-    assert idx[0].date.isoformat() == "2024-01-02"
+    assert idx[0].date.isoformat() == "2024-01-03"
 
 
 def test_futures_uses_flat_aggs_path(mock_http, massive_credentials):

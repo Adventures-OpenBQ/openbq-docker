@@ -9,7 +9,7 @@ from pathlib import Path
 def test_vendored_source_matches_pinned_manifest():
     package = Path(__file__).resolve().parents[1]
     pin = json.loads((package / "source.json").read_text())
-    assert pin["commit"] == "719cb8a08a08e089e3c9cdb14af0560595f23e21"
+    assert pin["commit"] == "bf83ae18cb68a9e10b4d9192658847dbdaac7a8a"
     assert pin["version"] == "0.1.0"
     assert "tag" not in pin
     source = package / "source"

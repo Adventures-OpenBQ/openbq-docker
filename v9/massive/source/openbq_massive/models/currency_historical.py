@@ -70,5 +70,5 @@ class MassiveCurrencyHistoricalFetcher(
         query: MassiveCurrencyHistoricalQueryParams, data: list[dict], **kwargs: Any
     ) -> list[MassiveCurrencyHistoricalData]:
         """Map aggregate rows to the standard model."""
-        rows = bar_rows(data, query.interval, "utc")
+        rows = bar_rows(data, query.interval)
         return [MassiveCurrencyHistoricalData.model_validate(r) for r in rows]
