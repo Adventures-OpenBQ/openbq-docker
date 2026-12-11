@@ -137,8 +137,8 @@ def translate(event: dict, drop: frozenset[int]) -> dict | None:
 
 
 def is_connection_limit(status_msg: dict) -> bool:
-    # shortcut: the exact wire string at the connection limit is not confirmed by the provided docs
-    # (they only state one connection per asset class); the network smoke test pins it.
+    # Measured on the wire (2026-12-10): Massive keeps the newest connection on a key and sends the
+    # older one this status, then closes it with code 1008.
     return status_msg.get("ev") == "status" and status_msg.get("status") == "max_connections"
 
 

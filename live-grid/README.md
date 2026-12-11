@@ -287,8 +287,9 @@ logos from EODHD.
   `feeds.us.stopped_reason` set) instead of reconnecting by itself. The
   connection limit (`max_connections`) is terminal (except for an owner, below):
   another connection holds the key's socket, so the feed stays refused and is
-  not rebuilt until live-grid restarts or the watchlist changes. The wire string matched for that limit is
-  the former-Polygon value and is not confirmed against Massive's docs.
+  not rebuilt until live-grid restarts or the watchlist changes. The wire string matched for that limit was
+  measured on Massive's socket (2026-12-10): a second connection on the key is accepted and
+  the older one is sent `max_connections`, then closed with code 1008.
 - `LIVE_GRID_MASSIVE_OWNER=true` (also `1`, `yes`, `on`; default off) marks this
   stack as the owner of the key's socket: on `max_connections` it reconnects
   after 5 seconds and so takes the socket back, still capped by the reconnect
