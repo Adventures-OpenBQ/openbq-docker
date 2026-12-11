@@ -345,9 +345,14 @@ class FeedManager:
             message = str(frame.get("message") or f"status {code}")[:200]
             if message != self._refused[feed]:
                 self._refused[feed] = message
-                if code == "max_connections":  # Massive: terminal, see _check_liveness
+                # Massive: terminal (see _check_liveness) unless this stack owns the key's socket,
+                # in which case the client sets no stopped_reason and reconnects by itself.
+                if code == "max_connections" and getattr(client, "stopped_reason", None) == code:
                     log.warning("%s feed refused: %s; another connection holds this key's socket, so it "
                                 "is not retried: restart live-grid or change the watchlist", feed, message)
+                elif code == "max_connections":
+                    log.warning("%s feed refused: %s; another connection took this key's socket and this "
+                                "stack owns it (LIVE_GRID_MASSIVE_OWNER), so it reconnects", feed, message)
                 else:
                     log.warning("%s feed refused: %s; keeping its %d symbols, retrying every %.0fs",
                                 feed, message, len(self._active.get(feed, ())), STALE_AFTER)
@@ -375,6 +380,7 @@ class FeedManager:
         self._last_liveness = now
         for feed in list(self._clients):
             # Another connection holds the key's one socket (Massive): a retry would only fight it.
+            # An owner (LIVE_GRID_MASSIVE_OWNER) never sets this; its client reconnects by itself.
             if getattr(self._clients[feed], "stopped_reason", None) == "max_connections":
                 continue
             # A refused feed is retried at any hour: the refusal, not the market, keeps it silent.

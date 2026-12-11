@@ -22,7 +22,8 @@ MASSIVE_REST = "https://api.massive.com"
 MASSIVE_WS = "wss://socket.massive.com/stocks"
 RECONNECT_SECONDS = 5
 # Consecutive reconnects with no kept trade before the client stops itself (stopped_reason
-# reconnect_limit, surfaced as a refusal); FeedManager rebuilds it every STALE_AFTER.
+# reconnect_limit, surfaced as a refusal); FeedManager rebuilds it every STALE_AFTER. It also caps
+# an owner (LIVE_GRID_MASSIVE_OWNER) retaking the socket, so two owners on one key stop fighting.
 RECONNECT_LIMIT = 5
 # Form T / Extended Hours: pre/post-market trades are kept even though they do not update the day's high/low/open/close.
 KEEP_CODES = frozenset({12})
@@ -138,8 +139,11 @@ def is_connection_limit(status_msg: dict) -> bool:
 class MassiveFeedClient:
     """Massive trade WebSocket. The key is held only to build the auth frame."""
 
-    def __init__(self, api_key: str, feed: str, symbols: list[str]):
+    def __init__(self, api_key: str, feed: str, symbols: list[str], owner: bool = False):
         self._api_key = api_key
+        # Owner of the key's one socket: a max_connections refusal reconnects (the newest
+        # connection wins) instead of stopping the client.
+        self._owner = owner
         self._feed = feed
         self._symbols = list(symbols)
         self._drop: frozenset[int] = frozenset()
@@ -231,6 +235,8 @@ class MassiveFeedClient:
         elif status == "auth_success":
             self._authed = True
             self.running = True
+            if self._owner:  # the socket is retaken: end a max_connections refusal (code-less frame)
+                self.message = "{}"
             ws.send(json.dumps({"action": "subscribe", "params": ",".join(f"T.{to_massive(s)}" for s in self._symbols)}))
         if status in ACK_STATUSES:
             return
@@ -239,10 +245,12 @@ class MassiveFeedClient:
             text = text.replace(self._api_key, "***")
         self.message = json.dumps({"status": status, "message": text})
         if is_connection_limit(event) or status == "auth_failed":
-            self.stopped_reason = status
+            if not (self._owner and is_connection_limit(event)):
+                self.stopped_reason = status
             self.running = False
             # _run does not reconnect after a stopped_reason. FeedManager rebuilds auth_failed every
-            # STALE_AFTER; max_connections stays stopped until a restart or watchlist change.
+            # STALE_AFTER; max_connections stays stopped until a restart or watchlist change, except
+            # for an owner, which _run reconnects like any drop (capped by RECONNECT_LIMIT).
             ws.close()
 
     def _on_error(self, ws, error) -> None:

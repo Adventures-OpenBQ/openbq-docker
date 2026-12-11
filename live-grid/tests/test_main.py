@@ -611,8 +611,11 @@ def test_fill_gaps_us_uses_the_vendor_selected_minutes(monkeypatch):
 class _StubMassive:
     built: list = []
 
-    def __init__(self, api_key, feed, symbols):
+    owners: list = []
+
+    def __init__(self, api_key, feed, symbols, owner=False):
         _StubMassive.built.append((api_key, feed, list(symbols)))
+        _StubMassive.owners.append(owner)
         self.running = False
         self.stopped_reason = None
         self.data_list = []
@@ -665,6 +668,24 @@ def test_massive_switch_routes_only_us_to_massive(monkeypatch):
     factory("test-key", "forex", ["EURUSD"])
     assert _StubMassive.built == [("K", "us", ["AAPL"])]
     assert eodhd_calls == [("test-key", "crypto", ["BTC-USD"]), ("test-key", "forex", ["EURUSD"])]
+
+
+@pytest.mark.parametrize("raw,owner", [(None, False), ("", False), ("false", False),
+                                       ("true", True), ("1", True), (" On ", True)])
+def test_massive_owner_setting_reaches_the_client(monkeypatch, raw, owner):
+    import app.massive_feed as mf
+    monkeypatch.setenv("LIVE_GRID_FEEDS", "us=massive")
+    monkeypatch.setenv("MASSIVE_API_KEY", "K")
+    if raw is None:
+        monkeypatch.delenv("LIVE_GRID_MASSIVE_OWNER", raising=False)
+    else:
+        monkeypatch.setenv("LIVE_GRID_MASSIVE_OWNER", raw)
+    _StubMassive.built, _StubMassive.owners = [], []
+    monkeypatch.setattr(mf, "MassiveFeedClient", _StubMassive)
+    client = _real_factory_client(monkeypatch)
+    assert client.get("/health").json()["massive_owner"] is owner
+    client.app.state.manager._client_factory("test-key", "us", ["AAPL"])
+    assert _StubMassive.owners == [owner]
 
 
 def test_missing_massive_key_leaves_us_down_and_app_up(monkeypatch):
