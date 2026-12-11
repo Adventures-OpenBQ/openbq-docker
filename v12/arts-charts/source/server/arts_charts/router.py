@@ -56,7 +56,7 @@ BarSource = Callable[[str, str, str, str], Awaitable[tuple[list[dict], dict]]]
 #: The server default when a request names no provider (ARTS_CHARTS_DEFAULT_PROVIDER).
 PROVIDER = "yfinance"
 #: Every history provider a chart may name; one this server has no source for is a 422.
-PROVIDERS = ("yfinance", "eodhd", "temporaldb")
+PROVIDERS = ("yfinance", "eodhd", "massive", "temporaldb")
 
 
 def default_provider() -> str:
@@ -73,6 +73,8 @@ ERROR_CACHE = {"cache": "error", "rows_from_cache": 0, "rows_from_upstream": 0,
 def brief(exc: BaseException) -> str:
     """A client-safe account of a failure: httpx's own text embeds the upstream URL."""
     if isinstance(exc, httpx.HTTPStatusError):
+        if exc.response.status_code == 403:  # any provider's 403; ODP answers a Massive entitlement failure this way
+            return "not entitled"
         return f"HTTP {exc.response.status_code}"
     return type(exc).__name__
 
