@@ -70,5 +70,5 @@ class MassiveIndexHistoricalFetcher(
         query: MassiveIndexHistoricalQueryParams, data: list[dict], **kwargs: Any
     ) -> list[MassiveIndexHistoricalData]:
         """Map aggregate rows to the standard model."""
-        rows = bar_rows(data, query.interval, "ny")
+        rows = bar_rows(data, query.interval)
         return [MassiveIndexHistoricalData.model_validate(r) for r in rows]

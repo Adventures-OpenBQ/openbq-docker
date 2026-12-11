@@ -76,5 +76,5 @@ class MassiveEquityHistoricalFetcher(
         query: MassiveEquityHistoricalQueryParams, data: list[dict], **kwargs: Any
     ) -> list[MassiveEquityHistoricalData]:
         """Map aggregate rows to the standard model."""
-        rows = bar_rows(data, query.interval, "ny")
+        rows = bar_rows(data, query.interval)
         return [MassiveEquityHistoricalData.model_validate(r) for r in rows]

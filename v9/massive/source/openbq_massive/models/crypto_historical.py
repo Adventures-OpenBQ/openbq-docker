@@ -70,5 +70,5 @@ class MassiveCryptoHistoricalFetcher(
         query: MassiveCryptoHistoricalQueryParams, data: list[dict], **kwargs: Any
     ) -> list[MassiveCryptoHistoricalData]:
         """Map aggregate rows to the standard model."""
-        rows = bar_rows(data, query.interval, "utc")
+        rows = bar_rows(data, query.interval)
         return [MassiveCryptoHistoricalData.model_validate(r) for r in rows]
