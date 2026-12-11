@@ -211,6 +211,7 @@ class FeedManager:
             feed: {
                 "symbols": sorted(self._active.get(feed, frozenset()) - self._rejected[feed]),
                 "running": bool(getattr(self._clients.get(feed), "running", False)),
+                "stopped_reason": getattr(self._clients.get(feed), "stopped_reason", None),
                 # Age of the last buffer activity -- the honest liveness
                 # signal; `running` is only the SDK's connection flag.
                 "last_tick_age_s": (
@@ -322,7 +323,7 @@ class FeedManager:
                     self.mark_dirty(sym, feed=feed)
 
     def _check_refusal(self, feed: str, client) -> None:
-        """Track EODHD's refusal of a feed's subscription.
+        """Track the vendor's refusal of a feed's subscription (EODHD, or Massive via its client).
 
         The SDK keeps control frames ({"status_code": ...}, and the {"status": ...} auth
         refusal) out of data_list, but every raw frame lands in client.message. A refused
@@ -339,13 +340,17 @@ class FeedManager:
         if code is None:
             if self._refused[feed] is not None:
                 self._refused[feed] = None
-                log.info("EODHD %s feed recovered: ticks are arriving", feed)
+                log.info("%s feed recovered: ticks are arriving", feed)
         elif code != 200:
             message = str(frame.get("message") or f"status {code}")[:200]
             if message != self._refused[feed]:
                 self._refused[feed] = message
-                log.warning("EODHD %s feed refused: %s; keeping its %d symbols, retrying every %.0fs",
-                            feed, message, len(self._active.get(feed, ())), STALE_AFTER)
+                if code == "max_connections":  # Massive: terminal, see _check_liveness
+                    log.warning("%s feed refused: %s; another connection holds this key's socket, so it "
+                                "is not retried: restart live-grid or change the watchlist", feed, message)
+                else:
+                    log.warning("%s feed refused: %s; keeping its %d symbols, retrying every %.0fs",
+                                feed, message, len(self._active.get(feed, ())), STALE_AFTER)
 
     async def _check_liveness(self, when: datetime | None = None) -> None:
         """Detect a zombie feed: connected, 'running', delivering nothing.
@@ -369,6 +374,9 @@ class FeedManager:
             return
         self._last_liveness = now
         for feed in list(self._clients):
+            # Another connection holds the key's one socket (Massive): a retry would only fight it.
+            if getattr(self._clients[feed], "stopped_reason", None) == "max_connections":
+                continue
             # A refused feed is retried at any hour: the refusal, not the market, keeps it silent.
             if not (_expect_ticks(feed, when) or self._refused[feed]):
                 continue

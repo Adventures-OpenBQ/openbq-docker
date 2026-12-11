@@ -246,6 +246,66 @@ off `type: iframe`, or adding a credential the iframe can carry. Until one is
 chosen, the subscriptions widget does not work through the guard — and since auth is on by default in
 this stack, that is the widget's default state, not an opt-in one.
 
+### Live price vendor per asset class (`LIVE_GRID_FEEDS`)
+
+`LIVE_GRID_FEEDS` says where live prices come from, per asset class: a
+comma-separated list of `class=vendor`, for example
+`LIVE_GRID_FEEDS=us=massive,crypto=eodhd,forex=eodhd`. Classes are `us`,
+`crypto` and `forex`; vendors are `eodhd` and `massive`. A class not named, and
+every class when the variable is unset, uses `eodhd` (the behaviour before this
+setting). It is parsed once at startup: an unknown class or vendor, a class
+named twice, an entry without `=`, or `crypto=massive` / `forex=massive` (the
+Massive client serves US stocks only) stops live-grid with one error naming the
+entry. `/health` reports the vendor per class under `feed_vendors`. Compose
+passes it, like the keys, from `credentials.env`.
+
+### Massive US feed (optional)
+
+`us=massive` in `LIVE_GRID_FEEDS` moves the US equity path from EODHD to
+Massive: live ticks, the REST seed, history, the minute gap-fill and the day
+charts. Crypto and forex stay on EODHD, and the day charts still take names and
+logos from EODHD.
+
+`MASSIVE_API_KEY` is required only then. It is read from the environment only
+(compose passes it through `credentials.env`) and sent as
+`Authorization: Bearer` (REST) or in the WebSocket auth frame, never in a URL.
+
+- Trades only, so US bid/ask stay empty. Pre- and post-market trades are kept.
+- Share classes keep the dash spelling here (`BRK-B`); live-grid sends Massive
+  its dot spelling (`BRK.B`) and maps trades back to the dash.
+- Trades whose condition codes do not update the consolidated high/low or
+  open/close are dropped. The codes are fetched at startup from Massive's
+  condition-codes endpoint; if that fails the filter fails open and every
+  trade is applied.
+- Massive allows one stock WebSocket per key, so run this on one machine only.
+  A Massive status event other than the connect, auth and subscribe acks
+  (`connected`, `auth_success`, `success`) is a refusal, handled like EODHD's:
+  one warning per distinct message, `feeds.us.refused` on `/health`, the US
+  symbols under `refused` in `/api/subscriptions`, and the feed rebuilt every
+  5 minutes at any hour until a trade arrives. On `auth_failed` or the
+  connection limit the client also closes its socket (`feeds.us.running` false,
+  `feeds.us.stopped_reason` set) instead of reconnecting by itself. The
+  connection limit (`max_connections`) is terminal: another connection holds
+  the key's socket, so the feed stays refused and is not rebuilt until live-grid
+  restarts or the watchlist changes. The wire string matched for that limit is
+  the former-Polygon value and is not confirmed against Massive's docs.
+- A dropped socket reconnects after 5 seconds (`feeds.us.running` is false until
+  it has reconnected and authenticated). After 5 reconnects in a row with no
+  trade the client stops (`stopped_reason` `reconnect_limit`), is reported as
+  refused like the cases above, and is rebuilt every 5 minutes.
+- History and day charts call `/api/v1/massive/...` on the API image
+  (the separately vendored `openbq-massive` package) and are unavailable until
+  that image serves it.
+
+Live smoke test: put one line
+`MASSIVE_API_KEY=<a 1Password secret reference to your Massive key>` in a file
+kept outside git, then from `live-grid/` run
+
+    op run --env-file <that file> -- python -m pytest -m network tests/test_massive_feed.py
+
+It opens the key's single stock WebSocket, so run it once and with nothing else
+(for example a running live-grid with `us=massive`) using that key.
+
 ## Test
 
     pip install -e .[dev] && pytest          # all mocked, no key, no kdb+ needed

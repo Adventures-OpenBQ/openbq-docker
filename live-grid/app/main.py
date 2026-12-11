@@ -33,10 +33,13 @@ from openbq_ta.studies import sync_dir
 from app import bars_widget
 from app.auth import BasicAuthMiddleware, auth_enabled
 from app.classify import FEEDS, classify, normalize
+from app import feeds
 from app.feeds import FeedManager
 from app.figure import build_figure
 from app.leases import DEFAULT_TTL, MAX_LEASE_TTL_S, LeaseRegistry
-from app.openbb_client import fetch_series
+from app.massive_feed import MassiveSnapshotClient, SeedDispatcher
+from app import openbb_client
+from app.openbb_client import feed_vendor, fetch_series
 from app.quotes import QuoteTable
 from app.quote_fanout import QuoteFanout
 from app.quote_delivery import publish_quotes
@@ -165,7 +168,7 @@ async def fill_gaps(symbol, interval, ticks, lo, hi, store, key, meta, provider=
     """
     from openbq_kdb.aggregate import aggregate_ticks, bucket_ns
 
-    from app import gapfill
+    from app import gapfill, massive_feed
     from app.classify import classify
     from app.series import _row_dt, resample
 
@@ -177,7 +180,10 @@ async def fill_gaps(symbol, interval, ticks, lo, hi, store, key, meta, provider=
     kind = classify(symbol)
     try:
         if kind == "us":
-            fill = await gapfill.recent_minutes(symbol, key)
+            if feed_vendor("us") == "massive":
+                fill = await massive_feed.recent_minutes(symbol, os.getenv("MASSIVE_API_KEY", ""))
+            else:
+                fill = await gapfill.recent_minutes(symbol, key)
         elif kind == "crypto":
             fill, _ = await fetch_series(symbol, "1m", str(lo.date()), str(hi.date()), provider)
         else:
@@ -290,6 +296,8 @@ def create_app(*, api_key: str | None = None, seed_client=None, client_factory=N
     """Build the app. Test seams: `seed_client` replaces the SDK REST client,
     `client_factory` supplies mock feed sockets, and `quote_fanout` lets the
     replay compare the original sender without adding a deployment switch."""
+    # Parsed once: a bad LIVE_GRID_FEEDS entry raises here and stops the service at startup.
+    openbb_client.FEED_VENDORS = openbb_client.parse_feeds(os.getenv("LIVE_GRID_FEEDS"))
     key = api_key if api_key is not None else _api_key()
     quote_fanout = quote_fanout if quote_fanout is not None else QuoteFanout()
 
@@ -363,6 +371,14 @@ def create_app(*, api_key: str | None = None, seed_client=None, client_factory=N
         on_seed=live_seed_changed,
     )
     manager_kwargs = {} if client_factory is None else {"client_factory": client_factory}
+    if client_factory is None and feed_vendor("us") == "massive":
+        def _massive_or_eodhd(feed_key, feed, symbols):
+            if feed == "us":
+                from app.massive_feed import MassiveFeedClient
+                # A missing key raises KeyError('MASSIVE_API_KEY') (the name only); FeedManager logs it.
+                return MassiveFeedClient(os.environ["MASSIVE_API_KEY"], feed, symbols)
+            return feeds._build_client(feed_key, feed, symbols)
+        manager_kwargs = {"client_factory": _massive_or_eodhd}
     manager = FeedManager(key or "", quotes, recorder=recorder, **manager_kwargs)
     leases = LeaseRegistry(manager, ttl=float(os.getenv("LIVE_GRID_LEASE_TTL_S", DEFAULT_TTL)))
     tasks: dict = {}  # background task -> its crashes (L4, supervise)
@@ -494,13 +510,24 @@ def create_app(*, api_key: str | None = None, seed_client=None, client_factory=N
     def _seed_client():
         nonlocal seed_client
         if seed_client is None:
-            if not key:
-                raise HTTPException(
-                    status_code=500,
-                    detail="EODHD_API_KEY is not set. Put it in credentials.env "
-                    "(the public demo websocket key covers the default watchlist).",
-                )
-            seed_client = _rest_client(key)
+            def eodhd():
+                if not key:
+                    raise HTTPException(
+                        status_code=500,
+                        detail="EODHD_API_KEY is not set. Put it in credentials.env "
+                        "(the public demo websocket key covers the default watchlist).",
+                    )
+                return _rest_client(key)
+
+            if feed_vendor("us") == "massive":
+                massive_key = os.environ.get("MASSIVE_API_KEY")
+                if not massive_key:
+                    raise HTTPException(
+                        status_code=500,
+                        detail="MASSIVE_API_KEY is not set (LIVE_GRID_FEEDS us=massive).",
+                    )
+                return SeedDispatcher(MassiveSnapshotClient(massive_key), eodhd)  # not cached: env is read per call
+            seed_client = eodhd()
         return seed_client
 
     _STATIC = Path(__file__).parent / "static"
@@ -608,8 +635,12 @@ def create_app(*, api_key: str | None = None, seed_client=None, client_factory=N
 
     from app.gapfill import recent_minutes
 
-    day_service = DayCharts(day_history, day_metadata,
-                            recent_us_minutes=(lambda symbol: recent_minutes(symbol, key)) if key else None)
+    from app import massive_feed
+    if feed_vendor("us") == "massive":
+        recent_us = lambda symbol: massive_feed.recent_minutes(symbol, os.getenv("MASSIVE_API_KEY", ""))  # noqa: E731
+    else:
+        recent_us = (lambda symbol: recent_minutes(symbol, key)) if key else None
+    day_service = DayCharts(day_history, day_metadata, recent_us_minutes=recent_us, us_source=feed_vendor("us"))
     app.state.day_charts = day_service
 
     @app.get("/day_charts")
@@ -883,7 +914,8 @@ def create_app(*, api_key: str | None = None, seed_client=None, client_factory=N
 
     @app.get("/health")
     def health():
-        body = {"status": "ok", "feeds": manager.status(), "leases": len(leases)}
+        body = {"status": "ok", "feeds": manager.status(), "leases": len(leases),
+                "feed_vendors": dict(openbb_client.FEED_VENDORS)}
         body["feeds_bad_messages"] = manager.bad_messages
         body["quote_fanout"] = quote_fanout.stats()
         if tasks:
@@ -1047,7 +1079,7 @@ def create_app(*, api_key: str | None = None, seed_client=None, client_factory=N
             "pinned": pinned,
             "leased": leased,
             "groups": groups,
-            # Symbols of every feed EODHD refused (the chart server reads this to flag a card).
+            # Symbols of every feed its vendor refused (the chart server reads this to flag a card).
             "refused": sorted(sym for state in manager.status().values() if state["refused"]
                               for sym in state["symbols"]),
         }

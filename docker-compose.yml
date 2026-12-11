@@ -272,6 +272,8 @@ services:
         required: false
     environment:
       LIVE_GRID_CHART: "true"
+      # LIVE_GRID_FEEDS (live price vendor per class) and MASSIVE_API_KEY come from
+      # credentials.env (env_file above); an entry here would override them.
       # 48 h (D3): eod-dump reads a whole UTC day at 00:05 and retries hourly up to 20 times,
       # so the window must hold the day until 20:05 the next day (24 h + 5 min + 20 h + the
       # 60 s prune lag). A 24 h window cut every flushed day's first minutes.
