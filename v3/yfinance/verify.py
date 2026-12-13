@@ -3,6 +3,7 @@
 """Build gate: real V5 discovery/query execution with the SDK boundary stubbed."""
 
 from importlib import metadata
+from unittest.mock import patch
 
 import pandas as pd
 import yfinance as yf
@@ -24,7 +25,22 @@ except metadata.PackageNotFoundError:
 else:
     raise AssertionError("Superseded OpenBQ yfinance provider installed")
 
+from openbb_yfinance.utils import screener_presets
+from openbb_yfinance.utils.helpers import PREDEFINED_SCREENERS
+
 widgets = get_widgets_json(False, app.openapi(), [], app=app)
+# Directory order is filesystem-dependent. Only the bundled prefix is alphabetical.
+preset_dir = screener_presets._DEFAULT_PRESETS_DIR
+entries = sorted(preset_dir.iterdir())
+names = [p.stem for p in entries if p.suffix == ".ini" and not p.stem.startswith("_")]
+assert len(names) == 10
+for order in (entries, entries[::-1]):
+    with patch.object(type(preset_dir), "iterdir", return_value=iter(order)):
+        assert list(screener_presets.get_bundled_presets()) == names, "Unstable bundled preset order"
+preset = next(p for p in widgets["equity_screener_yfinance_obb"]["params"] if p["paramName"] == "preset")
+assert preset["value"] is None
+assert preset["options"] == [{"label": name, "value": name} for name in names + PREDEFINED_SCREENERS]
+
 expected = [
     "yfinance_equity_historical_yfinance_obb",
     "yfinance_fundamental_income_yfinance_obb",

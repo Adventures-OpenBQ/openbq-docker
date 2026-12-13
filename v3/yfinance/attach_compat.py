@@ -56,6 +56,23 @@ for filename in sorted(files.keys() | attachments.keys()):
     if content + hook != installed:
         changes.append((path, content + hook))
 
+# The equity screener exposes bundled presets in directory enumeration order.
+# Apply only the reviewed comprehension change, preserving users' preset lookup.
+presets = provider.locate_file("openbb_yfinance/utils/screener_presets.py")
+installed = presets.read_bytes()
+original = "6dd0983ca4f36a3cfd05d16698bcb7569951b88701beec74ab69f657edcf5af8"
+patched = "100950e3298cfe0d73dc5307bcc45aa2cba598236493918f7ff18f1d4b3ea74f"
+if sha256(installed).hexdigest() != patched:
+    if sha256(installed).hexdigest() != original:
+        raise RuntimeError("Unexpected upstream bundled preset discovery")
+    content = installed.replace(
+        b"for filepath in _DEFAULT_PRESETS_DIR.iterdir()\n",
+        b"for filepath in sorted(_DEFAULT_PRESETS_DIR.iterdir())\n",
+    )
+    if sha256(content).hexdigest() != patched:
+        raise RuntimeError("Unexpected bundled preset ordering patch")
+    changes.append((presets, content))
+
 for path, content in changes:
     # A local resolver may hard-link a wheel from its cache into the environment.
     # Replace the installed inode so attaching here also preserves that cache.

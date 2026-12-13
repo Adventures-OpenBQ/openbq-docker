@@ -48,3 +48,5 @@ The following paths from the previous provider lose their namespaced URL in the 
 | `screening` | `predefined` |
 | `search` | `symbols`, `news` |
 | `sector` | `overview`, `industries`, `top_companies`, `top_etfs`, `top_mutual_funds`, `research_reports` |
+
+The image installer sorts the ten bundled equity screener presets by filename. The provider’s predefined screeners retain their original suffix order. The preset default remains unset.
