@@ -6,6 +6,8 @@ The `v3` Docker stage installs [Danglewood’s provider](https://github.com/deel
 
 The seven Yahoo-specific options analytics remain under `/yfinance/derivatives/options` when the derivatives domain is installed. The chain uses the shared domain route in that configuration. The four files in `options-discovery/` apply [Danglewood PR #4](https://github.com/deeleeramone/openbb-danglewood/pull/4) to the pinned wheel. The installer verifies the original and replacement hashes and retains the OpenBQ dashboard attachments.
 
+The image installer also sorts the ten bundled equity screener presets by filename. The provider’s predefined screeners follow in their original order.
+
 The market app uses four confirmed auto-generated widgets:
 
 - `yfinance_equity_historical_yfinance_obb`
