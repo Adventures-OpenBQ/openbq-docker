@@ -35,9 +35,23 @@ without usable prices stops the download before CSV creation.
 ## Build the 2016–2025 heatmap
 
 1. Drop the CSV into BDOBB as a local table.
-2. Create a linked SQL table with that source named `prices`. Run
-   `examples/sector-heatmap.sql` from the matching BDOBB source tree.
-3. On the SQL result, choose **Create linked chart** and select **Heatmap**.
+2. On the price table choose **⋯ → Create linked SQL table**. On the new
+   table open **Parameters → Expand editor**. Set the alias to `prices`.
+   Use **Schema** to confirm `symbol`, `date` and `adjusted_close`.
+3. Replace the default SQL with the contents of `examples/sector-heatmap.sql`
+   from the matching BDOBB checkout. Review the source and SQL, then choose
+   **Enable locally**. Use a supported secure browser or enabled macOS build.
+4. Click **Check SQL**. The client uses DuckDB’s `DESCRIBE` internally.
+   Leave the query unchanged, without a `DESCRIBE` prefix. Under **DESCRIBE
+   result**, verify 14 output columns, **Year**, **Sector** and twelve
+   numeric months from **Jan** through **Dec**. This checks the output
+   structure without calculating rows. For missing fields, compare the SQL
+   with **Schema**, edit the query, enable it again and repeat the check.
+5. Choose **Preview** to check actual values in up to 100 rows. Choose
+   **Apply** to save and publish the full result. To edit it later, return
+   to the SQL table’s **⋯ → Parameters** and edit **SQL**. **Revert**
+   discards draft changes.
+6. On the SQL result, choose **Create linked chart** and select **Heatmap**.
    Use `Sector` as the category and `Jan` through `Dec` as measures.
    Set **Page** to **Year** and enable **Percentage points**. Click the plot
    and scroll to change years, or use the slider and year list.
