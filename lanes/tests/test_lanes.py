@@ -1298,9 +1298,9 @@ class LaneLogoTest(unittest.IsolatedAsyncioTestCase):
 
 
 FIXTURES = REPO / "v5" / "fixtures"
-# BDOBB docs/examples/v5-financial-demo/apps.json (release/v5): the V5 Statement Example's one card.
-V5_STATEMENT = {"name": "V5 Statement Example", "tabs": {"cash": {"id": "cash", "name": "Cash flow", "layout": [
-    {"i": "synthetic_cash_flow", "x": 0, "y": 0, "w": 40, "h": 22, "state": {"params": {}}}]}}}
+# Serve the actual example so the middleware test also catches lost presentation settings.
+V5_STATEMENT = next(app for app in json.loads((REPO / "examples/bdobb/apps.json").read_text())
+                    if app["name"] == "V5 Statement Example")
 
 
 class FixtureTest(unittest.IsolatedAsyncioTestCase):
@@ -1353,6 +1353,15 @@ class FixtureTest(unittest.IsolatedAsyncioTestCase):
     async def test_the_v5_statement_example_survives_the_safety_net(self):
         apps = (await self.client.get("/apps.json")).json()
         self.assertEqual([a["name"] for a in apps], ["V5 Statement Example"])
+        extensions = apps[0]["extensions"]
+        self.assertEqual(extensions["bdobb"]["cards"], [
+            {"tab": "cash", "index": 0, "view": "statement", "statement": {"collapsed": []}}
+        ])
+        self.assertEqual(extensions["bdobbPresentation"], {"schemaVersion": 1, "cards": [
+            {"tab": "cash", "index": 0, "settings": {"statement": {
+                "collapsible": True, "indent": True, "bold": True, "keepTotals": True, "lines": "sections"
+            }}}
+        ]})
 
     async def test_unknown_fixtures_are_404_and_auth_is_the_apis(self):
         for path in ["/api/v1/openbq/fixtures/nope", "/api/v1/openbq/fixtures/../widgets", "/api/v1/openbq/fixtures/widgets"]:

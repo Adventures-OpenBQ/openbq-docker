@@ -2,9 +2,16 @@
 
 # Fixture widgets (v5)
 
-BDOBB's *V5 Statement Example* (`docs/examples/v5-financial-demo/apps.json`) has one card,
-**`synthetic_cash_flow`**, which BDOBB's own example served from a local `python3 -m http.server`. This
-backend serves it instead, with the same widget id and the same rows:
+Open **Apps → V5 Statement Example → Cash flow** to try the
+`synthetic_cash_flow` widget without a provider key. The dashboard in
+`examples/bdobb/apps.json` opens in Statement view with both sections expanded.
+The v5 card still holds the view and folds. Clients with **Presentation**
+also read the optional `extensions.bdobbPresentation` settings for the Statement
+preset. Try **Collapse all**, **Expand all** and **Horizontal lines → Every row**.
+Earlier clients can fold individual sections.
+
+The local demo in BDOBB's `docs/examples/v5-financial-demo/` uses the same
+widget ID and rows. This API supplies them through two files.
 
 - `widgets.json` lists the widget; the lanes hook (`lanes/openbq_lanes.py`) adds it to `/widgets.json`.
   Its fields are BDOBB's (`name`, `description`, `type: table`, no params), in openbb-api's widget
