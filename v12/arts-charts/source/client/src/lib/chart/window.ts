@@ -4,6 +4,7 @@
 import { CalendarDate, fromDate } from "@internationalized/date";
 import { addBusinessDays, isOpen, weekdayCalendar, DEFAULT_EXCHANGE, type ExchangeCalendar } from "../tradingCalendar";
 import { parseIntervalSeconds } from "./warmup";
+import { dateFormat } from "../intlFormat";
 import { resolveRange, type ChartRange, type ChartWindow } from "./rangeExpr";
 
 const DAY_MS = 86_400_000;
@@ -61,7 +62,7 @@ function earliestStart(sessions: number, session: keyof typeof SESSION_MINUTES, 
  * before it east of Greenwich.
  */
 function isoDay(ms: number, zone: string | undefined): string {
-  return new Date(ms).toLocaleDateString("en-CA", { timeZone: zone });
+  return dateFormat("en-CA", { timeZone: zone }).format(new Date(ms));
 }
 
 /**

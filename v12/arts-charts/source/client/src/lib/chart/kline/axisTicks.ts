@@ -121,25 +121,35 @@ function periodTicks(inp: TimeAxisInput, mode: Exclude<TimeAxisMode, "clock">, l
 
 function clockTicks(inp: TimeAxisInput, lo: number, hi: number): TimeAxisResult | null {
   const W = inp.width;
-  const idx: number[] = [];
-  for (let i = lo; i < hi; i++) { const x = inp.xAt(i); if (x >= 0 && x <= W) idx.push(i); }
+  // The bars on screen are one stretch (a later bar is never left of an earlier one), found from its two ends: asking
+  // every bar in the range for its x was most of this rule's cost on a pan.
+  let a = lo, b = hi - 1;
+  while (a <= b && !(inp.xAt(a) >= 0)) a++;
+  while (b >= a && !(inp.xAt(b) <= W)) b--;
+  if (a <= b && !(inp.xAt(a) <= W)) b = a - 1; // the whole range lies right of the pane
+  const n = Math.max(b - a + 1, 0);
+  const secOfDay = (p: LocalParts) => p.hour * 3600 + p.minute * 60 + p.second;
+  // Each bar's day and second of the day, read once (slot 0 is the bar before the first on screen): every step tried
+  // below asks for both of every bar on screen, and a far zoom tries most of the steps before one fits.
+  const day = new Float64Array(n + 1), sec = new Float64Array(n + 1);
+  for (let k = a > 0 ? 0 : 1; k <= n; k++) { const p = inp.partsAt(a - 1 + k); day[k] = dayKey(p); sec[k] = secOfDay(p); }
   const bounds: number[] = [];
   const dates: string[] = [];
-  for (const i of idx) {
-    if (i > 0 && dayKey(inp.partsAt(i - 1)) !== dayKey(inp.partsAt(i))) {
+  for (let k = 1; k <= n; k++) {
+    const i = a - 1 + k;
+    if (i > 0 && day[k - 1] !== day[k]) {
       bounds.push(inp.xAt(i)); // through the day's first bar centre, the same x as its tick
       dates.push(LEVELS.day.text(inp.partsAt(i)));
     }
   }
-  const secOfDay = (p: LocalParts) => p.hour * 3600 + p.minute * 60 + p.second;
   for (const step of STEPS) {
     if (step < inp.intervalSec) continue;
-    const bucket = (i: number) => { const p = inp.partsAt(i); return dayKey(p) * 100000 + Math.floor(secOfDay(p) / step); };
     const ticks: Tick[] = [];
     let prevEnd = -Infinity; // right edge of the previous label, plus the gap
     let fits = true;
-    for (const i of idx) {
-      if (i > 0 && bucket(i - 1) === bucket(i)) continue; // not the first bar of its step
+    for (let k = 1; k <= n; k++) {
+      const i = a - 1 + k;
+      if (i > 0 && day[k - 1] === day[k] && Math.floor(sec[k - 1]! / step) === Math.floor(sec[k]! / step)) continue; // not the first bar of its step
       const text = clockText(inp.partsAt(i), step < 60);
       const w = inp.textWidth(text);
       const x = inp.xAt(i);
@@ -180,4 +190,21 @@ export function computeTicks(inp: TimeAxisInput): TimeAxisResult {
     if (r) return r;
   }
   return visible(runsOf(inp, LEVELS.decade, lo, hi), inp.width).length ? widestTick(inp, lo, hi) : none;
+}
+
+/**
+ * One result per view: `make` runs only when a part of `key` differs from the last call's. The time axis is asked for
+ * the same view by the axis and by every pane's boundary lines on one repaint, and again on each live tick that moves
+ * no bar.
+ */
+export function keptResult<T>(): (key: readonly unknown[], make: () => T) => T {
+  let last: readonly unknown[] | null = null;
+  let held: T;
+  return (key, make) => {
+    if (last === null || last.length !== key.length || key.some((k, i) => !Object.is(k, last![i]))) {
+      held = make();
+      last = key;
+    }
+    return held;
+  };
 }

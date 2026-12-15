@@ -14,11 +14,14 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "build": "vite build",
+    "build:bench": "vite build -c vite.bench.config.ts",
+    "build:bench:names": "vite build -c vite.bench.config.ts --minify false",
     "build:plugin": "vite build -c vite.plugin.config.ts && python3 plugin/package.py"
   },
   "peerDependencies": {
     "klinecharts": "10.1.1",
-    "react": "^19.0.0"
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
   },
   "dependencies": {
     "@internationalized/date": "^3.12.4",

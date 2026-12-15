@@ -1,18 +1,304 @@
 diff --git a/dist/index.esm.js b/dist/index.esm.js
-index 3753650930d786bf5465d40c2108a5c2861924b5..3123573eb73f098c0fecc267c90cc5d3dbdc0950 100644
+index 3753650930d786bf5465d40c2108a5c2861924b5..e83ff748489941f5bd2048f1f0846189d26dc953 100644
 --- a/dist/index.esm.js
 +++ b/dist/index.esm.js
-@@ -3,6 +3,9 @@
+@@ -3,6 +3,12 @@
       * KLineChart v10.1.1
       * Copyright (c) 2019 lihu.
       * Licensed under Apache License 2.0 https://www.apache.org/licenses/LICENSE-2.0
 +     *
 +     * This file was modified by SecretoftheUniverse.com LLC for Art's Charts (2026-12-09):
 +     * XAxisImp.createTicksImp extends its time tick cache when bars are appended.
++     * Modified again (2026-12-11): CandleBarView.drawImp skips a bar that carries no price.
++     * Modified again (2026-12-11): Canvas draws a repaint through a host's "kept canvas" when one is offered.
++     * Modified again (2026-12-11): Canvas asks for its repaint through a host's frame loop when one is offered.
       */
  /******************************************************************************
  Copyright (c) Microsoft Corporation.
-@@ -11270,7 +11273,23 @@ var XAxisImp = /** @class */ (function (_super) {
+@@ -257,6 +263,24 @@ function requestAnimationFrame(fn) {
+     }
+     return window.setTimeout(fn, 20);
+ }
++// Modified by SecretoftheUniverse.com LLC for Art's Charts (2026-12-11): a canvas asks for its repaint through a
++// host's frame loop when one is offered under this global (request/cancel, as requestAnimationFrame's), so a
++// repaint asked for by an update the host made at the start of a frame is drawn in that frame.
++function requestDrawFrame(fn) {
++    var loop = globalThis[Symbol.for('arts-charts.frameLoop')];
++    if (isValid(loop) && isFunction(loop.request)) {
++        return { loop: loop, id: loop.request(fn) };
++    }
++    return { loop: null, id: requestAnimationFrame(fn) };
++}
++function cancelDrawFrame(handle) {
++    if (isValid(handle.loop)) {
++        handle.loop.cancel(handle.id);
++    }
++    else {
++        cancelAnimationFrame(handle.id);
++    }
++}
+ function cancelAnimationFrame(id) {
+     if (isFunction(window.cancelAnimationFrame)) {
+         window.cancelAnimationFrame(id);
+@@ -1074,7 +1098,33 @@ var YAxisImp = /** @class */ (function (_super) {
+         var areaValueKey = candleStyles.area.value;
+         var shouldUseCandleData = this._shouldUseCandleData();
+         var shouldCompareHighLow = (shouldUseCandleData && !isArea) || (!inCandle && shouldOhlc);
+-        visibleRangeDataList.forEach(function (visibleData) {
++        // Modified by SecretoftheUniverse.com LLC for Art's Charts: the same scan as plain loops over each
++        // indicator's figure keys (it runs for every visible bar of every axis on every scroll step).
++        var scanKeys = indicators.map(function (indicator) { return indicator.figures.map(function (figure) { return figure.key; }); });
++        // Modified by SecretoftheUniverse.com LLC for Art's Charts: an indicator whose host keeps the lowest and
++        // highest of its figures itself is asked for them (Symbol.for('arts-charts.figureSpan'), a function of the
++        // indicator and the visible rows [from, to)) and is not scanned; one the host gives no answer for is
++        // scanned as before, and with every indicator that has figures answered and no candle data to read no row
++        // is visited.
++        var spanOf = globalThis[Symbol.for('arts-charts.figureSpan')];
++        var spans = null;
++        var unanswered = 0;
++        for (var ui = 0; ui < scanKeys.length; ui++) { if (scanKeys[ui].length > 0) unanswered++; }
++        if (typeof spanOf === 'function' && visibleRangeDataList.length > 0) {
++            var spanFrom = visibleRangeDataList[0].dataIndex;
++            var spanTo = visibleRangeDataList[visibleRangeDataList.length - 1].dataIndex + 1;
++            spans = indicators.map(function (indicator) { return spanOf(indicator, spanFrom, spanTo); });
++            for (var si = 0; si < spans.length; si++) {
++                var span = spans[si];
++                if (span === undefined) continue;
++                if (scanKeys[si].length > 0) unanswered--;
++                if (span[0] < min) min = span[0];
++                if (span[1] > max) max = span[1];
++            }
++        }
++        var readRows = typeof spanOf !== 'function' || unanswered > 0 || shouldCompareHighLow || (shouldUseCandleData && isArea);
++        for (var vi = 0, vn = readRows ? visibleRangeDataList.length : 0; vi < vn; vi++) {
++            var visibleData = visibleRangeDataList[vi];
+             var dataIndex = visibleData.dataIndex;
+             var data = visibleData.data.current;
+             if (isValid(data)) {
+@@ -1090,19 +1140,20 @@ var YAxisImp = /** @class */ (function (_super) {
+                     }
+                 }
+             }
+-            indicators.forEach(function (_a) {
+-                var _b;
+-                var result = _a.result, figures = _a.figures;
+-                var data = (_b = result[dataIndex]) !== null && _b !== void 0 ? _b : {};
+-                figures.forEach(function (figure) {
+-                    var value = data[figure.key];
+-                    if (isNumber(value)) {
+-                        min = Math.min(min, value);
+-                        max = Math.max(max, value);
++            for (var ii = 0; ii < indicators.length; ii++) {
++                if (spans !== null && spans[ii] !== undefined) continue;
++                var row = indicators[ii].result[dataIndex];
++                if (row === null || row === undefined) continue;
++                var keys = scanKeys[ii];
++                for (var ki = 0; ki < keys.length; ki++) {
++                    var figureValue = row[keys[ki]];
++                    if (isNumber(figureValue)) {
++                        if (figureValue < min) min = figureValue;
++                        if (figureValue > max) max = figureValue;
+                     }
+-                });
+-            });
+-        });
++                }
++            }
++        }
+         if (min !== Number.MAX_SAFE_INTEGER && max !== Number.MIN_SAFE_INTEGER) {
+             min = Math.min(specifyMin, min);
+             max = Math.max(specifyMax, max);
+@@ -6728,7 +6779,10 @@ var CandleBarView = /** @class */ (function (_super) {
+             this.eachChildren(function (visibleData, barSpace) {
+                 var _a;
+                 var x = visibleData.x, _b = visibleData.data, current = _b.current, prev = _b.prev;
+-                if (isValid(current)) {
++                // Modified by SecretoftheUniverse.com LLC for Art's Charts (2026-12-11): a bar that carries no price
++                // (Art's Charts draws its own candles; its grid items hold a timestamp only) made a set of figures
++                // at NaN coordinates on every repaint. It draws nothing, so it is skipped.
++                if (isValid(current) && isNumber(current.open) && isNumber(current.high) && isNumber(current.low) && isNumber(current.close)) {
+                     var open_1 = current.open, high = current.high, low = current.low, close_1 = current.close;
+                     var colors = [];
+                     if (isFunction(styles_1)) {
+@@ -9327,6 +9381,10 @@ var Canvas = /** @class */ (function () {
+         this._listener = listener;
+         this._element = createDom('canvas', style);
+         this._ctx = this._element.getContext('2d');
++        // Modified by SecretoftheUniverse.com LLC for Art's Charts (2026-12-11): a host may offer a "kept canvas"
++        // (begin/end around one repaint) under this global; it decides whether the repaint reaches the canvas.
++        var keptCanvas = globalThis[Symbol.for('arts-charts.keptCanvas')];
++        this._kept = typeof keptCanvas === 'function' ? keptCanvas(this._ctx) : null;
+         isSupportedDevicePixelContentBox()
+             .then(function (result) {
+             if (_this._destroyed) {
+@@ -9371,11 +9429,12 @@ var Canvas = /** @class */ (function () {
+         if (resize === void 0) { resize = false; }
+         this._resizePending || (this._resizePending = resize);
+         if (this._requestAnimationId === DEFAULT_REQUEST_ID) {
+-            this._requestAnimationId = requestAnimationFrame(function () {
++            this._requestAnimationId = requestDrawFrame(function () {
+                 _this._requestAnimationId = DEFAULT_REQUEST_ID;
+                 if (_this._destroyed) {
+                     return;
+                 }
++                var resized = _this._resizePending;
+                 if (_this._resizePending) {
+                     _this._resizePending = false;
+                     _this._pixelWidth = _this._nextPixelWidth;
+@@ -9383,17 +9442,38 @@ var Canvas = /** @class */ (function () {
+                     _this._element.width = _this._pixelWidth;
+                     _this._element.height = _this._pixelHeight;
+                 }
+-                _this._ctx.setTransform(1, 0, 0, 1, 0, 0);
+-                _this._ctx.clearRect(0, 0, _this._pixelWidth, _this._pixelHeight);
+-                _this._ctx.save();
+-                if (_this._width > 0 && _this._height > 0) {
+-                    _this._ctx.scale(_this._pixelWidth / _this._width, _this._pixelHeight / _this._height);
++                // Modified by SecretoftheUniverse.com LLC for Art's Charts: a canvas with no pixels (a pane
++                // collapsed to no height) is not drawn on: nothing drawn there can show. Only when a host asks
++                // for it (Symbol.for('arts-charts.tickLayers')).
++                if ((_this._pixelWidth === 0 || _this._pixelHeight === 0) && globalThis[Symbol.for('arts-charts.tickLayers')] === true) {
++                    return;
++                }
++                // Modified by SecretoftheUniverse.com LLC for Art's Charts (2026-12-11): the repaint is drawn on the
++                // context the kept canvas hands out (see the constructor), when there is one.
++                var realCtx = _this._ctx;
++                var kept = _this._kept;
++                if (isValid(kept)) {
++                    _this._ctx = kept.begin(resized);
+                 }
+                 try {
+-                    _this._listener();
++                    _this._ctx.setTransform(1, 0, 0, 1, 0, 0);
++                    _this._ctx.clearRect(0, 0, _this._pixelWidth, _this._pixelHeight);
++                    _this._ctx.save();
++                    if (_this._width > 0 && _this._height > 0) {
++                        _this._ctx.scale(_this._pixelWidth / _this._width, _this._pixelHeight / _this._height);
++                    }
++                    try {
++                        _this._listener();
++                    }
++                    finally {
++                        _this._ctx.restore();
++                    }
+                 }
+                 finally {
+-                    _this._ctx.restore();
++                    _this._ctx = realCtx;
++                    if (isValid(kept)) {
++                        kept.end();
++                    }
+                 }
+             });
+         }
+@@ -9420,7 +9500,7 @@ var Canvas = /** @class */ (function () {
+     Canvas.prototype.destroy = function () {
+         this._destroyed = true;
+         if (this._requestAnimationId !== DEFAULT_REQUEST_ID) {
+-            cancelAnimationFrame(this._requestAnimationId);
++            cancelDrawFrame(this._requestAnimationId);
+             this._requestAnimationId = DEFAULT_REQUEST_ID;
+         }
+         if (isValid(this._resizeObserver)) {
+@@ -9557,14 +9637,29 @@ var DrawWidget = /** @class */ (function (_super) {
+     };
+     DrawWidget.prototype.updateImp = function (container, bounding, level) {
+         var width = bounding.width, height = bounding.height, left = bounding.left;
+-        container.style.left = "".concat(left, "px");
++        // Modified by SecretoftheUniverse.com LLC for Art's Charts: the container's position is written only when
++        // it moves, and its size is read back from the page only until one reading has agreed with the size asked
++        // for. Reading it makes the browser lay the page out on the spot, and this runs for every widget on every
++        // trade. Only when a host asks for it (Symbol.for('arts-charts.tickLayers')).
++        var settled = globalThis[Symbol.for('arts-charts.tickLayers')] === true;
++        if (!settled || this._leftWritten !== left) {
++            container.style.left = "".concat(left, "px");
++            this._leftWritten = left;
++        }
+         var l = level;
+-        var w = container.clientWidth;
+-        var h = container.clientHeight;
+-        if (width !== w || height !== h) {
+-            container.style.width = "".concat(width, "px");
+-            container.style.height = "".concat(height, "px");
+-            l = 3 /* UpdateLevel.Drawer */;
++        var agreed = this._sizeAgreed;
++        if (!settled || agreed === undefined || agreed[0] !== width || agreed[1] !== height) {
++            var w = container.clientWidth;
++            var h = container.clientHeight;
++            if (width !== w || height !== h) {
++                container.style.width = "".concat(width, "px");
++                container.style.height = "".concat(height, "px");
++                l = 3 /* UpdateLevel.Drawer */;
++                this._sizeAgreed = undefined;
++            }
++            else {
++                this._sizeAgreed = [width, height];
++            }
+         }
+         switch (l) {
+             case 0 /* UpdateLevel.Main */: {
+@@ -10019,7 +10114,12 @@ var CrosshairHorizontalLabelView = /** @class */ (function (_super) {
+     CrosshairHorizontalLabelView.prototype.getText = function (crosshair, chartStore, axis) {
+         var _a, _b, _c;
+         var yAxis = axis;
+-        var value = axis.convertFromPixel(crosshair.y);
++        // Modified by SecretoftheUniverse.com LLC for Art's Charts: on the pane's own axis, a crosshair the host
++        // placed on a series' value (crosshair.value) reads that value, not the pixel row read back, and the host
++        // words the number (Symbol.for('arts-charts.crosshairText'), a function of the chart id, the axis template's
++        // name and the display value); with no answer the text is the library's own.
++        var ownAxis = this.getWidget().getPane().isDefaultYAxis(yAxis.id);
++        var value = ownAxis && isNumber(crosshair.value) ? crosshair.value : axis.convertFromPixel(crosshair.y);
+         var precision = 0;
+         var shouldFormatBigNumber = false;
+         if (yAxis.isInCandle()) {
+@@ -10038,7 +10138,11 @@ var CrosshairHorizontalLabelView = /** @class */ (function (_super) {
+             });
+         }
+         var yAxisRange = yAxis.getRange();
+-        var text = yAxis.displayValueToText(yAxis.realValueToDisplayValue(yAxis.valueToRealValue(value, { range: yAxisRange }), { range: yAxisRange }), precision);
++        var displayValue = yAxis.realValueToDisplayValue(yAxis.valueToRealValue(value, { range: yAxisRange }), { range: yAxisRange });
++        var wordOf = globalThis[Symbol.for('arts-charts.crosshairText')];
++        var worded = ownAxis && typeof wordOf === 'function' ? wordOf(chartStore.getChart().id, yAxis.name, displayValue) : undefined;
++        if (isString(worded)) return worded;
++        var text = yAxis.displayValueToText(displayValue, precision);
+         if (shouldFormatBigNumber) {
+             text = chartStore.getInnerFormatter().formatBigNumber(text);
+         }
+@@ -10483,8 +10587,18 @@ var Pane = /** @class */ (function () {
+         return this._bounding;
+     };
+     Pane.prototype.update = function (level) {
+-        if (this._bounding.height !== this._container.clientHeight) {
+-            this._container.style.height = "".concat(this._bounding.height, "px");
++        // Modified by SecretoftheUniverse.com LLC for Art's Charts: the pane's height is read back from the page
++        // only until one reading has agreed with the height asked for (the read makes the browser lay the page
++        // out on the spot, for every pane on every trade). Only when a host asks for it
++        // (Symbol.for('arts-charts.tickLayers')).
++        if (globalThis[Symbol.for('arts-charts.tickLayers')] !== true || this._heightAgreed !== this._bounding.height) {
++            if (this._bounding.height !== this._container.clientHeight) {
++                this._container.style.height = "".concat(this._bounding.height, "px");
++                this._heightAgreed = undefined;
++            }
++            else {
++                this._heightAgreed = this._bounding.height;
++            }
+         }
+         this.updateImp(level !== null && level !== void 0 ? level : 3 /* UpdateLevel.Drawer */, this._container, this._bounding);
+     };
+@@ -11248,6 +11362,12 @@ var XAxisImp = /** @class */ (function (_super) {
+     };
+     XAxisImp.prototype.createTicksImp = function () {
+         var _a, _b, _c;
++        // Modified by SecretoftheUniverse.com LLC for Art's Charts: an axis whose createTicks is marked ownTicks
++        // builds every tick itself and reads none of the default ones, so they are not built for it (they cost a
++        // calendar reading for every bar on and past the screen whenever a bar is added).
++        if (isFunction(this.createTicks) && this.createTicks.ownTicks === true) {
++            return this.createTicks({ range: this.getRange(), bounding: this.getBounding(), defaultTicks: [] });
++        }
+         var _d = this.getRange(), realTo = _d.realTo, from = _d.from;
+         var chartStore = this.getParent().getChart().getChartStore();
+         var formatDate = chartStore.getInnerFormatter().formatDate;
+@@ -11270,7 +11390,23 @@ var XAxisImp = /** @class */ (function (_super) {
              var endDataIndex = Math.max(dataCount + visibleBarCount, minCacheEndDataIndex + visibleBarCount);
              var ticksByWeight = Array.from({ length: TimeWeight.Year + 1 }, function () { return []; });
              var previousDateTime = null;
@@ -37,3 +323,248 @@ index 3753650930d786bf5465d40c2108a5c2861924b5..3123573eb73f098c0fecc267c90cc5d3
                  var timestamp = chartStore.dataIndexToTimestamp(dataIndex);
                  if (isNumber(timestamp)) {
                      var dateTime = formatTimestampToDateTime(dateTimeFormat, timestamp);
+@@ -13705,7 +13841,8 @@ var StoreImp = /** @class */ (function () {
+             _this._chart.layout({
+                 measureWidth: true,
+                 update: true,
+-                buildYAxisTick: true
++                buildYAxisTick: true,
++                dataOnly: true
+             });
+         });
+     }
+@@ -13845,6 +13982,30 @@ var StoreImp = /** @class */ (function () {
+         return this._visibleRangeDataList;
+     };
+     StoreImp.prototype.getVisibleRangeHighLowPrice = function () {
++        // Modified by SecretoftheUniverse.com LLC for Art's Charts: worked out here when a replaced newest bar
++        // left it stale (see _adjustVisibleRange).
++        if (this._visibleRangeHighLowStale === true) {
++            var highLow = [
++                { x: 0, price: Number.MIN_SAFE_INTEGER },
++                { x: 0, price: Number.MAX_SAFE_INTEGER }
++            ];
++            for (var k = 0; k < this._visibleRangeDataList.length; k++) {
++                var entry = this._visibleRangeDataList[k];
++                var cur = entry.data.current;
++                if (isValid(cur)) {
++                    if (highLow[0].price < cur.high) {
++                        highLow[0].price = cur.high;
++                        highLow[0].x = entry.x;
++                    }
++                    if (highLow[1].price > cur.low) {
++                        highLow[1].price = cur.low;
++                        highLow[1].x = entry.x;
++                    }
++                }
++            }
++            this._visibleRangeHighLowPrice = highLow;
++            this._visibleRangeHighLowStale = false;
++        }
+         return this._visibleRangeHighLowPrice;
+     };
+     StoreImp.prototype._addData = function (data, type, more) {
+@@ -13907,6 +14068,9 @@ var StoreImp = /** @class */ (function () {
+                 this._dataList[dataCount - 1] = data;
+                 success = true;
+                 adjustFlag = true;
++                // Modified by SecretoftheUniverse.com LLC for Art's Charts: only the newest bar changed (see
++                // _adjustVisibleRange).
++                this._lastBarOnly = true;
+             }
+         }
+         if (success && adjustFlag) {
+@@ -13920,7 +14084,8 @@ var StoreImp = /** @class */ (function () {
+                 this._chart.layout({
+                     measureWidth: true,
+                     update: true,
+-                    buildYAxisTick: true
++                    buildYAxisTick: true,
++                    dataOnly: true
+                 });
+             }
+         }
+@@ -13979,6 +14144,53 @@ var StoreImp = /** @class */ (function () {
+             this._visibleRange = { from: from, to: to, realFrom: realFrom, realTo: realTo };
+             this.executeAction('onVisibleRangeChange', this._visibleRange);
+         }
++        // Modified by SecretoftheUniverse.com LLC for Art's Charts: a tick that moves nothing (same range, bar
++        // space, offset, width and bar count) keeps the list and replaces only the entries whose bar objects
++        // changed, instead of making an object and working out an x for every visible bar again.
++        var sameView = this._visibleRangeDataKey;
++        var keptList = this._visibleRangeDataList;
++        if (sameView !== undefined && sameView[0] === realFrom && sameView[1] === realTo && sameView[2] === this._barSpace
++            && sameView[3] === this._lastBarRightSideDiffBarCount && sameView[4] === this._totalBarSpace
++            && sameView[5] === totalBarCount && keptList.length === Math.max(realTo - realFrom, 0)) {
++            // When only the newest bar was replaced, only the entries that hold it (as their bar, the bar before
++            // or the bar after) can have changed: the walk starts there, and the highest and lowest visible price
++            // are worked out when something asks for them (getVisibleRangeHighLowPrice).
++            var lastBarOnly = this._lastBarOnly === true && keptList.length > 0;
++            var highLow = [
++                { x: 0, price: Number.MIN_SAFE_INTEGER },
++                { x: 0, price: Number.MAX_SAFE_INTEGER }
++            ];
++            for (var k = lastBarOnly ? Math.max(0, totalBarCount - 2 - keptList[0].dataIndex) : 0; k < keptList.length; k++) {
++                var entry = keptList[k];
++                var di = entry.dataIndex;
++                var cur = this._dataList[di];
++                var before = (_a = this._dataList[di - 1]) !== null && _a !== void 0 ? _a : cur;
++                var after = (_b = this._dataList[di + 1]) !== null && _b !== void 0 ? _b : cur;
++                if (entry.data.current !== cur || entry.data.prev !== before || entry.data.next !== after) {
++                    keptList[k] = { dataIndex: di, x: entry.x, data: { prev: before, current: cur, next: after } };
++                }
++                if (isValid(cur)) {
++                    if (highLow[0].price < cur.high) {
++                        highLow[0].price = cur.high;
++                        highLow[0].x = entry.x;
++                    }
++                    if (highLow[1].price > cur.low) {
++                        highLow[1].price = cur.low;
++                        highLow[1].x = entry.x;
++                    }
++                }
++            }
++            if (lastBarOnly) {
++                this._visibleRangeHighLowStale = true;
++            }
++            else {
++                this._visibleRangeHighLowPrice = highLow;
++                this._visibleRangeHighLowStale = false;
++            }
++        }
++        else {
++        this._visibleRangeHighLowStale = false;
++        this._visibleRangeDataKey = [realFrom, realTo, this._barSpace, this._lastBarRightSideDiffBarCount, this._totalBarSpace, totalBarCount];
+         this._visibleRangeDataList = [];
+         this._visibleRangeHighLowPrice = [
+             { x: 0, price: Number.MIN_SAFE_INTEGER },
+@@ -14007,6 +14219,8 @@ var StoreImp = /** @class */ (function () {
+                 }
+             }
+         }
++        }
++        this._lastBarOnly = false;
+         // More processing and loading, more loading if there are callback methods and no data is being loaded
+         if (from === 0 && this._dataLoadMore.forward) {
+             this._processDataLoad('forward');
+@@ -14861,6 +15075,12 @@ var StoreImp = /** @class */ (function () {
+         var _this = this;
+         var sortFlag = false;
+         var updatePaneIds = [];
++        // Modified by SecretoftheUniverse.com LLC for Art's Charts: an overlay that draws only on the price axis (no
++        // figure of its own on the plot or on the time axis: a value tag) repaints the price axis' overlay canvas
++        // only. Only when a host asks for it (Symbol.for('arts-charts.tickLayers')).
++        var narrow = globalThis[Symbol.for('arts-charts.tickLayers')] === true;
++        var onPlot = [];
++        var onTimeAxis = false;
+         var filterOverlays = this.getOverlaysByFilter(override);
+         filterOverlays.forEach(function (overlay) {
+             overlay.override(override);
+@@ -14872,6 +15092,12 @@ var StoreImp = /** @class */ (function () {
+                 if (!updatePaneIds.includes(overlay.paneId)) {
+                     updatePaneIds.push(overlay.paneId);
+                 }
++                if (isValid(overlay.createPointFigures) || overlay.needDefaultPointFigure) {
++                    onPlot.push(overlay.paneId);
++                }
++                if (isValid(overlay.createXAxisFigures) || overlay.needDefaultXAxisFigure) {
++                    onTimeAxis = true;
++                }
+             }
+         });
+         if (sortFlag) {
+@@ -14879,9 +15105,18 @@ var StoreImp = /** @class */ (function () {
+         }
+         if (updatePaneIds.length > 0) {
+             updatePaneIds.forEach(function (paneId) {
++                if (narrow && !sortFlag && !onPlot.includes(paneId)) {
++                    var pane = _this._chart.getDrawPaneById(paneId);
++                    if (isValid(pane) && paneId !== PaneIdConstants.X_AXIS) {
++                        pane.getYAxisWidgets().forEach(function (widget) { widget.update(1 /* UpdateLevel.Overlay */); });
++                        return;
++                    }
++                }
+                 _this._chart.updatePane(1 /* UpdateLevel.Overlay */, paneId);
+             });
+-            this._chart.updatePane(1 /* UpdateLevel.Overlay */, PaneIdConstants.X_AXIS);
++            if (!narrow || sortFlag || onTimeAxis) {
++                this._chart.updatePane(1 /* UpdateLevel.Overlay */, PaneIdConstants.X_AXIS);
++            }
+             return true;
+         }
+         return false;
+@@ -15177,6 +15412,9 @@ var ChartImp = /** @class */ (function () {
+         if ((_g = options.forceBuildYAxisTick) !== null && _g !== void 0 ? _g : false) {
+             this._layoutUpdateOptions.forceBuildYAxisTick = options.forceBuildYAxisTick;
+         }
++        // Modified by SecretoftheUniverse.com LLC for Art's Charts: whether every layout asked for since the last one
++        // came from a data update (see _layout).
++        this._layoutDataOnly = (this._layoutPending ? this._layoutDataOnly === true : true) && options.dataOnly === true;
+         if (!this._layoutPending) {
+             this._layoutPending = true;
+             Promise.resolve()
+@@ -15423,9 +15661,62 @@ var ChartImp = /** @class */ (function () {
+             buildYAxisTickAndMeasureWidth();
+         }
+         if (update) {
+-            this._xAxisPane.getXAxisComponent().buildTicks(true);
+-            this.updatePane(4 /* UpdateLevel.All */);
++            // Modified by SecretoftheUniverse.com LLC for Art's Charts: a data update that left the view as it was
++            // (a trade in the newest bar: the same bars at the same places, every price scale and every size
++            // unchanged) repaints the plots and the price axes only (the plots only, see below). The time axis and the overlay canvases (the
++            // crosshair, drawn objects) show nothing a bar's values change, and an overlay that does change repaints
++            // through its own update. Only when a host asks for it (Symbol.for('arts-charts.tickLayers')).
++            var viewKey = null;
++            if (globalThis[Symbol.for('arts-charts.tickLayers')] === true) {
++                var viewStore = this._chartStore;
++                var viewList = viewStore.getDataList();
++                var viewRange = viewStore.getVisibleRange();
++                var viewLast = viewList[viewList.length - 1];
++                var viewParts = [viewList.length, isValid(viewLast) ? viewLast.timestamp : '', viewRange.from, viewRange.to, viewRange.realFrom, viewRange.realTo,
++                    viewStore.getBarSpace().bar, viewStore.getOffsetRightDistance(), viewStore.getLastBarRightSideDiffBarCount(), viewStore._totalBarSpace,
++                    this._chartBounding.width, this._chartBounding.height];
++                this._drawPanes.forEach(function (pane) {
++                    var b = pane.getBounding();
++                    var m = pane.getMainWidget().getBounding();
++                    viewParts.push(pane.getId(), b.width, b.height, b.top, m.width, m.height, m.left);
++                    pane.getYAxisComponents().forEach(function (axis) {
++                        var r = axis.getRange();
++                        viewParts.push(axis.id, r.from, r.to, r.realFrom, r.realTo, r.displayFrom, r.displayTo);
++                    });
++                    pane.getYAxisWidgets().forEach(function (widget) {
++                        var wb = widget.getBounding();
++                        viewParts.push(wb.width, wb.height, wb.left);
++                    });
++                });
++                viewKey = viewParts.join('|');
++            }
++            if (viewKey !== null && this._layoutDataOnly === true && viewKey === this._paintedViewKey) {
++                var xAxisPane_1 = this._xAxisPane;
++                // A price axis shows its ticks, which are the scale's (unchanged here), and the library's own
++                // last-price and last-value marks. With those marks off nothing on it changed: only the plot is
++                // repainted.
++                var markStyles = this.getStyles();
++                var lastPrice = markStyles.candle.priceMark;
++                var lastValue = markStyles.indicator.lastValueMark;
++                var axisMarks_1 = (lastPrice.show && lastPrice.last.show && lastPrice.last.text.show) || (lastValue.show && lastValue.text.show);
++                this._drawPanes.forEach(function (pane) {
++                    if (pane !== xAxisPane_1) {
++                        if (axisMarks_1) {
++                            pane.update(0 /* UpdateLevel.Main */);
++                        }
++                        else {
++                            pane.getMainWidget().update(0 /* UpdateLevel.Main */);
++                        }
++                    }
++                });
++            }
++            else {
++                this._xAxisPane.getXAxisComponent().buildTicks(true);
++                this.updatePane(4 /* UpdateLevel.All */);
++            }
++            this._paintedViewKey = viewKey;
+         }
++        this._layoutDataOnly = false;
+         this._layoutUpdateOptions = {
+             sort: false,
+             measureHeight: false,

@@ -9,6 +9,7 @@ import { studySocketUrl } from "../src/lib/chartServer";
 import { bindChartFiles } from "./files";
 import { dates } from "./dates";
 import { createChartStream } from "../src/lib/chartStream";
+import { hostFrame, onUpdate } from "../src/lib/frameLoop";
 import manifest from "./plugin.json";
 import "../src/arts-charts.css";
 import "../../dev/tokens.css";
@@ -100,11 +101,14 @@ export default {
     };
     let theme = model.get("theme")?.mode ?? "dark";
     // core:data:stream: the host's `stream` and `stream-status` events arrive as msg:custom content. Receive-only.
-    const stream = createChartStream();
+    // Folded once a display refresh, and drawn in it (lib/frameLoop.ts).
+    const stream = createChartStream(onUpdate);
     // The params key the host's current socket was opened with: each socket starts with `connecting`.
     let socketKey: string | undefined;
     const onStream = (content?: unknown) => {
       const c = content as { name?: unknown; state?: unknown } | undefined;
+      // BDOBB's host says when its display refreshed (see hostFrame); other hosts send no such event.
+      if (c?.name === "refresh") { hostFrame(); return; }
       if (c?.name === "stream-status" && c.state === "connecting") socketKey = streamedNow;
       stream.receive(content);
     };

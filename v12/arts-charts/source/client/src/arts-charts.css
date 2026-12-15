@@ -4,6 +4,17 @@
    class only the chart code uses. Shared classes (bd-button*, modal*, param-link*, param-badge,
    primary, ...) and the colour tokens (--bg-card, --text, --up, --down, ...) are the host's. */
 
+/* The numbers' face (legend values; the chart's own labels through lib/chart/numFont.ts): Inter, with digits of one
+   width and a slashed zero. The plugin build inlines the file into this stylesheet: the host's frame loads a font
+   from nowhere else. */
+@font-face {
+  font-family: "Arts Inter";
+  src: url("./fonts/inter-latin-wght-normal.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-feature-settings: "tnum", "zero";
+}
+
 :is(.card-export-menu, .row-context-menu, .group-menu) {
   padding: 4px;
   background: var(--bg-panel);
@@ -90,7 +101,7 @@
   min-width: 0;
 }
 .chart-legend-label { color: var(--text-muted); margin-right: 3px; }
-.chart-legend-value { white-space: nowrap; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+.chart-legend-value { white-space: nowrap; font-family: "Arts Inter", ui-monospace, SFMono-Regular, Menlo, monospace; font-variant-numeric: tabular-nums slashed-zero; }
 .chart-legend-num { display: inline-block; min-width: 1ch; }
 .chart-legend-group { align-items: baseline; }
 .chart-legend-sep { color: var(--text-muted); }
@@ -786,9 +797,9 @@
   border-radius: 999px;
   background: var(--bg-card);
   color: var(--text);
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: "Arts Inter", ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: var(--font-size-12);
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: tabular-nums slashed-zero;
 }
 .chart-chip .chart-study-dot { flex: none; width: 14px; height: 3px; border-radius: 2px; }
 /* The Candlestick pill's marker (StudiesStrip's CandleIcon, 2026-10-01): a

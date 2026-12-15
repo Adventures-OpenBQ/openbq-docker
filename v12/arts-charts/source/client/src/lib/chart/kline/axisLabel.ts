@@ -38,7 +38,7 @@ export function stackLabels(centres: readonly number[], h: number, paneHeight: n
   return out;
 }
 
-interface LabelState { id: string; group: string; values: Values; time: number | null; formatter: (value: number) => string; shown: number | null }
+interface LabelState { id: string; group: string; values: Values; time: number | null; formatter: (value: number) => string; shown: number | null; refresh?: () => void }
 const states = new Map<string, LabelState>(); // by overlay id (extendData); klinecharts deep-clones extendData
 const groups = new Map<string, Set<LabelState>>(); // by chart|pane: the labels that stack together
 let nextId = 0;
@@ -84,6 +84,17 @@ export const ART_AXIS_LABEL: OverlayTemplate<string> = {
   },
 };
 
+/**
+ * Reads every tag of a chart again. A tag shows its series' value at the chart's newest bar, and is handed its values
+ * before the chart is handed a new bar: without this the tag of a trade that opens a bar waited for the trade after.
+ */
+export function refreshAxisLabels(chartId: string): void {
+  for (const [group, set] of groups) {
+    if (!group.startsWith(`${chartId}|`)) continue;
+    for (const state of set) state.refresh?.();
+  }
+}
+
 export function registerAxisLabel(): void {
   registerOverlay(ART_AXIS_LABEL);
 }
@@ -114,6 +125,7 @@ export function priceAxisLabel(
     state.shown = v;
     chart.overrideOverlay(v === null ? { id, visible: false } : { id, visible: true, points: [{ value: v }] });
   };
+  state.refresh = refresh;
   return {
     setValues: (values) => { state.values = values; refresh(); },
     setTime: (time) => { state.time = time; refresh(); },

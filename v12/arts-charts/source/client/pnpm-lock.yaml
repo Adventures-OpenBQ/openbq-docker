@@ -6,7 +6,7 @@ settings:
 
 patchedDependencies:
   klinecharts@10.1.1:
-    hash: e0f7048e017eaddb96a34f55e7dedafbbbfff7f55eddbc8a850eb75eefa114d9
+    hash: a7146a73077fcc73d7b7ddbb33fe66a8b8a84b93427ecaf0cbd8483f2d7a9747
     path: patches/klinecharts@10.1.1.patch
 
 importers:
@@ -46,7 +46,7 @@ importers:
         version: 25.0.1
       klinecharts:
         specifier: 10.1.1
-        version: 10.1.1(patch_hash=e0f7048e017eaddb96a34f55e7dedafbbbfff7f55eddbc8a850eb75eefa114d9)
+        version: 10.1.1(patch_hash=a7146a73077fcc73d7b7ddbb33fe66a8b8a84b93427ecaf0cbd8483f2d7a9747)
       react:
         specifier: ^19.0.0
         version: 19.3.1
@@ -2166,7 +2166,7 @@ snapshots:
 
   json5@2.2.3: {}
 
-  klinecharts@10.1.1(patch_hash=e0f7048e017eaddb96a34f55e7dedafbbbfff7f55eddbc8a850eb75eefa114d9): {}
+  klinecharts@10.1.1(patch_hash=a7146a73077fcc73d7b7ddbb33fe66a8b8a84b93427ecaf0cbd8483f2d7a9747): {}
 
   loupe@3.2.1: {}
 

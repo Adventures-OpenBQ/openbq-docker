@@ -25,26 +25,56 @@ export function keptPoints<S extends object, P extends object>(derive: (source: 
   };
 }
 
+/**
+ * A list of points, one per bar, where only the bars that are new since the last call for the same list are looked
+ * up: a live tick hands over the bars it had with the newest replaced, and a `keptPoints` lookup for each of 2,000
+ * unchanged bars, for each series, on each tick was most of what the bars pass cost. The last call is found by the
+ * list's first bar and trusted only as far as the two lists are the same objects in the same places; `look` is
+ * whatever else the points depend on (the theme's colours).
+ */
+function keptList<S extends object, P>(point: (bar: S) => P): (bars: readonly S[], look?: string) => P[] {
+  const calls = new WeakMap<S, { bars: readonly S[]; points: P[]; look: string | undefined }>();
+  return (bars, look) => {
+    if (bars.length === 0) return [];
+    const last = calls.get(bars[0]!);
+    let kept = 0;
+    if (last !== undefined && last.look === look) {
+      const n = Math.min(last.bars.length, bars.length);
+      while (kept < n && bars[kept] === last.bars[kept]) kept++;
+    }
+    const points = kept === 0 ? [] : last!.points.slice(0, kept);
+    for (let i = kept; i < bars.length; i++) points.push(point(bars[i]!));
+    calls.set(bars[0]!, { bars, points, look });
+    return points;
+  };
+}
+
 type VolumePoint = { time: number; value: number; color: string };
 const volumePoints = new WeakMap<Candle, Readonly<VolumePoint>>();
+let volumeUp = "", volumeDown = "";
+const volumeList = keptList((b: Candle): Readonly<VolumePoint> => {
+  const color = b.close >= b.open ? volumeUp : volumeDown;
+  let point = volumePoints.get(b);
+  // The colour comes from the theme, not the bar: a theme change re-derives.
+  if (point?.color !== color) volumePoints.set(b, point = Object.freeze({ time: b.time, value: b.volume, color }));
+  return point;
+});
 export function volumeData(bars: Candle[], up: string, down: string): Readonly<VolumePoint>[] {
-  return bars.map((b) => {
-    const color = b.close >= b.open ? up : down;
-    let point = volumePoints.get(b);
-    // The colour comes from the theme, not the bar: a theme change re-derives.
-    if (point?.color !== color) volumePoints.set(b, point = Object.freeze({ time: b.time, value: b.volume, color }));
-    return point;
-  });
+  volumeUp = up;
+  volumeDown = down;
+  return volumeList(bars, `${up}|${down}`);
 }
 
 const closePoint = keptPoints((b: Candle) => ({ time: b.time, value: b.close }));
+const closeList = keptList(closePoint);
 export function closeData(bars: Candle[]): Readonly<{ time: number; value: number }>[] {
-  return bars.map(closePoint);
+  return closeList(bars);
 }
 
 const ohlcPoint = keptPoints((b: Candle) => ({ time: b.time, open: b.open, high: b.high, low: b.low, close: b.close }));
+const ohlcList = keptList(ohlcPoint);
 export function ohlcData(bars: Candle[]): Readonly<{ time: number; open: number; high: number; low: number; close: number }>[] {
-  return bars.map(ohlcPoint);
+  return ohlcList(bars);
 }
 
 /**

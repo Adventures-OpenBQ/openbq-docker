@@ -23,7 +23,8 @@ function followCrosshair(f: Chart, timestamp: number | undefined, valueAt?: (cha
   const value = valueAt?.(f, timestamp as number) ?? null;
   const y = value === null ? undefined : (f.convertToPixel({ value }, { paneId: ART_PANE_ID }) as { y?: number }).y;
   if (y === undefined || !Number.isFinite(y)) f.executeAction("onCrosshairChange", { x, paneId: CANDLE_PANE_ID });
-  else f.executeAction("onCrosshairChange", { x, y, paneId: ART_PANE_ID });
+  // `value` is not the library's: its patched label reads it instead of reading the pixel row back
+  else f.executeAction("onCrosshairChange", { x, y, value, paneId: ART_PANE_ID } as Crosshair);
 }
 
 // The chart `leaderOf()` names leads; the others follow. Events from any other chart (including a follower's

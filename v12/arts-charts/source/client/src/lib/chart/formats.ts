@@ -10,6 +10,7 @@
  * itself is the CSS's job (tabular-nums on .chart-legend and .chart-status).
  */
 
+import { dateFormat } from "../intlFormat";
 import { getFormatter } from "../format";
 import { clockText, localPartsFn } from "./kline/axisTicks";
 
@@ -81,9 +82,9 @@ const partsByZone = new Map<string, ReturnType<typeof localPartsFn>>();
 
 export function formatClock(time: number, intervalSeconds: number, timeZone?: string): string {
   if (intervalSeconds >= 86400) {
-    return new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" }).format(new Date(time * 1000));
+    return dateFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" }).format(new Date(time * 1000));
   }
-  const zone = timeZone ?? new Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const zone = timeZone ?? dateFormat(undefined).resolvedOptions().timeZone;
   let parts = partsByZone.get(zone);
   if (parts === undefined) partsByZone.set(zone, (parts = localPartsFn(zone)));
   return clockText(parts(time * 1000), intervalSeconds < 60);
@@ -95,7 +96,17 @@ export function formatClock(time: number, intervalSeconds: number, timeZone?: st
  * which is also what the intraday axis shows. Slice 4 hands the exchange's
  * zone in once the calendar resolver knows it.
  */
+// Kept per zone and minute: the status bar asks on every render of a card (a live tick included), and the answer
+// changes twice a year, on the minute.
+const abbreviations = new Map<string, string>();
 export function zoneAbbreviation(timeZone?: string, at: Date = new Date()): string {
-  const parts = new Intl.DateTimeFormat("en-US", { timeZone, timeZoneName: "short" }).formatToParts(at);
-  return parts.find((part) => part.type === "timeZoneName")?.value ?? "";
+  const key = `${timeZone ?? ""}|${Math.floor(+at / 60000)}`;
+  let name = abbreviations.get(key);
+  if (name === undefined) {
+    const parts = dateFormat("en-US", { timeZone, timeZoneName: "short" }).formatToParts(at);
+    name = parts.find((part) => part.type === "timeZoneName")?.value ?? "";
+    if (abbreviations.size > 2000) abbreviations.clear();
+    abbreviations.set(key, name);
+  }
+  return name;
 }

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: BUSL-1.1
 
 import { intervalLabel } from "./intervalLabel";
+import { dateFormat } from "../intlFormat";
 import { parseIntervalSeconds } from "./warmup";
 
 /**
@@ -66,7 +67,7 @@ export function chartSummary({
  * when none). en-CA renders the ISO field order the mockup's summary uses.
  */
 function isoDate(epochSeconds: number, timeZone?: string): string {
-  return new Intl.DateTimeFormat("en-CA", {
+  return dateFormat("en-CA", {
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
