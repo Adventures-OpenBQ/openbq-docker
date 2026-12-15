@@ -100,7 +100,8 @@
   gap: 0 10px;
   min-width: 0;
 }
-.chart-legend-label { color: var(--text-muted); margin-right: 3px; }
+/* A label is read once and its digits never change: one size down, digits at their own width. The value keeps its size. */
+.chart-legend-label { color: var(--text-muted); margin-right: 3px; font-size: var(--font-size-10); font-variant-numeric: normal; }
 .chart-legend-value { white-space: nowrap; font-family: "Arts Inter", ui-monospace, SFMono-Regular, Menlo, monospace; font-variant-numeric: tabular-nums slashed-zero; }
 .chart-legend-num { display: inline-block; min-width: 1ch; }
 .chart-legend-group { align-items: baseline; }
