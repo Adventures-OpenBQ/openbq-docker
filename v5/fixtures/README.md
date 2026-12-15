@@ -10,8 +10,8 @@ also read the optional `extensions.bdobbPresentation` settings for the Statement
 preset. Try **Collapse all**, **Expand all** and **Horizontal lines → Every row**.
 Earlier clients can fold individual sections.
 
-The local demo in BDOBB's `docs/examples/v5-financial-demo/` uses the same
-widget ID and rows. This API supplies them through two files.
+The [synthetic financial demo](https://github.com/Adventures-OpenBQ/bdobb/blob/6317a8df2c17e5361bf924afdb2fcdbcdbdbb677/docs/examples/v5-financial-demo/README.md)
+runs locally with the same widget ID and rows. This API supplies them through two files.
 
 - `widgets.json` lists the widget; the lanes hook (`lanes/openbq_lanes.py`) adds it to `/widgets.json`.
   Its fields are BDOBB's (`name`, `description`, `type: table`, no params), in openbb-api's widget
