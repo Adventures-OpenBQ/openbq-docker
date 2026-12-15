@@ -145,8 +145,14 @@ def is_connection_limit(status_msg: dict) -> bool:
 class MassiveFeedClient:
     """Massive trade WebSocket. The key is held only to build the auth frame."""
 
-    def __init__(self, api_key: str, feed: str, symbols: list[str], owner: bool = False):
+    def __init__(self, api_key: str, feed: str, symbols: list[str], owner: bool = False,
+                 wildcard: bool = False):
         self._api_key = api_key
+        # LIVE_GRID_MASSIVE_WILDCARD: subscribe T.* (every US trade), not one T.<symbol> per watchlist symbol.
+        # shortcut: the client still exists only while the watchlist holds a US symbol, and every trade
+        # takes the per-tick Python path; give the tape its own always-on, batched path if that falls behind.
+        self._wildcard = wildcard
+        self.covers_all = wildcard  # FeedManager: a changed symbol set needs no new client
         # Owner of the key's one socket: a max_connections refusal reconnects (the newest
         # connection wins) instead of stopping the client.
         self._owner = owner
@@ -252,7 +258,8 @@ class MassiveFeedClient:
             self._signed_in_at = _monotonic()
             if self._owner:  # the socket is retaken: end a max_connections refusal (code-less frame)
                 self.message = "{}"
-            ws.send(json.dumps({"action": "subscribe", "params": ",".join(f"T.{to_massive(s)}" for s in self._symbols)}))
+            params = "T.*" if self._wildcard else ",".join(f"T.{to_massive(s)}" for s in self._symbols)
+            ws.send(json.dumps({"action": "subscribe", "params": params}))
         if status in ACK_STATUSES:
             return
         text = str(event.get("message") or f"status {status}")

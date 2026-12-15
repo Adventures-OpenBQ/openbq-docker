@@ -185,6 +185,16 @@ def test_auth_then_subscribe_sequence(fake_socket):
     assert c.running is True
 
 
+def test_wildcard_subscribes_to_every_trade(fake_socket):
+    c = mf.MassiveFeedClient("K", "us", ["AAPL"], wildcard=True)
+    c._on_open(fake_socket)
+    c._on_message(fake_socket, mf.json.dumps([{"ev": "status", "status": "connected"}]))
+    c._on_message(fake_socket, mf.json.dumps([{"ev": "status", "status": "auth_success"}]))
+    assert fake_socket.sent[1] == {"action": "subscribe", "params": "T.*"}
+    c._on_message(fake_socket, mf.json.dumps([{"ev": "T", "sym": "ZZZ", "p": 1.5, "s": 10, "t": 1}]))
+    assert c.data_list == [{"s": "ZZZ", "p": 1.5, "v": 10, "t": 1}]
+
+
 def test_resubscribes_after_transient_close(fake_socket):
     c = mf.MassiveFeedClient("K", "us", ["AAPL"])
     for _ in range(2):  # the server sends `connected` again on every (re)connect

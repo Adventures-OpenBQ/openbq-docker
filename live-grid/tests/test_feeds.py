@@ -36,6 +36,17 @@ class TestSyncFeeds:
         asyncio.run(m._sync_feeds())
         assert len(fake_ws_client_factory.built) == 1
 
+    def test_an_every_symbol_client_is_not_rebuilt_for_a_new_symbol(self, fake_ws_client_factory):
+        m = make_manager(fake_ws_client_factory)
+        m.register("c1", ["AAPL"])
+        asyncio.run(m._sync_feeds())
+        fake_ws_client_factory.built[0].covers_all = True  # Massive T.*
+        m.register("c2", ["PLTR"])
+        asyncio.run(m._sync_feeds())
+        assert len(fake_ws_client_factory.built) == 1
+        fake_ws_client_factory.built[0].stop.assert_not_called()
+        assert m.status()["us"]["symbols"] == ["AAPL", "PLTR"]
+
     def test_union_shrinks_on_unregister(self, fake_ws_client_factory):
         m = make_manager(fake_ws_client_factory)
         m.register("c1", ["AAPL", "MSFT"])
