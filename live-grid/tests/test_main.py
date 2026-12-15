@@ -621,7 +621,7 @@ class _StubMassive:
 
     owners: list = []
 
-    def __init__(self, api_key, feed, symbols, owner=False):
+    def __init__(self, api_key, feed, symbols, owner=False, wildcard=False):
         _StubMassive.built.append((api_key, feed, list(symbols)))
         _StubMassive.owners.append(owner)
         self.running = False

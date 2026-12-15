@@ -236,6 +236,11 @@ class FeedManager:
             want = self._union(feed)
             if want == self._active.get(feed, frozenset()):
                 continue
+            # A client on the vendor's every-symbol subscription (Massive T.*) already carries
+            # any symbol: rebuilding it would drop the whole tape for the reconnect.
+            if want and getattr(self._clients.get(feed), "covers_all", False) is True:
+                self._active[feed] = want
+                continue
             client = self._clients.pop(feed, None)
             if client is not None:
                 # stop() joins reader threads -- do it off the event loop.

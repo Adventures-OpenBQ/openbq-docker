@@ -366,3 +366,16 @@ def test_a_refused_feed_lists_its_symbols_under_refused(tmp_path, monkeypatch):
     manager._active["us"] = frozenset({"MSFT", "BRK-B"})
     manager._refused["us"] = "Symbols limit reached"
     assert client.get("/api/subscriptions").json()["refused"] == ["BRK-B", "MSFT"]
+
+
+def test_under_the_massive_wildcard_us_symbols_cost_no_slot(tmp_path, monkeypatch):
+    """T.* already carries every US trade: only crypto and forex (EODHD) count against the cap."""
+    monkeypatch.setenv("LIVE_GRID_MASSIVE_WILDCARD", "true")
+    monkeypatch.setenv("LIVE_GRID_FEEDS", "us=massive")
+    client = _client(tmp_path, monkeypatch, cap=2)
+    for s in ("AAPL", "MSFT", "TSLA", "BTC-USD", "EURUSD"):
+        assert client.post("/api/subscriptions", json={"symbol": s}).status_code == 201, s
+    assert client.post("/subscribe", json={"symbols": ["PLTR"]}).status_code == 200
+    assert client.post("/api/subscriptions", json={"symbol": "ETH-USD"}).status_code == 507
+    body = client.get("/api/subscriptions").json()
+    assert body["used"] == 2 and "PLTR" in body["leased"]

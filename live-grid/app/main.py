@@ -301,6 +301,7 @@ def create_app(*, api_key: str | None = None, seed_client=None, client_factory=N
     key = api_key if api_key is not None else _api_key()
     # This stack owns the Massive key's one socket: a max_connections refusal reconnects.
     massive_owner = os.getenv("LIVE_GRID_MASSIVE_OWNER", "").strip().lower() in ("1", "true", "yes", "on")
+    massive_wildcard = os.getenv("LIVE_GRID_MASSIVE_WILDCARD", "").strip().lower() in ("1", "true", "yes", "on")
     quote_fanout = quote_fanout if quote_fanout is not None else QuoteFanout()
 
     recorder = None
@@ -378,7 +379,8 @@ def create_app(*, api_key: str | None = None, seed_client=None, client_factory=N
             if feed == "us":
                 from app.massive_feed import MassiveFeedClient
                 # A missing key raises KeyError('MASSIVE_API_KEY') (the name only); FeedManager logs it.
-                return MassiveFeedClient(os.environ["MASSIVE_API_KEY"], feed, symbols, owner=massive_owner)
+                return MassiveFeedClient(os.environ["MASSIVE_API_KEY"], feed, symbols, owner=massive_owner,
+                                         wildcard=massive_wildcard)
             return feeds._build_client(feed_key, feed, symbols)
         manager_kwargs = {"client_factory": _massive_or_eodhd}
     manager = FeedManager(key or "", quotes, recorder=recorder, **manager_kwargs)
@@ -1021,12 +1023,13 @@ def create_app(*, api_key: str | None = None, seed_client=None, client_factory=N
         `used` count past `cap`.
         """
         all_pinned = watchlist.symbols()
-        wanted = set(all_pinned[:max_symbols])
-        if len(all_pinned) > max_symbols:
+        charged = [s for s in all_pinned if s in _charged(all_pinned)]
+        wanted = set(all_pinned) - set(charged[max_symbols:])
+        if len(charged) > max_symbols:
             log.warning(
-                "watchlist has %d symbols but the cap is %d; %d dropped: %s",
-                len(all_pinned), max_symbols, len(all_pinned) - max_symbols,
-                all_pinned[max_symbols:],
+                "watchlist has %d capped symbols but the cap is %d; %d dropped: %s",
+                len(charged), max_symbols, len(charged) - max_symbols,
+                charged[max_symbols:],
             )
         current = {
             conn_id[len("watchlist:"):]
@@ -1049,6 +1052,13 @@ def create_app(*, api_key: str | None = None, seed_client=None, client_factory=N
         """
         return set().union(*(manager._union(feed) for feed in FEEDS))
 
+    def _charged(symbols) -> set[str]:
+        """The symbols that cost a slot of the cap. Under LIVE_GRID_MASSIVE_WILDCARD the one
+        Massive socket already carries every US trade, so a US pin or lease costs no slot."""
+        if massive_wildcard and feed_vendor("us") == "massive":
+            return {s for s in symbols if classify(s) != "us"}
+        return set(symbols)
+
     def _admit(symbols, replacing=None) -> None:
         """Atomic on the app loop: check the actual projected account union.
 
@@ -1058,7 +1068,7 @@ def create_app(*, api_key: str | None = None, seed_client=None, client_factory=N
         """
         current = set().union(*(set(syms) for conn, groups in manager._conns.items()
                                 if conn != replacing for syms in groups.values()))
-        if len(current | set(symbols)) > max_symbols:
+        if len(_charged(current | set(symbols))) > max_symbols:
             raise HTTPException(507, detail=f"cap of {max_symbols} reached for EODHD; remove a symbol first")
 
     def _subscription_payload() -> dict:
@@ -1077,7 +1087,7 @@ def create_app(*, api_key: str | None = None, seed_client=None, client_factory=N
         return {
             "service": "EODHD",
             "cap": max_symbols,
-            "used": len(_subscribed()),
+            "used": len(_charged(_subscribed())),
             "pinned": pinned,
             "leased": leased,
             "groups": groups,
