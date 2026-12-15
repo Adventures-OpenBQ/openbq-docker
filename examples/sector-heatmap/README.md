@@ -32,18 +32,19 @@ exchange-local calendar date. Check each symbol's printed row count, first
 and last dates and skipped nulls. A failed request, duplicate date or symbol
 without usable prices stops the download before CSV creation.
 
-## Build the 2025 heatmap
+## Build the 2016–2025 heatmap
 
 1. Drop the CSV into BDOBB as a local table.
 2. Create a linked SQL table with that source named `prices`. Run
    `examples/sector-heatmap.sql` from the matching BDOBB source tree.
 3. On the SQL result, choose **Create linked chart** and select **Heatmap**.
    Use `Sector` as the category and `Jan` through `Dec` as measures.
-   Enable **Percentage points**.
+   Set **Page** to **Year** and enable **Percentage points**. Click the plot
+   and scroll to change years, or use the slider and year list.
    The SQL already multiplies by 100. A value of 2.5 means a 2.5% gain.
 
 The SQL compares the last available adjusted closes in consecutive months.
-January needs December 2024. Trading holidays, later fund launches and
+Each January needs the preceding December, so January 2016 is blank. Trading holidays, later fund launches and
 provider gaps can leave dates absent. The downloader skips null adjusted
 closes without filling gaps or substituting raw closes. An incomplete month
 can use an earlier price, and a missing month leaves returns without a
