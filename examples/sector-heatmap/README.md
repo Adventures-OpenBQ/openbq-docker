@@ -1,0 +1,52 @@
+<!-- Copyright 2026 SecretoftheUniverse.com LLC. SPDX-License-Identifier: Apache-2.0 -->
+
+# Prepare daily prices for the BDOBB sector heatmap
+
+Start the local [V5 dashboard API with yfinance](../../v3/yfinance/README.md).
+From this directory, run the following with Python 3.11 or later. Replace
+the example origin with your dashboard API's loopback address and port.
+Use a new output filename. No extra Python packages or keys are needed.
+
+```sh
+python3 download_prices.py http://127.0.0.1:6900 prices.csv
+```
+
+The script makes one request per ETF to
+`/api/v1/yfinance/equity/historical` for XLB, XLC, XLE, XLF, XLI, XLK, XLP,
+XLRE, XLU, XLV and XLY. It requests daily bars from January 1, 2016 through
+December 31, 2025 inclusive with `auto_adjust=false` to retain the separate
+adjusted close. The dashboard API contacts the upstream provider. Do not
+include credentials, query strings or an API path in the origin.
+
+The CSV columns are `symbol,date,adjusted_close`, sorted by symbol and
+exchange-local calendar date. Check each symbol's printed row count, first
+and last dates and skipped nulls. A failed request, duplicate date or symbol
+without usable prices stops the download before CSV creation.
+
+## Build the 2025 heatmap
+
+1. Drop the CSV into BDOBB as a local table.
+2. Create a linked SQL table with that source named `prices`. Run
+   `examples/sector-heatmap.sql` from the matching BDOBB source tree.
+3. On the SQL result, choose **Create linked chart** and select **Heatmap**.
+   Use `Sector` as the category and `Jan` through `Dec` as measures.
+   Enable **Percentage points**.
+   The SQL already multiplies by 100. A value of 2.5 means a 2.5% gain.
+
+The SQL compares the last available adjusted closes in consecutive months.
+January needs December 2024. Trading holidays, later fund launches and
+provider gaps can leave dates absent. The downloader skips null adjusted
+closes without filling gaps or substituting raw closes. An incomplete month
+can use an earlier price, and a missing month leaves returns without a
+baseline blank. Check month-end coverage before interpreting the heatmap.
+Provider revisions can change results between downloads.
+
+## Offline checks and data use
+
+Run `python3 -B -m unittest -v` here. Tests use mocked API responses and
+make no live provider requests. They verify the request and CSV format
+without establishing current availability or historical completeness.
+
+The example code is licensed under Apache-2.0. No market data is bundled.
+Check the applicable provider terms and your data permissions before
+downloading, using or sharing prices or derived results.
