@@ -34,6 +34,8 @@ without usable prices stops the download before CSV creation.
 
 ## Build the 2016–2025 heatmap
 
+For an illustrated walkthrough, open **Help → Quick Help** or **Help → Reference Manual** in BDOBB. Search for `DESCRIBE` and select **Linked SQL and DESCRIBE**.
+
 1. Drop the CSV into BDOBB as a local table.
 2. On the price table choose **⋯ → Create linked SQL table**. On the new
    table open **Parameters → Expand editor**. Set the alias to `prices`.
