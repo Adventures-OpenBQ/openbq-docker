@@ -13,8 +13,12 @@ import type { ChartTheme } from "./createChartTheme";
  * beside it. The SVG goes in as a data URI so there is no network fetch and
  * the PNG export stays a clean, same-origin canvas.
  */
+// One per mode: the mark is encoded (several kB) by every render of every card otherwise, a live tick included.
+const markUris = new Map<string, string>();
 export function markDataUri(mode: "light" | "dark"): string {
-  return `data:image/svg+xml;utf8,${encodeURIComponent(paddedMark(mode === "dark" ? darkMark : lightMark))}`;
+  let uri = markUris.get(mode);
+  if (uri === undefined) markUris.set(mode, (uri = `data:image/svg+xml;utf8,${encodeURIComponent(paddedMark(mode === "dark" ? darkMark : lightMark))}`));
+  return uri;
 }
 
 /**

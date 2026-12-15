@@ -137,7 +137,8 @@ function useFeed(url: string | null, readSnapshot?: ArtsChartsHost["readStudySna
   const [panes, setPanes] = useState<StudyPane[]>([]);
   const [note, setNote] = useState<string | null>(null);
 
-  const identity = plotted(url);
+  // Parsed when the url changes, not on every render: a live card renders on every trade.
+  const identity = useMemo(() => plotted(url), [url]);
   useEffect(() => {
     // Left standing across a SYMBOL change until the new url's first frame,
     // the previous symbol's lines stayed on the shared price scale, and

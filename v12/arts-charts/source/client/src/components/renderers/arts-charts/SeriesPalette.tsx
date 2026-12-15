@@ -220,7 +220,7 @@ function defaults(entry: CatalogEntry): Record<string, number | string | boolean
  */
 function defaultsText(entry: CatalogEntry): string {
   const seeded = entry.params.flatMap((p) => (p.default === null ? [] : [argText(p, p.default)]));
-  return seeded.length === 0 ? "" : `(${seeded.join(", ")})`;
+  return seeded.length === 0 ? "" : `(${seeded.join(",")})`;
 }
 
 /**

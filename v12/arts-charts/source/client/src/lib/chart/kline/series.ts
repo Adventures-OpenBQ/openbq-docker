@@ -2,7 +2,10 @@
 // SPDX-License-Identifier: BUSL-1.1
 import { registerIndicator, type Chart, type IndicatorTemplate, type KLineData } from "klinecharts";
 import { heldResult } from "./bars";
+import { spanSource } from "./figureSpan";
 import { ART_PANE_ID, paintCandles, refreshData } from "./candles";
+import { glLayer } from "./glPlot";
+import { cleanDirty, drawHeld, dropHeld, noteDirty, type Dirty } from "./heldPicture";
 
 // Every non-first-candle series on the shared grid: lines (plain, stepped, dots), areas, volume bars, OHLC bars and
 // extra candlesticks, one registered indicator per series in the arts pane, on the axis it names. Grid items carry
@@ -75,6 +78,9 @@ interface State {
   values: Values;
   calc: ReturnType<typeof heldResult<Row>>;
   held: Row[];
+  /** How far back the values changed since the kept picture was made (heldPicture.ts), and the look as its key. */
+  dirty: Dirty;
+  lookKey: string;
 }
 // klinecharts deep-clones extendData, so the indicator carries this key only.
 const states = new Map<string, State>();
@@ -100,6 +106,8 @@ export function stepped(run: readonly [number, number][]): [number, number][] {
   return out;
 }
 
+spanSource(ART_SERIES_NAME, (ask, from, to) => states.get(ask.extendData as string)?.calc.span(ask.result, from, to));
+
 export const ART_SERIES: IndicatorTemplate<Row, unknown, string> = {
   name: ART_SERIES_NAME,
   shortName: "",
@@ -113,16 +121,70 @@ export const ART_SERIES: IndicatorTemplate<Row, unknown, string> = {
     const s = states.get(indicator.extendData);
     if (!s) return true;
     const { from, to } = chart.getVisibleRange();
-    const [lo, hi] = [Math.max(from - 1, 0), Math.min(to + 1, indicator.result.length)];
+    const result = indicator.result;
+    const [lo, hi] = [Math.max(from - 1, 0), Math.min(to + 1, result.length)];
+    const { look } = s;
+    const paint = (c: CanvasRenderingContext2D, a: number, b: number): void => paintSeries(c, chart, s, result, bounding.height, xAxis, yAxis, a, b);
+    // Kept as a picture up to the newest bars (heldPicture.ts): separate bars, and a solid line or area, which is
+    // split at one pixel column. A dash takes its phase from the run's start, so a dashed one is drawn whole.
+    const bars = s.kind === "candle" || s.kind === "ohlc" || s.kind === "volume";
+    if (!bars && look.dash.length > 0) { paint(ctx, lo, hi); return true; }
+    let shade: number | undefined;
+    if (s.kind === "area") {
+      // An area's fill is shaded from its highest point, which both parts of a split drawing must agree on: found
+      // here over every bar on screen. An area with a gap is shaded run by run, and drawn whole.
+      let min = Infinity, max = -Infinity;
+      for (let i = lo; i < hi; i++) {
+        const v = result[i]?.value;
+        if (v === undefined) { min = NaN; break; }
+        if (v < min) min = v;
+        if (v > max) max = v;
+      }
+      if (!(min <= max)) { paint(ctx, lo, hi); return true; }
+      shade = Math.min(yAxis.convertToPixel(min), yAxis.convertToPixel(max));
+    }
+    const drawn = shade === undefined ? paint : (c: CanvasRenderingContext2D, a: number, b: number): void => paintSeries(c, chart, s, result, bounding.height, xAxis, yAxis, a, b, shade);
+    drawHeld({
+      slot: s, ctx, chart, count: result.length, lo, hi, xAt: (i) => xAxis.convertToPixel(i), yAxis,
+      look: `${(s.lookKey ||= `${s.kind}|${JSON.stringify(look)}`)}${shade === undefined ? "" : `|${shade}`}`, dirty: s.dirty, paint: drawn,
+      ...(bars ? {} : { reach: Math.max(look.width / 2, look.width + 1, 2) }),
+    });
+    return true;
+  },
+};
+
+/** Draws bars [lo, hi) of one series. `shade`: where an area's fill starts (its highest point) when the caller draws it in parts. */
+function paintSeries(
+  ctx: CanvasRenderingContext2D, chart: Chart, s: State, result: readonly (Row | undefined)[], height: number,
+  xAxis: { convertToPixel: (i: number) => number }, yAxis: { convertToPixel: (v: number) => number }, lo: number, hi: number,
+  shade?: number,
+): void {
+  {
+    const indicator = { result };
+    const bounding = { height };
     const { look } = s;
     const xAt = (i: number) => xAxis.convertToPixel(i);
     const yAt = (v: number) => yAxis.convertToPixel(v);
     if (s.kind === "candle") {
-      paintCandles(ctx, chart, indicator.result, xAxis, yAxis, look.hollow, look.up, look.down);
-      return true;
+      paintCandles(ctx, chart, indicator.result, xAxis, yAxis, look.hollow, look.up, look.down, { from: lo, to: hi });
+      return;
     }
     if (s.kind === "ohlc") {
       const half = Math.max(chart.getBarSpace().gapBar / 2, 1);
+      const gl = glLayer(ctx);
+      if (gl) {
+        // the same 1px strokes, as rectangles
+        for (let i = lo; i < hi; i++) {
+          const r = indicator.result[i];
+          if (r?.open === undefined || r.high === undefined || r.low === undefined || r.close === undefined) continue;
+          const x = Math.round(xAt(i)) + 0.5, yh = yAt(r.high), yl = yAt(r.low);
+          gl.rect(x - 0.5, Math.min(yh, yl), 1, Math.abs(yl - yh), look.color);
+          gl.rect(x - half, yAt(r.open) - 0.5, half, 1, look.color);
+          gl.rect(x, yAt(r.close) - 0.5, half, 1, look.color);
+        }
+        gl.flush();
+        return;
+      }
       ctx.strokeStyle = look.color;
       ctx.lineWidth = 1;
       ctx.beginPath();
@@ -135,15 +197,17 @@ export const ART_SERIES: IndicatorTemplate<Row, unknown, string> = {
         ctx.moveTo(x, yAt(r.close)); ctx.lineTo(x + half, yAt(r.close));
       }
       ctx.stroke();
-      return true;
+      return;
     }
     if (s.kind === "volume") {
       const base = yAt(0);
       const w = Math.max(chart.getBarSpace().gapBar, 1);
       // Bars a pixel wide share pixel columns when zoomed far out: one bar per column, the tallest (see paintCandles).
       let col = NaN, tall = 0, colour = "";
+      const gl = glLayer(ctx);
       const flush = (): void => {
         if (Number.isNaN(col)) return;
+        if (gl) { gl.rect(col - w / 2, Math.min(tall, base), w, Math.max(Math.abs(base - tall), 1), colour); return; }
         ctx.fillStyle = colour;
         ctx.fillRect(col - w / 2, Math.min(tall, base), w, Math.max(Math.abs(base - tall), 1));
       };
@@ -155,13 +219,17 @@ export const ART_SERIES: IndicatorTemplate<Row, unknown, string> = {
         if (x !== col || Math.abs(base - y) > Math.abs(base - tall)) { if (x !== col) flush(); col = x; tall = y; colour = r.color ?? look.color; }
       }
       flush();
-      return true;
+      gl?.flush();
+      return;
     }
-    // line and area
+    // line and area. On the graphics card (glPlot.ts): solid lines and dots, all runs in one layer, after the 2D
+    // parts (an area's fill, a dashed line) so a line still lies over its own fill.
+    const gl = look.dash.length === 0 || look.points ? glLayer(ctx) : null;
+    const solid = gl !== null && look.dash.length === 0;
     for (const run of runs(indicator.result, lo, hi, xAt, yAt)) {
       const path = look.step ? stepped(run) : run;
       if (s.kind === "area" && path.length > 1) {
-        const top = Math.min(...path.map(([, y]) => y));
+        const top = shade ?? Math.min(...path.map(([, y]) => y));
         const g = ctx.createLinearGradient(0, top, 0, bounding.height);
         g.addColorStop(0, look.fillTop);
         g.addColorStop(1, look.fillBottom);
@@ -173,7 +241,9 @@ export const ART_SERIES: IndicatorTemplate<Row, unknown, string> = {
         ctx.closePath();
         ctx.fill();
       }
-      if (look.line && path.length > 1) {
+      if (solid && look.line && path.length > 1) {
+        for (let k = 1; k < path.length; k++) gl.seg(path[k - 1]![0], path[k - 1]![1], path[k]![0], path[k]![1], look.width, look.color);
+      } else if (look.line && path.length > 1) {
         ctx.strokeStyle = look.color;
         ctx.lineWidth = look.width;
         ctx.lineJoin = "round";
@@ -184,14 +254,15 @@ export const ART_SERIES: IndicatorTemplate<Row, unknown, string> = {
         ctx.setLineDash([]);
       }
       if (look.points || (run.length === 1 && look.line)) {
-        ctx.fillStyle = look.color;
         const r = Math.max(look.width + 1, 2);
+        if (gl) { for (const [x, y] of run) gl.seg(x, y, x, y, r * 2, look.color); continue; }
+        ctx.fillStyle = look.color;
         for (const [x, y] of run) { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); }
       }
     }
-    return true;
-  },
-};
+    gl?.flush();
+  }
+}
 
 export function registerSeries(): void {
   registerIndicator(ART_SERIES);
@@ -199,8 +270,12 @@ export function registerSeries(): void {
 
 export interface SeriesHandle {
   readonly id: string;
-  /** Hand over the per-timestamp (ms) values. State only: the next resetData (setCandleData, refreshSeries) recomputes and repaints. */
-  set: (values: Values) => void;
+  /**
+   * Hand over the per-timestamp (ms) values. State only: the next resetData (setCandleData, refreshSeries) recomputes and repaints.
+   * `since` (ms): these are the values handed over last, changed in place at that time and after -- only those bars
+   * are read again. Without it, or for other values, every bar is.
+   */
+  set: (values: Values, since?: number) => void;
   /** Change the look. State only, like `set`. */
   setLook: (look: Partial<SeriesLook>) => void;
   /** The series' own value at a timestamp (a candle's close), or undefined. */
@@ -214,20 +289,23 @@ export interface SeriesHandle {
 export function addSeries(chart: Chart, kind: SeriesKind, look: Partial<SeriesLook> = {}, yAxisId?: string | null): SeriesHandle {
   const id = `art_series_${++nextId}`;
   const held: Row[] = [];
-  const state: State = { kind, look: { ...DEFAULT_LOOK, ...look }, values: new Map(), held, calc: undefined as never };
+  const state: State = { kind, look: { ...DEFAULT_LOOK, ...look }, values: new Map(), held, calc: undefined as never, dirty: cleanDirty(), lookKey: "" };
   state.calc = heldResult<Row>((bar, _i, row) => rowOf(kind, state.values.get(bar.timestamp), row), { held });
   states.set(id, state);
   chart.createIndicator({ id, name: ART_SERIES_NAME, paneId: ART_PANE_ID, extendData: id, ...(yAxisId ? { yAxisId } : {}) }, true);
   return {
     id,
-    set: (values) => { state.values = values; state.calc.reset(); },
-    setLook: (next) => { Object.assign(state.look, next); },
+    set: (values, since) => {
+      if (since !== undefined && state.values === values) { state.calc.since(since); noteDirty(state.dirty, since); }
+      else { state.values = values; state.calc.reset(); noteDirty(state.dirty); }
+    },
+    setLook: (next) => { Object.assign(state.look, next); state.lookKey = ""; },
     valueAt: (timestamp) => {
       const p = state.values.get(timestamp);
       return p === undefined ? undefined : p.value ?? p.close;
     },
     include: (lo, hi) => { chart.overrideIndicator({ id, name: ART_SERIES_NAME, paneId: ART_PANE_ID, minValue: lo, maxValue: hi } as never); },
-    detach: () => { states.delete(id); chart.removeIndicator({ id, name: ART_SERIES_NAME, paneId: ART_PANE_ID }); },
+    detach: () => { states.delete(id); dropHeld(state); chart.removeIndicator({ id, name: ART_SERIES_NAME, paneId: ART_PANE_ID }); },
   };
 }
 

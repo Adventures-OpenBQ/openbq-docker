@@ -5,6 +5,12 @@
 export { dispose as disposeKline, init as initKline } from "klinecharts";
 export type { Chart, DeepPartial, Styles, YAxis } from "klinecharts";
 export { registerArtsKline } from "./register";
+export { registerKeptCanvas } from "./keptCanvas";
+export { glPlotReady, registerGlPlot } from "./glPlot";
+export { registerFigureSpan, resetFigureSpan } from "./figureSpan";
+export { setCrosshairText } from "./crosshairText";
+export { registerHeldPicture, resetHeldPicture, setHeldCheck, setHeldOnAdd } from "./heldPicture";
+export { registerTickLayers, resetTickLayers } from "./tickLayers";
 export { ART_PANE_ID, ART_CANDLES_NAME, CANDLE_PANE_ID, collapseBuiltInPrice, releaseCandleData, seatView, setCandleData, setCandleColors, setCandleStyle, viewOffset, type CandleColors, type CandleStyle, type Ohlc } from "./candles";
 export { applyScale, percentBaseFrom, releaseScaleSource, scaleAxisName, type ScaleMode, type ValueAt } from "./scales";
 export { exportPanelImage, withExportDpr } from "./export";

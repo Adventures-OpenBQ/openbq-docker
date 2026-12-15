@@ -270,6 +270,14 @@ export function normalizeExpression(
   return color ? `${head} ${color.toLowerCase()}` : head;
 }
 
+/**
+ * A series' name as the card shows it: no space after a comma ("BBANDS(20,2.0)"). Display only -- `expr`, the
+ * identity a saved chart, a favourite and the server match on, keeps its spaces.
+ */
+export function shownLabel(label: string): string {
+  return label.replace(/,\s+/g, ",");
+}
+
 /** The chip's text: the expression without its colour. */
 export function expressionLabel(instance: StudyInstance): string {
   return instance.expr.replace(/\s#[0-9a-f]{6}$/i, "");

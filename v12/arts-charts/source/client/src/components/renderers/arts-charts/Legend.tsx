@@ -1,7 +1,7 @@
 // Copyright 2026 SecretoftheUniverse.com LLC. Licensed under the Business Source License 1.1.
 // SPDX-License-Identifier: BUSL-1.1
 
-import { Fragment, useEffect, useRef, useState, type MutableRefObject } from "react";
+import { Fragment, useEffect, useRef, useState, type MutableRefObject, memo } from "react";
 import type { Candle } from "../../../hooks/useTickCache";
 import { formatClock, formatDelta, formatPrice, formatVolume } from "../../../lib/chart/formats";
 
@@ -42,7 +42,7 @@ const OHLC = ["open", "high", "low", "close"] as const;
  * `decimals` travels with the values because the renderer knows the visible
  * price range and the legend does not.
  */
-export function Legend({
+function LegendRows({
   interval, intervalSeconds, sink, timeZone, studyValues = true,
 }: {
   interval: string;
@@ -73,7 +73,7 @@ export function Legend({
    * lines its content needs. The content used to vanish entirely between bars:
    * off a bar the sink sends `bar: null` and an empty `studies`, so the row
    * collapsed to the single interval span, and over a bar it grew back to
-   * O/H/L/C + delta + Vol + every study. One line became two and back on every
+   * O/H/L/C + delta + V + every study. One line became two and back on every
    * crosshair move, and `.chart-top` is a grid whose row height follows this
    * content -- so the plot underneath was shoved up and down. That is the
    * jitter.
@@ -170,8 +170,8 @@ export function Legend({
           </span>
         ))}
         <span className="chart-legend-value chart-delta" data-direction={delta === null ? "flat" : delta.direction} style={slotWidth("delta", deltaText)}>{deltaText}</span>
-        <span className="chart-legend-value chart-legend-volume" style={slotWidth("volume", `Vol ${volume}`)}>
-          <span className="chart-legend-label">Vol</span>{" "}
+        <span className="chart-legend-value chart-legend-volume" style={slotWidth("volume", `V ${volume}`)}>
+          <span className="chart-legend-label">V</span>{" "}
           {volume}
         </span>
       </div>
@@ -215,3 +215,6 @@ export function Legend({
     </div>
   );
 }
+
+/** Renders when its own values or props change, not each time the card does (every trade, on a live card). */
+export const Legend = memo(LegendRows);

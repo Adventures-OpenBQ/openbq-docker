@@ -5,13 +5,15 @@ import type { ChartTokens } from "../createChartTheme";
 
 // Every colour is a token (createChartTheme.ts is the one file that names a colour; this one maps token to role).
 /** KLineChart styles for the tokens. No built-in watermark (the app paints its own) and no candle.bar colours: collapseBuiltInPrice keeps the built-in bars transparent; the --up/--down tokens feed ART_CANDLES. */
-export function klineStyles(tokens: ChartTokens): DeepPartial<Styles> {
+export function klineStyles(tokens: ChartTokens, family?: string): DeepPartial<Styles> {
   const line = tokens["--line-soft"];
   const text = tokens["--text-muted"];
   const border = tokens["--border"];
   const gridLine = { color: line };
-  const crossDir = { line: { color: text }, text: { color: text, backgroundColor: border, borderColor: border } };
-  const axisStyle = { axisLine: { color: border }, tickLine: { color: border }, tickText: { color: text } };
+  // `family` (lib/chart/numFont.ts) is given only once that face can be drawn; without it the library's own stands.
+  const face = family === undefined ? {} : { family };
+  const crossDir = { line: { color: text }, text: { color: text, backgroundColor: border, borderColor: border, ...face } };
+  const axisStyle = { axisLine: { color: border }, tickLine: { color: border }, tickText: { color: text, ...face } };
   return {
     grid: { horizontal: gridLine, vertical: gridLine },
     crosshair: { horizontal: crossDir, vertical: crossDir },

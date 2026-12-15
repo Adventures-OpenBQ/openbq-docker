@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { moveBefore } from "../../../lib/dragDrop";
 import { seriesLabel } from "../../../lib/chart/series";
+import { shownLabel } from "../../../lib/chart/studyExpression";
 import type { Series } from "../../../lib/types";
 
 /**
@@ -138,7 +139,7 @@ export function StudiesStrip({
     <div className="chart-studies" role="list" aria-label="Series">
       <span className="chart-studies-label">Series</span>
       {shown.map((s) => {
-        const label = labels[s.id] ?? seriesLabel(s);
+        const label = shownLabel(labels[s.id] ?? seriesLabel(s));
         const actual = served[s.expr];
         const note = notes[s.id];
         return (

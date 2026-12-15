@@ -1,7 +1,11 @@
 // Copyright 2026 SecretoftheUniverse.com LLC. Licensed under the Business Source License 1.1.
 // SPDX-License-Identifier: BUSL-1.1
 import { registerIndicator, type Chart, type IndicatorTemplate, type KLineData } from "klinecharts";
+import { refreshAxisLabels } from "./axisLabel";
 import { heldResult, ownArray } from "./bars";
+import { spanSource } from "./figureSpan";
+import { glLayer } from "./glPlot";
+import { cleanDirty, drawHeld, dropHeld, noteDirty, type Dirty } from "./heldPicture";
 
 // Grid items carry a timestamp only; KLineChart's built-in price series is collapsed and unused.
 // Candles are drawn by ART_CANDLES in its own pane (a price-less item gives the built-in pane no scale).
@@ -13,7 +17,11 @@ export interface Ohlc { open: number; high: number; low: number; close: number }
 type Row = Partial<Ohlc>;
 // Per-chart state. ohlcByTime is owned by the renderer; held is ours. klinecharts deep-clones
 // extendData (a Map becomes {}), so the indicator carries only the chart id and state lives here.
-export interface CandleHold { ohlcByTime: Map<number, Ohlc>; held: Row[] }
+export interface CandleHold {
+  ohlcByTime: Map<number, Ohlc>; held: Row[]; dirty?: Dirty;
+  /** The map was empty when it was last read whole: handed over empty again, nothing has changed. */
+  empty?: boolean;
+}
 export const candleHolds = new Map<string, CandleHold>();
 
 export type CandleStyle = "filled" | "hollow";
@@ -37,6 +45,11 @@ export interface CandleColors { up: string; down: string }
 // Per chart; absent means the UP/DOWN defaults.
 const candleColorsByChart = new Map<string, CandleColors>();
 
+spanSource(ART_CANDLES_NAME, (ask, from, to) => {
+  const hold = candleHolds.get(ask.extendData as string);
+  return hold && heldCalcs.get(hold)?.span(ask.result, from, to);
+});
+
 export const ART_CANDLES: IndicatorTemplate<Row, unknown, string> = {
   name: ART_CANDLES_NAME,
   shortName: "",
@@ -55,7 +68,15 @@ export const ART_CANDLES: IndicatorTemplate<Row, unknown, string> = {
   },
   draw: ({ ctx, chart, indicator, xAxis, yAxis }) => {
     const colors = candleColorsByChart.get(indicator.extendData);
-    paintCandles(ctx, chart, indicator.result, xAxis, yAxis, candleStyles.get(indicator.extendData) === "hollow", colors?.up ?? UP, colors?.down ?? DOWN);
+    const hollow = candleStyles.get(indicator.extendData) === "hollow", up = colors?.up ?? UP, down = colors?.down ?? DOWN;
+    const hold = candleHolds.get(indicator.extendData);
+    if (!hold || hold.ohlcByTime.size === 0) return true; // a chart whose candlestick is elsewhere: nothing to draw
+    const { from, to } = chart.getVisibleRange();
+    drawHeld({
+      slot: hold, ctx, chart, count: indicator.result.length, lo: Math.max(from, 0), hi: Math.min(to, indicator.result.length),
+      xAt: (i) => xAxis.convertToPixel(i), yAxis, look: `candles|${hollow}|${up}|${down}`, dirty: (hold.dirty ??= cleanDirty()),
+      paint: (c, lo, hi) => paintCandles(c, chart, indicator.result, xAxis, yAxis, hollow, up, down, { from: lo, to: hi }),
+    });
     return true;
   },
 };
@@ -64,18 +85,24 @@ export const ART_CANDLES: IndicatorTemplate<Row, unknown, string> = {
 export function paintCandles(
   ctx: CanvasRenderingContext2D, chart: Chart, result: ReadonlyArray<Row | undefined>,
   xAxis: { convertToPixel: (i: number) => number }, yAxis: { convertToPixel: (v: number) => number },
-  hollow: boolean, upColor: string, downColor: string,
+  hollow: boolean, upColor: string, downColor: string, range?: { from: number; to: number },
 ): void {
-  const { from, to } = chart.getVisibleRange();
+  const { from, to } = range ?? chart.getVisibleRange();
   const half = Math.max(chart.getBarSpace().gapBar / 2, 0.5);
+  // The same rectangles either way: as rows for the graphics card where that drawing is on (glPlot.ts), else as 2D
+  // calls, with the fill colour set only when it changes.
+  const gl = glLayer(ctx);
+  let style = "";
   if (half <= 0.5) {
     // Bodies no wider than a wick (zoomed far out): one high-to-low column per pixel, coloured by the column's first
     // open against its last close. A rectangle call per wick and body of every bar (48,000 a frame on eight
     // 2,000-bar charts) cost the browser more to take in than a frame allows.
     let col = NaN, top = 0, bottom = 0, open = 0, close = 0;
-    const flush = (): void => {
+    const put = (): void => {
       if (Number.isNaN(col)) return;
-      ctx.fillStyle = close >= open ? upColor : downColor;
+      const color = close >= open ? upColor : downColor;
+      if (gl) { gl.rect(col - 0.5, top, 1, Math.max(bottom - top, 1), color); return; }
+      if (color !== style) ctx.fillStyle = style = color;
       ctx.fillRect(col - 0.5, top, 1, Math.max(bottom - top, 1));
     };
     for (let i = Math.max(from, 0); i < to; i++) {
@@ -83,25 +110,37 @@ export function paintCandles(
       if (r?.open === undefined || r.high === undefined || r.low === undefined || r.close === undefined) continue; // gap
       const x = Math.round(xAxis.convertToPixel(i));
       const yh = yAxis.convertToPixel(r.high), yl = yAxis.convertToPixel(r.low);
-      if (x !== col) { flush(); col = x; top = yh; bottom = yl; open = r.open; }
+      if (x !== col) { put(); col = x; top = yh; bottom = yl; open = r.open; }
       else { top = Math.min(top, yh); bottom = Math.max(bottom, yl); }
       close = r.close;
     }
-    flush();
+    put();
+    gl?.flush();
     return;
   }
   for (let i = Math.max(from, 0); i < to; i++) {
     const r = result[i];
     if (r?.open === undefined || r.high === undefined || r.low === undefined || r.close === undefined) continue; // gap
     const x = xAxis.convertToPixel(i);
-    const [yo, yh, yl, yc] = [r.open, r.high, r.low, r.close].map((v) => yAxis.convertToPixel(v)) as [number, number, number, number];
+    const yo = yAxis.convertToPixel(r.open), yh = yAxis.convertToPixel(r.high), yl = yAxis.convertToPixel(r.low), yc = yAxis.convertToPixel(r.close);
     const up = r.close >= r.open;
-    ctx.fillStyle = ctx.strokeStyle = up ? upColor : downColor;
+    const color = up ? upColor : downColor;
+    const bx = x - half, by = Math.min(yo, yc), bw = half * 2, bh = Math.max(Math.abs(yc - yo), 1);
+    if (gl) {
+      gl.rect(x - 0.5, yh, 1, Math.max(yl - yh, 1), color);
+      if (up && hollow) {
+        // a 1px stroke centred on the body's edge
+        gl.rect(bx - 0.5, by - 0.5, bw + 1, 1, color); gl.rect(bx - 0.5, by + bh - 0.5, bw + 1, 1, color);
+        gl.rect(bx - 0.5, by + 0.5, 1, bh - 1, color); gl.rect(bx + bw - 0.5, by + 0.5, 1, bh - 1, color);
+      } else gl.rect(bx, by, bw, bh, color);
+      continue;
+    }
+    if (color !== style) ctx.fillStyle = ctx.strokeStyle = style = color;
     ctx.fillRect(x - 0.5, yh, 1, Math.max(yl - yh, 1));
-    const body: [number, number, number, number] = [x - half, Math.min(yo, yc), half * 2, Math.max(Math.abs(yc - yo), 1)];
-    if (up && hollow) ctx.strokeRect(...body);
-    else ctx.fillRect(...body);
+    if (up && hollow) ctx.strokeRect(bx, by, bw, bh);
+    else ctx.fillRect(bx, by, bw, bh);
   }
+  gl?.flush();
 }
 
 export function registerCandles(): void {
@@ -213,21 +252,30 @@ export function memoDateParts(chart: Chart): void {
 }
 
 // Loads the shared spine grid (timestamp-only items, own array per chart) and the renderer's OHLC map.
-export function setCandleData(chart: Chart, ohlcByTime: Map<number, Ohlc>, grid: ReadonlyArray<{ timestamp: number }>): void {
+// `since` (ms): the map is the one handed over last, changed in place at that time and after, so only those bars are
+// read again; without it every bar is.
+export function setCandleData(chart: Chart, ohlcByTime: Map<number, Ohlc>, grid: ReadonlyArray<{ timestamp: number }>, since?: number): void {
   memoDateParts(chart);
   let hold = candleHolds.get(chart.id);
-  if (!hold) candleHolds.set(chart.id, (hold = { ohlcByTime, held: [] }));
+  if (!hold) candleHolds.set(chart.id, (hold = { ohlcByTime, held: [], empty: ohlcByTime.size === 0 }));
+  // A chart with no candlestick of its own is handed the same empty map on every trade: its rows are already empty.
+  else if (hold.empty && hold.ohlcByTime === ohlcByTime && ohlcByTime.size === 0) { /* nothing changed */ }
+  else if (since !== undefined && hold.ohlcByTime === ohlcByTime) { heldCalcs.get(hold)?.since(since); noteDirty((hold.dirty ??= cleanDirty()), since); hold.empty = false; }
   else {
     hold.ohlcByTime = ohlcByTime; // also when it is the same Map after an in-place change
     heldCalcs.get(hold)?.reset();
+    noteDirty((hold.dirty ??= cleanDirty()));
+    hold.empty = ohlcByTime.size === 0;
   }
   // A live tick goes through the library's own update (one recompute and repaint): reloading on every tick cost two
   // or more frames a batch (docs/v12/live-rendering-performance.md). Each update recomputes every indicator.
   const feed = liveFeeds.get(chart.id);
   const same = feed?.push ? tickFrom(feed.bars, grid) : -1;
   if (feed?.push && same >= 0) {
+    const had = feed.bars.length;
     feed.bars = grid;
     for (let i = same; i < grid.length; i++) feed.push(grid[i] as KLineData);
+    if (grid.length !== had) refreshAxisLabels(chart.id); // a new bar: the tags were read against the bars before it
     return;
   }
   holdView(chart); // setDataLoader below reloads, and a reload re-seats the view
@@ -263,6 +311,8 @@ export function setCandleColors(chart: Chart, colors: CandleColors): void {
 export function releaseCandleData(chart: Chart): void {
   candleColorsByChart.delete(chart.id);
   candleStyles.delete(chart.id);
+  const hold = candleHolds.get(chart.id);
+  if (hold) dropHeld(hold);
   candleHolds.delete(chart.id);
   liveFeeds.delete(chart.id);
 }

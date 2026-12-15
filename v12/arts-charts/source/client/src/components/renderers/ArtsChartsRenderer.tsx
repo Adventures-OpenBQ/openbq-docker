@@ -6,7 +6,7 @@ import type { Stamp } from "../../lib/chartDocument";
 import {
   ART_CANDLES_NAME, ART_PANE_ID, DEFAULT_SHADE_OPACITY, addSeries as addPaneSeries, addTimeBounds, attachBandFill, attachTimeAxis,
   drawExisting, guideLines, klineStyles, priceAxisLabel, refreshSeries, seatView, setCandleColors, setCandleData,
-  setCandleStyle, setDateWindow, viewOffset,
+  setCandleStyle, setCrosshairText, setDateWindow, viewOffset,
   type Chart, type DrawingColors, type Ohlc, type OverlayHandle, type SeriesHandle, type SeriesKind, type SeriesLook, type SeriesPoint,
   type YAxis,
 } from "../../lib/chart/kline";
@@ -20,6 +20,7 @@ import { useTaRegistry } from "../../hooks/useTaRegistry";
 import { useChartDocument } from "../../hooks/useChartDocument";
 import { useWatches } from "../../hooks/useWatches";
 import { type FillPattern, isFillPattern, penDash } from "../../lib/chart/pen";
+import { NUM_FONT_STACK, numFontReady } from "../../lib/chart/numFont";
 import { useResolvedTheme } from "../../hooks/useResolvedTheme";
 import { buildWidgetWsUrl, fetchWidgetPath } from "../../lib/dataClient";
 import { distanceTo, gannSlopes, slopeBetween } from "../../lib/chartDrawings";
@@ -56,6 +57,10 @@ import { awaitRetry, backendAnswered } from "../../lib/sharedRetry";
 import { chartSummary } from "../../lib/chart/summary";
 import { buildChartSpec, parseChartSpec, specJson } from "../../lib/chart/chartSpec";
 import { DEFAULT_PANELS_TEXT, edgeMargins, encodePanels, parsePanels, scaleOrder } from "../../lib/chart/panels";
+import { dateFormat } from "../../lib/intlFormat";
+import { atTime, indexAtTime } from "../../lib/chart/atTime";
+import { keptValues } from "../../lib/chart/keptValues";
+import { sameOrNext, spineOf, unionTimes } from "../../lib/chart/spine";
 import { barDay, chipBars, closeData, ohlcData, performanceData, snapToBars, volumeData } from "../../lib/chart/derived";
 import {
   GROUP_PREFIX, MAX_LIST, SERIES_TYPE_LABELS, bareStudyExpr, indicatorsFromSeries, migrateChart, parseSymbolList, pricePanel,
@@ -66,7 +71,7 @@ import { sendRaw } from "../../lib/chart/wireAnchor";
 // The card's `start`/`end` as instants, read exactly as the wire reads them
 // for `S`/`E` in any other widget parameter -- one parser, one answer.
 import { paramInstant } from "../../lib/params";
-import { argText, expressionLabel, isBusinessDays, type CatalogEntry } from "../../lib/chart/studyExpression";
+import { argText, expressionLabel, isBusinessDays, shownLabel, type CatalogEntry } from "../../lib/chart/studyExpression";
 import { anchorResolver, exchangeFor, type AssetClass } from "../../lib/chart/exchangeFor";
 import { sessionBars } from "../../lib/chart/sessionFilter";
 import { liveCandles, liveNote, reachNote, streamOnGrid, volumeNote } from "../../lib/chart/liveBars";
@@ -148,35 +153,56 @@ type PriceRef = {
   data: readonly { time: number; high?: number; low?: number; value?: number }[];
 };
 /** A series' values on the shared grid, in the library's own time (ms). */
-type Values = { points: Map<number, SeriesPoint>; nums: Map<number, number> };
+type Values = {
+  points: Map<number, SeriesPoint>; nums: Map<number, number>;
+  /** Set when these are the maps handed over last, written in place at this time (ms) and after (see keptValues). */
+  since?: number;
+};
 const NO_OHLC = new Map<number, Ohlc>();
 /** A volume on a side where log is applied: no bars, no part in the axis range, no tag (owner's ruling after review A5). */
 const HIDDEN: Values = { points: new Map(), nums: new Map() };
 const ms = (time: number): number => time * 1000;
 
-/** `{time, value}` points (unix seconds) as a series' values. A point may carry a bar colour (volume). */
-function valuesOf(data: readonly { time: number; value: number; color?: string }[]): Values {
-  const points = new Map<number, SeriesPoint>();
-  const nums = new Map<number, number>();
-  for (const d of data) {
-    points.set(ms(d.time), d.color === undefined ? { value: d.value } : { value: d.value, color: d.color });
-    nums.set(ms(d.time), d.value);
-  }
-  return { points, nums };
+type ValuePoint = { time: number; value: number; color?: string };
+type OhlcPoint = { time: number; open: number; high: number; low: number; close: number };
+type OhlcValues = Values & { ohlc: Map<number, Ohlc> };
+
+function writeValue(values: Values, d: ValuePoint): void {
+  values.points.set(ms(d.time), d.color === undefined ? { value: d.value } : { value: d.value, color: d.color });
+  values.nums.set(ms(d.time), d.value);
 }
 
-/** OHLC points as a series' values; the close is its axis value. */
-function ohlcValuesOf(data: readonly { time: number; open: number; high: number; low: number; close: number }[]): Values & { ohlc: Map<number, Ohlc> } {
-  const points = new Map<number, SeriesPoint>();
-  const nums = new Map<number, number>();
-  const ohlc = new Map<number, Ohlc>();
-  for (const d of data) {
-    const row = { open: d.open, high: d.high, low: d.low, close: d.close };
-    points.set(ms(d.time), row);
-    ohlc.set(ms(d.time), row);
-    nums.set(ms(d.time), d.close);
-  }
-  return { points, nums, ohlc };
+function writeOhlc(values: OhlcValues, d: OhlcPoint): void {
+  const row = { open: d.open, high: d.high, low: d.low, close: d.close };
+  values.points.set(ms(d.time), row);
+  values.ohlc.set(ms(d.time), row);
+  values.nums.set(ms(d.time), d.close);
+}
+
+/** `{time, value}` points (unix seconds) as a series' values. A point may carry a bar colour (volume). */
+function valuesOf(data: readonly ValuePoint[]): Values {
+  const values: Values = { points: new Map(), nums: new Map() };
+  for (const d of data) writeValue(values, d);
+  return values;
+}
+
+/**
+ * A bar series' values held from pass to pass, so a live tick writes its newest bars into the maps the chart already
+ * has instead of building every map again (keptValues). One keeper per series and shape; the close is an OHLC
+ * series' axis value.
+ */
+type Keeper = { shape: "value" | "ohlc"; next: (data: readonly never[]) => { values: Values; since: number | undefined } };
+function keeperOf(shape: "value" | "ohlc"): Keeper {
+  const next = shape === "ohlc"
+    ? keptValues<OhlcPoint, OhlcValues>(
+      () => ({ points: new Map(), nums: new Map(), ohlc: new Map() }), writeOhlc,
+      (v, time) => { v.points.delete(ms(time)); v.nums.delete(ms(time)); v.ohlc.delete(ms(time)); },
+    )
+    : keptValues<ValuePoint, Values>(
+      () => ({ points: new Map(), nums: new Map() }), writeValue,
+      (v, time) => { v.points.delete(ms(time)); v.nums.delete(ms(time)); },
+    );
+  return { shape, next: next as Keeper["next"] };
 }
 
 /** The layout a card with no `panels` parameter (and no readable one) draws in. */
@@ -797,7 +823,13 @@ function ChartCard({
   // Exactly one plane is ever connected. `url: null` keeps the tick socket
   // idle in EODHD mode rather than streaming kdb's bars under EODHD's
   // indicators -- the single-source ruling's whole point.
-  const tick = useTickCache({ url: httpBars ? null : tickUrl, symbol, intervalSeconds, anchors, relay: relayUrl !== null });
+  /**
+   * A trade that only moves the newest bar is drawn without a render: the tick cache offers the bars here, and the
+   * bar pass below (the same one a render runs) is called with them. Null while the card's bars are not the tick
+   * cache's own list, which is when the pass could not be given them as they are.
+   */
+  const drawTick = useRef<((candles: Candle[]) => boolean) | null>(null);
+  const tick = useTickCache({ url: httpBars ? null : tickUrl, symbol, intervalSeconds, anchors, relay: relayUrl !== null, onTick: drawTick });
   // The window EODHD is asked for: the card's own start/end when it set
   // them, else five days (intraday) or a year -- a range is a zoom and only
   // moves the START earlier when it reaches back past that (barsWindow). Both
@@ -843,6 +875,13 @@ function ChartCard({
   // Chosen once, at first draw: a card never switches between stream and polling mid-life.
   const [stream] = useState(() => (capabilities?.includes("core:data:stream") ? getHost().chartStream : undefined) ?? IDLE_STREAM);
   const streamView = useSyncExternalStore(stream.subscribe, stream.read);
+  // The stream's newest bar drawn ahead of this card's render, as the tick cache's is (drawTick): set by the price pass.
+  const drawStream = useRef<((candles: Candle[]) => boolean) | null>(null);
+  useEffect(() => {
+    if (stream === IDLE_STREAM) return;
+    stream.drawWith((candles) => drawStream.current?.(candles) ?? false);
+    return () => stream.drawWith(null);
+  }, [stream]);
   // The host opens the stream with the card's own params and no window: it serves this chart's
   // candles only while the chart shows list:1 at the card's interval over the default window.
   // An intraday width off the half-hour grid (1h) is on bars, open- or clock-anchored, the epoch-bucketed stream does not draw: it polls.
@@ -1072,7 +1111,14 @@ function ChartCard({
   }, [theme, chartEpoch]);
   const t = useMemo(() => chartTheme(tokens, theme), [tokens, theme]);
   // The library's own colours and fonts for the same tokens: PanelHost carries a change onto the live charts.
-  const styles = useMemo(() => klineStyles(tokens), [tokens]);
+  // The chart's own labels take the numbers' face once it can be drawn: canvas text would otherwise fall back for good.
+  const [numFont, setNumFont] = useState(false);
+  useEffect(() => {
+    let on = true;
+    void numFontReady().then((ready) => { if (on && ready) setNumFont(true); });
+    return () => { on = false; };
+  }, []);
+  const styles = useMemo(() => klineStyles(tokens, numFont ? NUM_FONT_STACK : undefined), [tokens, numFont]);
   // The colour a series gets when neither the user nor the registry named
   // one: the adapter's `drawings.study`.
   const studyFallback = t.drawings.study;
@@ -1616,8 +1662,15 @@ function ChartCard({
    * every panel ends up with exactly this set, because a panel's own series
    * times are always a subset of it.
    */
+  // Every socket's lines and every overlay's bars (spec 2026-11-13 cross-symbol §5, X8): a time
+  // list:2 has and list:1 lacks is on every panel too, clamped like the rest. Apart from the candles, so a live tick
+  // (new candles, the same studies) does not walk every study point again.
+  const otherTimes = useMemo(
+    () => unionTimes([...panes.flatMap((pane) => pane.series.map((line) => line.data)), ...extraBars.values()]),
+    [panes, extraBars],
+  );
+  const spineHeld = useRef<number[]>([]);
   const spineTimes = useMemo(() => {
-    const times = new Set<number>(candles.map((c) => c.time));
     /**
      * CLAMPED to the card's own bars (owner, 2026-09-27: "why does the x axis
      * jump", "redraw still not fixed").
@@ -1642,18 +1695,9 @@ function ChartCard({
      * clamp to and the union stands, which is the empty-chart case the seed
      * effect already handles.
      */
-    const first = candles[0]?.time;
-    const last = candles.at(-1)?.time;
-    const add = (time: number) => {
-      if (first !== undefined && last !== undefined && (time < first || time > last)) return;
-      times.add(time);
-    };
-    // Every socket's lines and every overlay's bars (spec 2026-11-13 cross-symbol §5, X8): a time
-    // list:2 has and list:1 lacks is on every panel too, clamped like the rest.
-    for (const pane of panes) for (const line of pane.series) for (const point of line.data) add(point.time);
-    for (const bars of extraBars.values()) for (const bar of bars) add(bar.time);
-    return [...times].sort((a, b) => a - b);
-  }, [candles, panes, extraBars]);
+    // The same list as before when no time changed (a tick inside the newest bar), so what hangs off it is not redone.
+    return spineHeld.current = sameOrNext(spineHeld.current, spineOf(candles, otherTimes));
+  }, [candles, otherTimes]);
   // What the socket ACTUALLY served each instance from, keyed by the
   // instance's expression, for the strip's parity mark (studies addendum
   // §4): an eodhd instance the backend had to compute locally is marked
@@ -1726,7 +1770,11 @@ function ChartCard({
    */
   const labels = useRef(new Map<string, ReturnType<typeof priceAxisLabel>>());
   /** The performance data last drawn, by series id, for the legend's reading. */
+  /** The spineTimes list the last bar pass made its grid from. */
+  const gridTimes = useRef<number[] | null>(null);
   const perf = useRef(new Map<string, { time: number; value: number }[]>());
+  /** Each bar series' held values, by series id (see keeperOf). */
+  const keepers = useRef(new Map<string, Keeper>());
   // The guide lines (studies addendum §6: RSI's 30/70, MACD's 0) drawn on
   // each own pane's first series, keyed by pane id. Held so the studies
   // effect can take the previous run's down before drawing the next.
@@ -1768,6 +1816,7 @@ function ChartCard({
   const [note, setNote] = useState<{ kind: "text" | "tag"; a: ChartPoint; x: number; y: number } | null>(null);
   /** Why a log scale was refused, for the line under the plot (applyScale's own words). */
   const [scaleNote, setScaleNote] = useState("");
+  const scaleNoteSaid = useRef("");
   /** The `panel:side` scales log was applied to on the last settle: a volume series on one is handed HIDDEN. */
   const logSides = useRef(new Set<string>());
 
@@ -1867,6 +1916,7 @@ function ChartCard({
    * chart (the series' values, a band's maps, a tag's overlay, a guide's lines): an undetached one is a leak.
    */
   const onPanelsDispose = useCallback(() => {
+    for (const api of panels.current) setCrosshairText(api.chart.id, null);
     panels.current = [];
     for (const held of bandFills.current.values()) held.fill.detach();
     for (const held of guides.current.values()) held.lines.detach();
@@ -2026,7 +2076,7 @@ function ChartCard({
       record.nums = shown.nums;
       record.full = values;
     }
-    record.handle?.set(shown.points);
+    record.handle?.set(shown.points, shown.since);
     touched?.add(api.chart);
     return record;
   }, [axisFor, ensurePane, removeDrawn]);
@@ -2050,8 +2100,11 @@ function ChartCard({
     for (const api of panels.current) {
       const held = first.get(api.index)?.held;
       api.setCrosshairSeries(held === undefined ? null : (timestamp) => held.nums.get(timestamp) ?? null);
+      // The label on the crosshair is worded as that series' tag is. Only the right axis: it is the one the label's
+      // value is read on (as the tags, see `label`).
+      setCrosshairText(api.chart.id, held === undefined || held.side !== "right" ? null : tagFormat(api.chart, held.kind.split("|")[0] as Series["type"] | "study"));
     }
-  }, []);
+  }, [tagFormat]);
 
   /**
    * What a pass owes the host once it has changed what a scale autoscales to (a new grid, a series added or taken
@@ -2078,10 +2131,13 @@ function ChartCard({
     }
     logSides.current = logNow;
     // A log scale the values cannot take stays linear, and the card says so; so does a volume log hides.
-    setScaleNote([
+    const said = [
       ...applied.flatMap((a) => (a.refused === undefined ? [] : [`P${a.panel} ${a.side}: ${a.refused}`])),
       ...[...hidden].map((at) => `P${at.replace(":", " ")}: Volume is hidden on a log scale.`),
-    ].join(" "));
+    ].join(" ");
+    // Set only when it changes: this runs on every trade, and a set to the same text can still cost the card one
+    // whole render (React cannot always tell it is the same before it has rendered).
+    if (said !== scaleNoteSaid.current) { scaleNoteSaid.current = said; setScaleNote(said); }
   }, []);
 
   /**
@@ -2127,7 +2183,11 @@ function ChartCard({
    * rebuild -- a theme flip or a panels edit, not a frame. Each pass also rebuilds every series' value map (O(bars)
    * per tick); the held result arrays recompute from them in place. Upgrade path: update the maps incrementally.
    */
+  /** The bars and the other inputs the bar pass last ran with: a render that brings nothing new does not run it again. */
+  const barPassRan = useRef<{ candles: Candle[]; inputs: readonly unknown[] } | null>(null);
+  const tickCandles = tick.candles;
   useEffect(() => {
+    const pass = (candles: Candle[]): void => {
     const apis = panels.current;
     if (apis.length === 0) return;
     // The view is kept in bars from the newest bar, so the bars the poll lacks while the stream is down move a
@@ -2149,7 +2209,7 @@ function ChartCard({
     const wanted = new Set<string>();
     const touched = new Set<Chart>();
     /** Each chart's primary candlestick: the series ART_CANDLES draws, with its OHLC by time. */
-    const primaries = new Map<Chart, { series: Series; side: "left" | "right"; ohlc: Map<number, Ohlc> }>();
+    const primaries = new Map<Chart, { series: Series; side: "left" | "right"; ohlc: Map<number, Ohlc>; since: number | undefined }>();
     let price: PriceRef | null = null;
 
     // A series' own colour, or the adapter's when it carries none: the migration writes "" for the types the THEME
@@ -2159,18 +2219,42 @@ function ChartCard({
     // A price series has no registry default to fall back on: absent is solid.
     const dashOf = (s: Series) => penDash(s.style?.pen).dashedValue;
     const colours = { up: tokens["--up"], down: tokens["--down"] };
+    let gridKept = false;
+    // A series' values for this pass: the held maps written in place where only the newest bars changed, else new ones.
+    const kept = <V extends Values>(id: string, shape: Keeper["shape"], data: readonly object[]): V => {
+      let keeper = keepers.current.get(id);
+      if (keeper?.shape !== shape) keepers.current.set(id, keeper = keeperOf(shape));
+      const { values, since } = keeper.next(data as never[]);
+      return { ...values, since: since === undefined || !gridKept ? undefined : ms(since) } as V;
+    };
+    const ohlcOf = (id: string, bars: Candle[]) => kept<OhlcValues>(id, "ohlc", ohlcData(bars));
 
     // The grid (spineTimes, in ms), the same on every panel (user ruling 2026-09-24): bar N is the same instant
     // everywhere, so the panels agree wherever the view is mirrored by bar. A time any series holds is on it, clamped
     // to the candles' span (see spineTimes). An item is an object holding its timestamp and nothing else; one per
     // instant is kept, the newest bar's is new each pass.
-    const kept = new Map<number, Readonly<{ timestamp: number }>>();
-    const grid = spineTimes.map((time, i) => {
-      const bar = (i < spineTimes.length - 1 ? spinePoints.current.get(time) : undefined) ?? Object.freeze({ timestamp: ms(time) });
-      kept.set(time, bar);
-      return bar;
-    });
-    spinePoints.current = kept;
+    const before = gridRef.current;
+    let grid: Readonly<{ timestamp: number }>[];
+    if (gridTimes.current === spineTimes && before.length === spineTimes.length && before.length > 0) {
+      // The same instants as the last pass (a tick inside the newest bar): the same items, bar the newest.
+      grid = before.slice();
+      const newest = spineTimes[spineTimes.length - 1]!;
+      spinePoints.current.set(newest, grid[grid.length - 1] = Object.freeze({ timestamp: ms(newest) }));
+      gridKept = true;
+    } else {
+      const keptBars = new Map<number, Readonly<{ timestamp: number }>>();
+      grid = spineTimes.map((time, i) => {
+        const bar = (i < spineTimes.length - 1 ? spinePoints.current.get(time) : undefined) ?? Object.freeze({ timestamp: ms(time) });
+        keptBars.set(time, bar);
+        return bar;
+      });
+      spinePoints.current = keptBars;
+      // A series' rows on a chart are held by bar index, so values written in place are only read from their newest
+      // bars where every earlier bar of the grid is where it was: the same objects, in the same places.
+      gridKept = before.length > 0 && grid.length >= before.length;
+      for (let i = 0; gridKept && i < before.length - 1; i++) gridKept = grid[i] === before[i];
+    }
+    gridTimes.current = spineTimes;
     gridRef.current = grid as { timestamp: number }[];
     for (const api of apis) ensurePane(api);
 
@@ -2192,9 +2276,9 @@ function ChartCard({
       let kind = `${s.type}|${s.side}`;
       let line: Drawn | null = null;
       if (s.type === "candlestick") {
-        const data = ohlcValuesOf(ohlcData(bars));
+        const data = ohlcOf(s.id, bars);
         if (!primaries.has(api.chart)) {
-          primaries.set(api.chart, { series: s, side: s.side, ohlc: data.ohlc });
+          primaries.set(api.chart, { series: s, side: s.side, ohlc: data.ohlc, since: data.since });
           wanted.add(s.id);
           // Not an indicator of its own: ART_CANDLES draws it, and the record only carries its values and place.
           kind = `${kind}|primary`;
@@ -2210,10 +2294,10 @@ function ChartCard({
         // Black-and-white bars (spec, Series): both directions the text colour, thin, so the open and close ticks read
         // as the reading and the colour says nothing at all.
         wanted.add(s.id);
-        line = place(s.id, api, s.side, kind, "ohlc", { color: t.bars }, ohlcValuesOf(ohlcData(bars)), touched);
+        line = place(s.id, api, s.side, kind, "ohlc", { color: t.bars }, ohlcOf(s.id, bars), touched);
       } else if (s.type === "line") {
         wanted.add(s.id);
-        line = place(s.id, api, s.side, kind, "line", { color: colour, width: widthOf(s), dash: dashOf(s) }, valuesOf(closeData(bars)), touched);
+        line = place(s.id, api, s.side, kind, "line", { color: colour, width: widthOf(s), dash: dashOf(s) }, kept(s.id, "value", closeData(bars)), touched);
       } else if (s.type === "area") {
         wanted.add(s.id);
         line = place(s.id, api, s.side, kind, "area", {
@@ -2221,12 +2305,12 @@ function ChartCard({
           fillTop: withAlpha(colour, s.style?.fillOpacity ?? AREA_FILL_OPACITY),
           // Fading to nothing at the baseline, so the fill reads as a wash under the line rather than a block behind it.
           fillBottom: withAlpha(colour, 0),
-        }, valuesOf(closeData(bars)), touched);
+        }, kept(s.id, "value", closeData(bars)), touched);
       } else if (s.type === "volume") {
         // Tinted per bar to its own direction at under half opacity (spec §8.3), so the auction's shape reads without
         // competing with price.
         wanted.add(s.id);
-        line = place(s.id, api, s.side, kind, "volume", { color: t.volume.up }, valuesOf(volumeData(bars, t.volume.up, t.volume.down)), touched);
+        line = place(s.id, api, s.side, kind, "volume", { color: t.volume.up }, kept(s.id, "value", volumeData(bars, t.volume.up, t.volume.down)), touched);
       } else if (s.type === "performance") {
         // Left off entirely when its symbol or its anchor does not resolve -- the chip carries the reason (see
         // `performance` above), which is the same reading an unresolvable study anchor gets.
@@ -2274,6 +2358,9 @@ function ChartCard({
     for (const id of perf.current.keys()) {
       if (!wanted.has(id)) perf.current.delete(id);
     }
+    for (const id of keepers.current.keys()) {
+      if (!wanted.has(id)) keepers.current.delete(id);
+    }
 
     // Each chart's grid and primary candlestick last: setCandleData is the one reload that recomputes and repaints
     // every indicator on the chart, the series just handed their values included.
@@ -2285,7 +2372,7 @@ function ChartCard({
         setCandleColors(api.chart, colours);
         setCandleStyle(api.chart, primary === undefined ? "filled" : candleStyleOf(primary.series));
       }
-      setCandleData(api.chart, primary?.ohlc ?? NO_OHLC, grid as { timestamp: number }[]);
+      setCandleData(api.chart, primary?.ohlc ?? NO_OHLC, grid as { timestamp: number }[], primary?.since);
       if (primary !== undefined) {
         const axis = axisFor(api, primary.side);
         const now = api.chart.getIndicators({ name: ART_CANDLES_NAME, paneId: ART_PANE_ID })[0];
@@ -2324,13 +2411,38 @@ function ChartCard({
     // The ref always holds this pass's bars (a Gann click reads them); only a new chart or side is an epoch.
     priceSeries.current = price;
     if (moved) setPriceEpoch((n) => n + 1);
+    };
+    // Everything the pass reads but the bars. A trade drawn ahead of its render (drawTick) has run the pass with the
+    // bars this render now brings: when nothing else changed either, there is nothing left for it to do.
+    const inputs = [chartEpoch, series, spineTimes, t, tokens, theme, performance, extraBars, resolveWindowed, symbol, place, label, removeDrawn, ensurePane, axisFor, syncCrosshairSeries, settlePanels, viewKey, streamed, intervalSeconds, zone];
+    const ran = barPassRan.current;
+    if (ran === null || ran.candles !== candles || ran.inputs.some((input, i) => !Object.is(input, inputs[i]))) pass(candles);
+    barPassRan.current = { candles, inputs };
+    // Only where the card's bars ARE the tick cache's list (no history in front, no session filter, no stream): the
+    // pass is then given the next list exactly as a render would have given it.
+    drawTick.current = candles === tickCandles && panels.current.length > 0
+      ? (next) => { pass(next); barPassRan.current = { candles: next, inputs }; return true; }
+      : null;
+    // The stream's bars: only where the card's newest bar IS the stream's newest (not one merged with the history's,
+    // not one the session filter left out). The stream hands over its bars with only that one changed, so the pass is
+    // given this render's list with that bar in its place.
+    const streamNewest = streamed ? streamView.candles!.at(-1) : undefined;
+    drawStream.current = streamNewest !== undefined && candles.at(-1) === streamNewest && panels.current.length > 0
+      ? (streamNow) => {
+        const next = candles.slice();
+        next[next.length - 1] = streamNow[streamNow.length - 1]!;
+        pass(next);
+        barPassRan.current = { candles: next, inputs };
+        return true;
+      }
+      : null;
     // `chartEpoch` first, as every chart effect in this file: a rebuild empties `drawn` and this rerun is what refills
     // the new charts. `spineTimes` joins the list because the grid is handed over here and a stale grid is the bug this
     // guards: a study arriving with a new instant must put that instant on EVERY panel, not only on its own. It is a
     // memo over [candles, panes], so it changes when candles change (this effect already re-ran then) plus when a
     // study's times change, which is a socket push and not a per-trade event.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [chartEpoch, series, candles, spineTimes, t, tokens, theme, performance, extraBars, resolveWindowed, symbol, place, label, removeDrawn, ensurePane, axisFor, syncCrosshairSeries, settlePanels, viewKey, streamed, intervalSeconds, zone]);
+  }, [chartEpoch, series, candles, tickCandles, spineTimes, t, tokens, theme, performance, extraBars, resolveWindowed, symbol, place, label, removeDrawn, ensurePane, axisFor, syncCrosshairSeries, settlePanels, viewKey, streamed, intervalSeconds, zone]);
   // A card resize changes the plot heights the margins are sized against; the pass above is not re-run for it.
   useEffect(() => { applyScaleMargins(panels.current, series, panelPlots, dragged.current); }, [chartEpoch, series, panelPlots]);
   // A scale picked on its own changes no series and no bars, so neither pass settles it: by value, as state is a new object per read.
@@ -2598,7 +2710,7 @@ function ChartCard({
     // A bar of a day or longer by its own date (a UTC midnight); an intraday bar by its date on the exchange's clock.
     const dayOf = (t: number) => live.current.intervalSeconds >= 86_400
       ? new Date(barDay(t) * 1000).toISOString().slice(0, 10)
-      : new Date(t * 1000).toLocaleDateString("en-CA", { timeZone: live.current.calendar?.timezone });
+      : dateFormat("en-CA", { timeZone: live.current.calendar?.timezone }).format(new Date(t * 1000));
     // The view by TIME is read here, in a frame of our own: it is a read of the library's own state, and a read it
     // refuses -- or no bars -- is no view: the footer falls back to the range.
     const read = (): string | null => {
@@ -3505,10 +3617,10 @@ function ChartCard({
     } = live.current;
     if (bar === null) return { bar, decimals, studies: [] };
     // At rest only this bar's point or the previous bar's (a just-opened bar) is current; older is a line that stopped.
-    const at = live.current.candles.findIndex((c) => c.time === bar.time);
+    const at = indexAtTime(live.current.candles, bar.time);
     const previous = at > 0 ? live.current.candles[at - 1].time : bar.time;
     const valueAt = (points: readonly { time: number; value: number | null }[]): number | null => {
-      if (!resting) return points.find((point) => point.time === bar.time)?.value ?? null;
+      if (!resting) return atTime(points, bar.time)?.value ?? null;
       for (let i = points.length - 1; i >= 0; i -= 1) {
         if (points[i].time <= bar.time && points[i].value !== null) return points[i].time >= previous ? points[i].value : null;
       }
@@ -3539,7 +3651,7 @@ function ChartCard({
           // The expr, then the socket's own label, are the fallbacks for a
           // line no card series claims (a macro's expansion).
           key: card?.id ?? hit?.expr ?? line.label,
-          label: card === undefined ? line.label : liveLabels[card.id] ?? seriesLabel(card),
+          label: shownLabel(card === undefined ? line.label : liveLabels[card.id] ?? seriesLabel(card)),
           color: card !== undefined && card.color !== ""
             ? card.color
             : (line.render.color as string | undefined) ?? liveTheme.drawings.study,
@@ -3559,7 +3671,7 @@ function ChartCard({
       readings.push({
         // A performance line is one line, so its own id is its group.
         key: s.id,
-        label: liveLabels[s.id] ?? seriesLabel(s),
+        label: shownLabel(liveLabels[s.id] ?? seriesLabel(s)),
         color: s.color === "" ? liveTheme.drawings.study : s.color,
         value: valueAt(points),
         panel: s.panel,
@@ -3623,6 +3735,11 @@ function ChartCard({
 
   // The crosshair legend. The library reports the pointer in pixels (a crosshair with none is the pointer leaving), so
   // the bar under it is read back from x, in the library's own time (ms), which is also what each axis tag takes.
+  //
+  // The pointer LEAVING is not reported: KLineChart 10.1.1 raises the action only for a crosshair that names a pane,
+  // and the one it sets on a leave names none (nor does the clear the host sends every panel). So the chart's own
+  // element is listened to: without it the tags and the legend stayed on the last bar hovered, and a live price
+  // was not shown again until the pointer came back.
   useEffect(() => {
     const apis = panels.current;
     if (apis.length === 0) return;
@@ -3633,7 +3750,7 @@ function ChartCard({
         // data. Either way, fall back to the last bar rather than blank the legend.
         const { x, paneId } = (data ?? {}) as { x?: number; paneId?: string };
         const at = x === undefined ? undefined : (api.chart.convertFromPixel([{ x }], { paneId }) as { timestamp?: number }[])[0]?.timestamp;
-        const under = at === undefined ? undefined : liveCandles.find((c) => c.time === at / 1000);
+        const under = at === undefined ? undefined : atTime(liveCandles, at / 1000);
         legendSink.current?.(under === undefined ? legendValues(liveCandles.at(-1) ?? null, true) : legendValues(under));
         // The axis labels follow the same pointer. A time is pushed, not a
         // value: each label looks its own point up, so a series with no point
@@ -3646,9 +3763,14 @@ function ChartCard({
       // legend too, and the host mirrors the crosshair across the panels
       // quietly (a follower's crosshair raises no action), so only the hovered panel's own fires.
       api.chart.subscribeAction("onCrosshairChange", handler);
-      return [api.chart, handler] as const;
+      const left = (): void => handler(undefined);
+      const dom = api.chart.getDom() as Partial<HTMLElement> | null;
+      dom?.addEventListener?.("mouseleave", left);
+      return [api.chart, handler, () => dom?.removeEventListener?.("mouseleave", left)] as const;
     });
-    return () => { for (const [chart, handler] of subs) chart.unsubscribeAction("onCrosshairChange", handler); };
+    return () => {
+      for (const [chart, handler, unlisten] of subs) { chart.unsubscribeAction("onCrosshairChange", handler); unlisten(); }
+    };
     // `chartEpoch`, not the values the handler reads -- same discipline as
     // the click-handler effect above, so a theme flip's chart teardown
     // doesn't leave this subscribed to the destroyed instance.
@@ -3996,6 +4118,11 @@ function ChartCard({
   // the same action -- upgrade to refs if that stops being true. Any strip
   // INPUT added here must join the dep list too, or the row shows it stale;
   // the "re-registers when Series is toggled" test guards the palette case.`
+  // Built when what it is made of changes, not on every render: a live card renders on every trade.
+  const specText = useMemo(
+    () => specJson(buildChartSpec(symbol, interval, { ...state, series }, panelsText)),
+    [symbol, interval, state, series, panelsText],
+  );
   const controls = (
     <ChartControls
       intervals={intervals}
@@ -4074,7 +4201,7 @@ function ChartCard({
       // `studies`/`panes` reach nothing: `buildChartSpec` stopped emitting
       // them (the branch-end round, finding 7), so a document can no
       // longer invite an Apply that writes the deprecated pair back.
-      specJson={specJson(buildChartSpec(symbol, interval, { ...state, series }, panelsText))}
+      specJson={specText}
       onApplySpec={(text) => {
         // Each pasted study is checked against the catalog (studies
         // addendum §7): the popover reports the first bad one inline.
