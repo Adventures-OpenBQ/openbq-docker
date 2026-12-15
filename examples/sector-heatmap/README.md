@@ -3,13 +3,22 @@
 # Prepare daily prices for the BDOBB sector heatmap
 
 Start the local [V5 dashboard API with yfinance](../../v3/yfinance/README.md).
-From this directory, run the following with Python 3.11 or later. Replace
-the example origin with your dashboard API's loopback address and port.
-Use a new output filename. No extra Python packages or keys are needed.
+With the default Compose deployment, port 6900 is private to the API
+container. Run this from the V5 openbq-docker checkout root on the Docker
+host with Python 3.11 or later and Docker Compose. Choose a new CSV path.
 
 ```sh
-python3 download_prices.py http://127.0.0.1:6900 prices.csv
+python3 examples/sector-heatmap/download_prices.py compose prices.csv
 ```
+
+For an extracted example kit, replace the script path with its absolute
+path and keep the Compose checkout as the working directory. The script
+runs inside the existing `openbq-api` service via `docker compose exec -T`.
+It saves the returned CSV on the host after a successful download. It
+requires no new port bindings, keys, or extra Python packages.
+
+For a standalone API already listening on the host’s loopback address,
+replace `compose` with its local origin, for example `http://127.0.0.1:6900`.
 
 The script makes one request per ETF to
 `/api/v1/yfinance/equity/historical` for XLB, XLC, XLE, XLF, XLI, XLK, XLP,

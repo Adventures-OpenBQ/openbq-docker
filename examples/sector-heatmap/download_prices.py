@@ -1,11 +1,13 @@
 # Copyright 2026 SecretoftheUniverse.com LLC. SPDX-License-Identifier: Apache-2.0
 """Download daily adjusted closes from a local V5 dashboard API."""
 import argparse
+from contextlib import nullcontext
 import csv
 from datetime import date
 import json
 import math
 from pathlib import Path
+import subprocess
 import sys
 from urllib.parse import urlencode, urlsplit
 from urllib.request import build_opener, HTTPRedirectHandler, ProxyHandler
@@ -61,18 +63,29 @@ def download(api):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("api", help="Local dashboard API origin including port")
-    parser.add_argument("output", type=Path, help="New CSV file")
+    parser.add_argument("api", help="compose or local dashboard API origin including port")
+    parser.add_argument("output", type=Path, help="New CSV file or - for stdout")
     args = parser.parse_args()
     try:
-        if args.output.exists():
+        stdout = args.output == Path("-")
+        if not stdout and args.output.exists():
             parser.error("Choose a new CSV path. Output exists.")
+        if args.api == "compose":
+            if stdout:
+                parser.error("Choose a new CSV path for compose.")
+            # Execute inside the private API service. No ports or container files needed.
+            data = subprocess.check_output(
+                ["docker", "compose", "exec", "-T", "openbq-api", "python", "-I", "-",
+                 "http://127.0.0.1:6900", "-"], input=Path(__file__).read_bytes())
+            with args.output.open("xb") as stream:
+                stream.write(data)
+            return
         rows = download(args.api)
-        with args.output.open("x", encoding="utf-8", newline="") as stream:
+        with nullcontext(sys.stdout) if stdout else args.output.open("x", encoding="utf-8", newline="") as stream:
             writer = csv.writer(stream)
             writer.writerow(("symbol", "date", "adjusted_close"))
             writer.writerows(rows)
-    except (OSError, ValueError, KeyError, TypeError) as exc:
+    except (OSError, subprocess.CalledProcessError, ValueError, KeyError, TypeError) as exc:
         parser.error(str(exc))
 
 

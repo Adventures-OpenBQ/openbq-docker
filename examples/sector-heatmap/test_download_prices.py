@@ -60,3 +60,32 @@ class DownloadTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 prices.download(url)
         self.opener.open.assert_not_called()
+
+    def test_compose(self):
+        content = b"symbol,date,adjusted_close\r\nXLV,2025-12-31,10\r\n"
+        folder = self.enterContext(tempfile.TemporaryDirectory())
+        output = Path(folder) / "prices.csv"
+        self.enterContext(patch("sys.argv", ["download_prices.py", "compose", str(output)]))
+        run = self.enterContext(patch("subprocess.check_output", return_value=content))
+        prices.main()
+        run.assert_called_once_with(
+            ["docker", "compose", "exec", "-T", "openbq-api", "python", "-I", "-", API, "-"],
+            input=Path(prices.__file__).read_bytes())
+        self.assertEqual(output.read_bytes(), content)
+        self.enterContext(patch("sys.stderr", io.StringIO()))
+        with self.assertRaises(SystemExit):
+            prices.main()
+        self.assertEqual(output.read_bytes(), content)
+        self.assertEqual(run.call_count, 1)
+        self.opener.open.assert_not_called()
+
+    def test_compose_failure_does_not_save_partial_csv(self):
+        from subprocess import CalledProcessError
+        folder = self.enterContext(tempfile.TemporaryDirectory())
+        output = Path(folder) / "prices.csv"
+        self.enterContext(patch("sys.argv", ["download_prices.py", "compose", str(output)]))
+        self.enterContext(patch("sys.stderr", io.StringIO()))
+        self.enterContext(patch("subprocess.check_output", side_effect=CalledProcessError(1, "docker", b"partial")))
+        with self.assertRaises(SystemExit):
+            prices.main()
+        self.assertFalse(output.exists())
