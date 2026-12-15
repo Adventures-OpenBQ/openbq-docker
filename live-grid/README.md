@@ -298,6 +298,14 @@ logos from EODHD.
   lost the socket within 60 seconds of signing in (trades or not), an owner
   stops as `reconnect_limit` with a refusal naming `LIVE_GRID_MASSIVE_OWNER`, and
   is rebuilt every 5 minutes, so a fight resumes for one round each time.
+- `LIVE_GRID_MASSIVE_WILDCARD=true` (also `1`, `yes`, `on`; default off) subscribes
+  `T.*`, every US trade, instead of one `T.<symbol>` per subscribed symbol, so kdb
+  holds the whole US tape. With it on, a US pin or lease costs no vendor slot:
+  `LIVE_GRID_MAX_SYMBOLS` and the `used` count in `/api/subscriptions` then cover
+  only the crypto and forex symbols EODHD carries, and a changed US symbol set
+  does not reconnect the socket. The socket still exists only while at least one
+  US symbol is pinned or leased. Size kdb for the tape: about 57 bytes a kept
+  trade, roughly 2 GB a full session measured 2026-12-15.
 - A dropped socket reconnects after 5 seconds (`feeds.us.running` is false until
   it has reconnected and authenticated). After 5 reconnects in a row with no
   trade the client stops (`stopped_reason` `reconnect_limit`), is reported as
