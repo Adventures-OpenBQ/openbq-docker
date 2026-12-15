@@ -1491,12 +1491,15 @@ class FixtureTest(unittest.IsolatedAsyncioTestCase):
         r = await self.client.get("/api/v1/openbq/fixtures/synthetic_cash_flow")
         self.assertEqual(r.status_code, 200)
         self.assertEqual(r.headers["content-type"], "application/json")
-        self.assertEqual(r.json(), [
-            {"fiscal_year": 2026, "fiscal_period": "Q3", "net_cash_from_operating_activities": 12,
-             "capital_expenditure": -5},
-            {"fiscal_year": 2026, "fiscal_period": "TTM", "net_cash_from_operating_activities": 33,
-             "capital_expenditure": -18},
-        ])
+        rows = r.json()
+        self.assertEqual([(r["fiscal_year"], r["fiscal_period"]) for r in rows], [(2026, "Q3"), (2026, "TTM")])
+        for row, operating, capex, investing in zip(rows, (12, 33), (-5, -18), (-7, -22)):
+            self.assertEqual(row["capital_expenditure"], capex)
+            self.assertEqual(row["net_cash_from_operating_activities"], operating)
+            self.assertEqual(row["net_cash_from_investing_activities"], investing)
+            self.assertEqual(row["net_income"] + row["stock_based_compensation"] +
+                             row["change_in_working_capital"], operating)
+            self.assertEqual(capex + row["acquisitions"] + row["sale_and_maturity_of_investments"], investing)
 
     async def test_the_v5_statement_example_survives_the_safety_net(self):
         apps = (await self.client.get("/apps.json")).json()
@@ -1507,7 +1510,7 @@ class FixtureTest(unittest.IsolatedAsyncioTestCase):
         ])
         self.assertEqual(extensions["bdobbPresentation"], {"schemaVersion": 1, "cards": [
             {"tab": "cash", "index": 0, "settings": {"statement": {
-                "collapsible": True, "indent": True, "bold": True, "keepTotals": True, "lines": "sections"
+                "collapsible": True, "indent": True, "bold": True, "keepTotals": True, "lines": "all"
             }}}
         ]})
 
@@ -1527,10 +1530,10 @@ class FixtureTest(unittest.IsolatedAsyncioTestCase):
     def test_the_vendored_rows_are_bdobbs_cash_flow_json(self):
         import hashlib
 
-        # git blob a2d6e419 of BDOBB docs/examples/v5-financial-demo/cash-flow.json
+        # git blob cd7f7a13 of BDOBB docs/examples/v5-financial-demo/cash-flow.json
         data = (FIXTURES / "synthetic_cash_flow.json").read_bytes()
         self.assertEqual(hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest(),
-                         "a2d6e419eadb2bcc1fc12ea1d7e9c59c4842b780")
+                         "cd7f7a13b4ed99d1272e650ff99875392e0ebd75")
 
 
 if __name__ == "__main__":
