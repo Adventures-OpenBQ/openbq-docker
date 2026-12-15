@@ -1,5 +1,5 @@
 diff --git a/dist/index.esm.js b/dist/index.esm.js
-index 3753650930d786bf5465d40c2108a5c2861924b5..e83ff748489941f5bd2048f1f0846189d26dc953 100644
+index 3753650930d786bf5465d40c2108a5c2861924b5..f578e2838bcfe413c49bf12ec14c0020ec12dbf2 100644
 --- a/dist/index.esm.js
 +++ b/dist/index.esm.js
 @@ -3,6 +3,12 @@
@@ -108,7 +108,17 @@ index 3753650930d786bf5465d40c2108a5c2861924b5..e83ff748489941f5bd2048f1f0846189
          if (min !== Number.MAX_SAFE_INTEGER && max !== Number.MIN_SAFE_INTEGER) {
              min = Math.min(specifyMin, min);
              max = Math.max(specifyMax, max);
-@@ -6728,7 +6779,10 @@ var CandleBarView = /** @class */ (function (_super) {
+@@ -1232,7 +1283,8 @@ var YAxisImp = /** @class */ (function (_super) {
+         var validY = NaN;
+         ticks.forEach(function (_a) {
+             var value = _a.value;
+-            var v = _this.displayValueToText(+value, precision);
++            // arts-charts: a tick is a multiple of its step, so it needs the step's decimals and no more ("20", not "20.0000")
++            var v = _this.displayValueToText(+value, Math.min(precision, String(value).indexOf('.') < 0 ? 0 : String(value).length - String(value).indexOf('.') - 1));
+             var y = _this.convertToPixel(_this.realValueToValue(_this.displayValueToRealValue(+value, { range: range }), { range: range }));
+             if (shouldFormatBigNumber) {
+                 v = formatter.formatBigNumber(value);
+@@ -6728,7 +6780,10 @@ var CandleBarView = /** @class */ (function (_super) {
              this.eachChildren(function (visibleData, barSpace) {
                  var _a;
                  var x = visibleData.x, _b = visibleData.data, current = _b.current, prev = _b.prev;
@@ -120,7 +130,7 @@ index 3753650930d786bf5465d40c2108a5c2861924b5..e83ff748489941f5bd2048f1f0846189
                      var open_1 = current.open, high = current.high, low = current.low, close_1 = current.close;
                      var colors = [];
                      if (isFunction(styles_1)) {
-@@ -9327,6 +9381,10 @@ var Canvas = /** @class */ (function () {
+@@ -9327,6 +9382,10 @@ var Canvas = /** @class */ (function () {
          this._listener = listener;
          this._element = createDom('canvas', style);
          this._ctx = this._element.getContext('2d');
@@ -131,7 +141,7 @@ index 3753650930d786bf5465d40c2108a5c2861924b5..e83ff748489941f5bd2048f1f0846189
          isSupportedDevicePixelContentBox()
              .then(function (result) {
              if (_this._destroyed) {
-@@ -9371,11 +9429,12 @@ var Canvas = /** @class */ (function () {
+@@ -9371,11 +9430,12 @@ var Canvas = /** @class */ (function () {
          if (resize === void 0) { resize = false; }
          this._resizePending || (this._resizePending = resize);
          if (this._requestAnimationId === DEFAULT_REQUEST_ID) {
@@ -145,7 +155,7 @@ index 3753650930d786bf5465d40c2108a5c2861924b5..e83ff748489941f5bd2048f1f0846189
                  if (_this._resizePending) {
                      _this._resizePending = false;
                      _this._pixelWidth = _this._nextPixelWidth;
-@@ -9383,17 +9442,38 @@ var Canvas = /** @class */ (function () {
+@@ -9383,17 +9443,38 @@ var Canvas = /** @class */ (function () {
                      _this._element.width = _this._pixelWidth;
                      _this._element.height = _this._pixelHeight;
                  }
@@ -191,7 +201,7 @@ index 3753650930d786bf5465d40c2108a5c2861924b5..e83ff748489941f5bd2048f1f0846189
                  }
              });
          }
-@@ -9420,7 +9500,7 @@ var Canvas = /** @class */ (function () {
+@@ -9420,7 +9501,7 @@ var Canvas = /** @class */ (function () {
      Canvas.prototype.destroy = function () {
          this._destroyed = true;
          if (this._requestAnimationId !== DEFAULT_REQUEST_ID) {
@@ -200,7 +210,7 @@ index 3753650930d786bf5465d40c2108a5c2861924b5..e83ff748489941f5bd2048f1f0846189
              this._requestAnimationId = DEFAULT_REQUEST_ID;
          }
          if (isValid(this._resizeObserver)) {
-@@ -9557,14 +9637,29 @@ var DrawWidget = /** @class */ (function (_super) {
+@@ -9557,14 +9638,29 @@ var DrawWidget = /** @class */ (function (_super) {
      };
      DrawWidget.prototype.updateImp = function (container, bounding, level) {
          var width = bounding.width, height = bounding.height, left = bounding.left;
@@ -237,7 +247,7 @@ index 3753650930d786bf5465d40c2108a5c2861924b5..e83ff748489941f5bd2048f1f0846189
          }
          switch (l) {
              case 0 /* UpdateLevel.Main */: {
-@@ -10019,7 +10114,12 @@ var CrosshairHorizontalLabelView = /** @class */ (function (_super) {
+@@ -10019,7 +10115,12 @@ var CrosshairHorizontalLabelView = /** @class */ (function (_super) {
      CrosshairHorizontalLabelView.prototype.getText = function (crosshair, chartStore, axis) {
          var _a, _b, _c;
          var yAxis = axis;
@@ -251,7 +261,7 @@ index 3753650930d786bf5465d40c2108a5c2861924b5..e83ff748489941f5bd2048f1f0846189
          var precision = 0;
          var shouldFormatBigNumber = false;
          if (yAxis.isInCandle()) {
-@@ -10038,7 +10138,11 @@ var CrosshairHorizontalLabelView = /** @class */ (function (_super) {
+@@ -10038,7 +10139,11 @@ var CrosshairHorizontalLabelView = /** @class */ (function (_super) {
              });
          }
          var yAxisRange = yAxis.getRange();
@@ -264,7 +274,7 @@ index 3753650930d786bf5465d40c2108a5c2861924b5..e83ff748489941f5bd2048f1f0846189
          if (shouldFormatBigNumber) {
              text = chartStore.getInnerFormatter().formatBigNumber(text);
          }
-@@ -10483,8 +10587,18 @@ var Pane = /** @class */ (function () {
+@@ -10483,8 +10588,18 @@ var Pane = /** @class */ (function () {
          return this._bounding;
      };
      Pane.prototype.update = function (level) {
@@ -285,7 +295,7 @@ index 3753650930d786bf5465d40c2108a5c2861924b5..e83ff748489941f5bd2048f1f0846189
          }
          this.updateImp(level !== null && level !== void 0 ? level : 3 /* UpdateLevel.Drawer */, this._container, this._bounding);
      };
-@@ -11248,6 +11362,12 @@ var XAxisImp = /** @class */ (function (_super) {
+@@ -11248,6 +11363,12 @@ var XAxisImp = /** @class */ (function (_super) {
      };
      XAxisImp.prototype.createTicksImp = function () {
          var _a, _b, _c;
@@ -298,7 +308,7 @@ index 3753650930d786bf5465d40c2108a5c2861924b5..e83ff748489941f5bd2048f1f0846189
          var _d = this.getRange(), realTo = _d.realTo, from = _d.from;
          var chartStore = this.getParent().getChart().getChartStore();
          var formatDate = chartStore.getInnerFormatter().formatDate;
-@@ -11270,7 +11390,23 @@ var XAxisImp = /** @class */ (function (_super) {
+@@ -11270,7 +11391,23 @@ var XAxisImp = /** @class */ (function (_super) {
              var endDataIndex = Math.max(dataCount + visibleBarCount, minCacheEndDataIndex + visibleBarCount);
              var ticksByWeight = Array.from({ length: TimeWeight.Year + 1 }, function () { return []; });
              var previousDateTime = null;
@@ -323,7 +333,7 @@ index 3753650930d786bf5465d40c2108a5c2861924b5..e83ff748489941f5bd2048f1f0846189
                  var timestamp = chartStore.dataIndexToTimestamp(dataIndex);
                  if (isNumber(timestamp)) {
                      var dateTime = formatTimestampToDateTime(dateTimeFormat, timestamp);
-@@ -13705,7 +13841,8 @@ var StoreImp = /** @class */ (function () {
+@@ -13705,7 +13842,8 @@ var StoreImp = /** @class */ (function () {
              _this._chart.layout({
                  measureWidth: true,
                  update: true,
@@ -333,7 +343,7 @@ index 3753650930d786bf5465d40c2108a5c2861924b5..e83ff748489941f5bd2048f1f0846189
              });
          });
      }
-@@ -13845,6 +13982,30 @@ var StoreImp = /** @class */ (function () {
+@@ -13845,6 +13983,30 @@ var StoreImp = /** @class */ (function () {
          return this._visibleRangeDataList;
      };
      StoreImp.prototype.getVisibleRangeHighLowPrice = function () {
@@ -364,7 +374,7 @@ index 3753650930d786bf5465d40c2108a5c2861924b5..e83ff748489941f5bd2048f1f0846189
          return this._visibleRangeHighLowPrice;
      };
      StoreImp.prototype._addData = function (data, type, more) {
-@@ -13907,6 +14068,9 @@ var StoreImp = /** @class */ (function () {
+@@ -13907,6 +14069,9 @@ var StoreImp = /** @class */ (function () {
                  this._dataList[dataCount - 1] = data;
                  success = true;
                  adjustFlag = true;
@@ -374,7 +384,7 @@ index 3753650930d786bf5465d40c2108a5c2861924b5..e83ff748489941f5bd2048f1f0846189
              }
          }
          if (success && adjustFlag) {
-@@ -13920,7 +14084,8 @@ var StoreImp = /** @class */ (function () {
+@@ -13920,7 +14085,8 @@ var StoreImp = /** @class */ (function () {
                  this._chart.layout({
                      measureWidth: true,
                      update: true,
@@ -384,7 +394,7 @@ index 3753650930d786bf5465d40c2108a5c2861924b5..e83ff748489941f5bd2048f1f0846189
                  });
              }
          }
-@@ -13979,6 +14144,53 @@ var StoreImp = /** @class */ (function () {
+@@ -13979,6 +14145,53 @@ var StoreImp = /** @class */ (function () {
              this._visibleRange = { from: from, to: to, realFrom: realFrom, realTo: realTo };
              this.executeAction('onVisibleRangeChange', this._visibleRange);
          }
@@ -438,7 +448,7 @@ index 3753650930d786bf5465d40c2108a5c2861924b5..e83ff748489941f5bd2048f1f0846189
          this._visibleRangeDataList = [];
          this._visibleRangeHighLowPrice = [
              { x: 0, price: Number.MIN_SAFE_INTEGER },
-@@ -14007,6 +14219,8 @@ var StoreImp = /** @class */ (function () {
+@@ -14007,6 +14220,8 @@ var StoreImp = /** @class */ (function () {
                  }
              }
          }
@@ -447,7 +457,7 @@ index 3753650930d786bf5465d40c2108a5c2861924b5..e83ff748489941f5bd2048f1f0846189
          // More processing and loading, more loading if there are callback methods and no data is being loaded
          if (from === 0 && this._dataLoadMore.forward) {
              this._processDataLoad('forward');
-@@ -14861,6 +15075,12 @@ var StoreImp = /** @class */ (function () {
+@@ -14861,6 +15076,12 @@ var StoreImp = /** @class */ (function () {
          var _this = this;
          var sortFlag = false;
          var updatePaneIds = [];
@@ -460,7 +470,7 @@ index 3753650930d786bf5465d40c2108a5c2861924b5..e83ff748489941f5bd2048f1f0846189
          var filterOverlays = this.getOverlaysByFilter(override);
          filterOverlays.forEach(function (overlay) {
              overlay.override(override);
-@@ -14872,6 +15092,12 @@ var StoreImp = /** @class */ (function () {
+@@ -14872,6 +15093,12 @@ var StoreImp = /** @class */ (function () {
                  if (!updatePaneIds.includes(overlay.paneId)) {
                      updatePaneIds.push(overlay.paneId);
                  }
@@ -473,7 +483,7 @@ index 3753650930d786bf5465d40c2108a5c2861924b5..e83ff748489941f5bd2048f1f0846189
              }
          });
          if (sortFlag) {
-@@ -14879,9 +15105,18 @@ var StoreImp = /** @class */ (function () {
+@@ -14879,9 +15106,18 @@ var StoreImp = /** @class */ (function () {
          }
          if (updatePaneIds.length > 0) {
              updatePaneIds.forEach(function (paneId) {
@@ -493,7 +503,7 @@ index 3753650930d786bf5465d40c2108a5c2861924b5..e83ff748489941f5bd2048f1f0846189
              return true;
          }
          return false;
-@@ -15177,6 +15412,9 @@ var ChartImp = /** @class */ (function () {
+@@ -15177,6 +15413,9 @@ var ChartImp = /** @class */ (function () {
          if ((_g = options.forceBuildYAxisTick) !== null && _g !== void 0 ? _g : false) {
              this._layoutUpdateOptions.forceBuildYAxisTick = options.forceBuildYAxisTick;
          }
@@ -503,7 +513,7 @@ index 3753650930d786bf5465d40c2108a5c2861924b5..e83ff748489941f5bd2048f1f0846189
          if (!this._layoutPending) {
              this._layoutPending = true;
              Promise.resolve()
-@@ -15423,9 +15661,62 @@ var ChartImp = /** @class */ (function () {
+@@ -15423,9 +15662,62 @@ var ChartImp = /** @class */ (function () {
              buildYAxisTickAndMeasureWidth();
          }
          if (update) {

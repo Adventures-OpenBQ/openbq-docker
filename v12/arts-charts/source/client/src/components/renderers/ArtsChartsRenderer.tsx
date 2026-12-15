@@ -620,6 +620,8 @@ function ChartCard({
   // reason the old DOM write existed: a crosshair move fires per pixel and
   // must not re-render the component holding the chart.
   const legendSink = useRef<LegendSink | null>(null);
+  /** The time (s) of the bar under the pointer, null when the pointer is off the bars. */
+  const hoveredTime = useRef<number | null>(null);
   const theme = useResolvedTheme();
   const [tool, setTool] = useState<ChartTool>("panning");
   // The index into state.drawings the user last clicked near, or null. Lives
@@ -3723,7 +3725,9 @@ function ChartCard({
   // the crosshair's, so only the legend re-renders -- candle pushes are
   // nowhere near per-pixel frequency, but the path is the same one.
   useEffect(() => {
-    legendSink.current?.(legendValues(candles.at(-1) ?? null, true));
+    // A bar under the pointer stays in the legend: a push while hovering used to put the latest bar back.
+    const held = hoveredTime.current === null ? undefined : atTime(candles, hoveredTime.current);
+    legendSink.current?.(held === undefined ? legendValues(candles.at(-1) ?? null, true) : legendValues(held));
     // `panes` too: a study arriving has to reach the resting legend, whose
     // values are read out of `live.current.panes` above. `studies` for the
     // same reason: a chip recoloured or relabelled in the editor has to
@@ -3751,6 +3755,7 @@ function ChartCard({
         const { x, paneId } = (data ?? {}) as { x?: number; paneId?: string };
         const at = x === undefined ? undefined : (api.chart.convertFromPixel([{ x }], { paneId }) as { timestamp?: number }[])[0]?.timestamp;
         const under = at === undefined ? undefined : atTime(liveCandles, at / 1000);
+        hoveredTime.current = under === undefined || at === undefined ? null : at / 1000;
         legendSink.current?.(under === undefined ? legendValues(liveCandles.at(-1) ?? null, true) : legendValues(under));
         // The axis labels follow the same pointer. A time is pushed, not a
         // value: each label looks its own point up, so a series with no point
