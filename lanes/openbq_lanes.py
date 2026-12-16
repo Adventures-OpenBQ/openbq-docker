@@ -37,6 +37,7 @@ import subprocess
 import sys
 import time
 from collections import OrderedDict
+from datetime import date
 
 import httpx
 from starlette.middleware.cors import CORSMiddleware
@@ -133,6 +134,14 @@ def _rewrite_widgets(body: bytes) -> bytes:
     fixtures = _fixture_widgets()
     widgets = {**fixtures, **widgets}
     changed = bool(fixtures)
+    if "yfinance_equity_historical_yfinance_obb" in widgets:
+        widgets[SECTOR_WIDGET] = {
+            "widgetId": SECTOR_WIDGET, "type": "table", "name": "Sector ETF daily prices",
+            "category": "Equity", "source": ["Yahoo Finance"], "params": [],
+            "description": "Daily adjusted closes for 11 sector ETFs, 2016–2025.",
+            "endpoint": SECTOR_PATH, "gridData": {"w": 20, "h": 14},
+        }
+        changed = True
     for route in SSRM_ROUTES:
         for wid in _route_ids(route):
             entry = widgets.get(wid)
@@ -288,6 +297,69 @@ def _rows_from(payload):
     return rows if len(rows) == len(data) else []  # mixed/non-dict rows: not a table
 
 
+async def _internal_get(app, route, params, authorization):
+    headers = {"accept-encoding": "identity"}
+    if authorization:
+        headers["authorization"] = authorization
+    # raise_app_exceptions=False: an inner route's crash arrives as its ordinary 500
+    transport = httpx.ASGITransport(app=app, raise_app_exceptions=False)
+    async with httpx.AsyncClient(transport=transport, base_url="http://openbq", timeout=None) as client:
+        return await client.get(route, params=params, headers=headers)
+
+
+SECTOR_WIDGET = "openbq_sector_prices"
+SECTOR_PATH = "/api/v1/openbq/sector-prices"
+SECTOR_SYMBOLS = "XLB XLC XLE XLF XLI XLK XLP XLRE XLU XLV XLY".split()
+SECTOR_QUERY = {"symbol": ",".join(SECTOR_SYMBOLS), "interval": "1d", "auto_adjust": "false",
+                "start_date": "2016-01-01", "end_date": "2025-12-31"}
+
+
+def _sector_snapshot(payload):
+    """Validate one unpaged history response. Missing observations stay missing."""
+    if (not isinstance(payload, dict) or payload.get("warnings")
+            or payload.get("completeness", "complete") != "complete"
+            or not isinstance(payload.get("results"), list)):
+        raise ValueError("Invalid price response")
+    seen = set()
+    rows = []
+    for item in payload["results"]:
+        if not isinstance(item, dict):
+            raise ValueError("Invalid daily price")
+        symbol = item["symbol"]
+        day = date.fromisoformat(item["date"]).isoformat()
+        key = (symbol, day)
+        if (symbol not in SECTOR_SYMBOLS or key in seen
+                or not SECTOR_QUERY["start_date"] <= day <= SECTOR_QUERY["end_date"]):
+            raise ValueError("Unexpected price key")
+        seen.add(key)
+        price = item["adjusted_close"]
+        if price is None:
+            continue
+        if type(price) not in (int, float) or not math.isfinite(price) or price <= 0:
+            raise ValueError("Invalid adjusted close")
+        rows.append({"symbol": symbol, "date": day, "adjusted_close": price})
+    if {row["symbol"] for row in rows} != set(SECTOR_SYMBOLS):
+        raise ValueError("Missing sector prices")
+    if {row["date"][:4] for row in rows} != {str(year) for year in range(2016, 2026)}:
+        raise ValueError("Missing year in sector snapshot")
+    return {"rows": rows, "completeness": "complete",
+            "receipt": {k: v for k, v in SECTOR_QUERY.items() if k != "auto_adjust"}}
+
+
+async def _sector_prices(request):
+    if not _authorized(request):
+        return _unauthorized(request)
+    try:
+        response = await asyncio.wait_for(_internal_get(
+            request.app, "/api/v1/yfinance/equity/historical", SECTOR_QUERY,
+            request.headers.get("authorization")), timeout=90)
+        response.raise_for_status()
+        result = await asyncio.to_thread(lambda: JSONResponse(_sector_snapshot(response.json())))
+    except (TimeoutError, httpx.HTTPError, KeyError, ValueError, TypeError, OverflowError):
+        result = JSONResponse({"detail": "Could not load a complete sector price snapshot."}, 502)
+    return _cors(request, result)
+
+
 async def _acquire(app, route, params, authorization, columns=None):
     """GET the full result ONCE through the app itself, so a lane route keeps its lane.
 
@@ -295,13 +367,7 @@ async def _acquire(app, route, params, authorization, columns=None):
     provider requires each row's keys to equal columnsDefs, and OpenBB omits None
     fields, so a field absent from every record is added as nulls and undeclared
     fields are dropped (they are never shown)."""
-    headers = {"accept-encoding": "identity"}
-    if authorization:
-        headers["authorization"] = authorization
-    # raise_app_exceptions=False: an inner route's crash arrives as its ordinary 500
-    transport = httpx.ASGITransport(app=app, raise_app_exceptions=False)
-    async with httpx.AsyncClient(transport=transport, base_url="http://openbq", timeout=None) as client:
-        response = await client.get(route, params=params, headers=headers)
+    response = await _internal_get(app, route, params, authorization)
     if not response.is_success:
         raise SsrmUpstream(response.status_code, response.content,
                            response.headers.get("content-type", "application/json"))
@@ -978,6 +1044,8 @@ async def middleware(request, call_next):
     """openbb.toml [middleware] hook."""
     if request.url.path == LOGO_PATH and request.method in ("GET", "HEAD"):
         return _logo(request)
+    if request.url.path == SECTOR_PATH and request.method == "GET":
+        return await _sector_prices(request)
     if request.url.path.startswith(FIXTURE_PREFIX) and request.method == "GET":
         return _fixture(request)
     if request.method == "GET" and request.url.path == PROVIDERS_PATH:
