@@ -1702,5 +1702,11 @@
     "rule": "generic-api-key",
     "content_sha256": "3735a65b4b2a0ba9e54f0f57693708ab64373dc43cac2db15905de753a941578",
     "reason": "Merge of main into the arts-charts backend branch. The match at the Sec-WebSocket-Key header is the RFC 6455 sample key (base64 of 'the sample nonce'), public text used for a refused-upgrade assertion; same literal as the existing reviewed entries. Exact normalized merged test file only; approved by the owner 2026-12-06."
+  },
+  {
+    "path": "funnel-gateway/gateway.test.mjs",
+    "rule": "generic-api-key",
+    "content_sha256": "3cfb22300f083bc6e3387aed4f2679591eb3442d5abc1c212a99d48ae0740c24",
+    "reason": "Same RFC 6455 sample Sec-WebSocket-Key as the existing reviewed entries, line unchanged. The only edit extends the approved-subscription relay test with two feed-update frames (one dropped, one forwarded). Exact normalized full test file only; approved by the owner 2026-12-16."
   }
 ]

@@ -824,18 +824,20 @@ test("the WS relays one sanitized approved subscription and closes on a second f
   upstream.on("connection", ws => ws.on("message", data => {
     messages.push(JSON.parse(data));
     // An unapproved feed's article, a stray frame, then the reply and an approved article:
-    // only the last two reach the client.
+    // only the last two reach the client. A feed update (a favicon that resolved after the
+    // reply) is relayed by the same feed_id rule.
     ws.send('{"id":1,"feed_id":8,"title":"private"}'); ws.send('{"type":"test-news"}');
     ws.send('{"feeds":[{"id":7}]}'); ws.send('{"id":2,"feed_id":7,"title":"approved"}');
+    ws.send('{"feed_id":8,"feed":{"id":8}}'); ws.send('{"feed_id":7,"feed":{"id":7}}');
   }));
   const { port } = await fixture(t, {}, { openNews: () => new WebSocket(`ws://127.0.0.1:${upstream.address().port}`) });
   const { ws } = await wsConnect(port);
   const received = [];
-  const two = new Promise(resolve => ws.on("message", data => { if (received.push(data.toString()) === 2) resolve(); }));
+  const two = new Promise(resolve => ws.on("message", data => { if (received.push(data.toString()) === 3) resolve(); }));
   // The unapproved feed is dropped on the way through, not a reason to refuse the approved one.
   ws.send(JSON.stringify({ subscribe: [{ url: FEED, name: "rename-attempt", admin: true }, { url: "https://unapproved.invalid/feed" }] }));
   await two;
-  assert.deepEqual(received, ['{"feeds":[{"id":7}]}', '{"id":2,"feed_id":7,"title":"approved"}']);
+  assert.deepEqual(received, ['{"feeds":[{"id":7}]}', '{"id":2,"feed_id":7,"title":"approved"}', '{"feed_id":7,"feed":{"id":7}}']);
   assert.deepEqual(messages, [{ subscribe: [{ url: FEED }] }]);
   const closed = once(ws, "close"); ws.send('{"unsubscribe":[]}'); await closed;
 });
