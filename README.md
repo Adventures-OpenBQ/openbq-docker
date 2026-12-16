@@ -330,3 +330,8 @@ The final V10 release receipts describe the frozen release artifacts; they do no
 For the optional live profile, obtain the built image ID and run
 `python3 scripts/live_grid_preflight.py --release 10.0.0 --image "$LIVE_GRID_IMAGE_ID" --deploy`
 with the matching Compose overlays. See [the preflight guide](docs/v10/live-grid-preflight.md).
+
+
+## Weekly table and sector example carry
+
+The [sector heatmap example](examples/sector-heatmap/README.md) adds the weekly local linked SQL and monthly sector-return workflow. Main retains its TemporalDB, PostgreSQL Workspace, Arts Charts and other opt-in routes. The managed-table source pin names this main integration; image and platform qualification remain separate from source tests.

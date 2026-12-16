@@ -23,6 +23,7 @@ The build gate executes actual V5 Python/REST queries with a stubbed public SDK
 boundary. This establishes integration and null handling, not live Yahoo access.
 No provider API key is required by our yfinance extension.
 
+The [sector heatmap example](../../examples/sector-heatmap/README.md) downloads daily adjusted closes for 11 ETFs through the local dashboard API and prepares a CSV for BDOBB linked SQL.
 
 ## Migrating other saved Yahoo URLs
 
