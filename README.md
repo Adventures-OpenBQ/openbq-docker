@@ -396,3 +396,5 @@ upstreams are documented in [the gateway guide](funnel-gateway/README.md).
 TemporalDB, PostgreSQL state deployment and Arts Charts are outside this release.
 The table source lock names the frozen maintenance client; its final image and
 release qualification must be recorded separately from source tests.
+
+The [sector heatmap example](https://github.com/Adventures-OpenBQ/openbq-docker/tree/release/v10/examples/sector-heatmap) carries the weekly local linked SQL and monthly sector-return demo into V10. Existing V10 Live Grid, News and provider examples retain their own configuration and credentials.
