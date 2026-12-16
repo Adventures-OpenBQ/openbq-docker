@@ -383,6 +383,9 @@ def create_app(*, api_key: str | None = None, seed_client=None, client_factory=N
                                          wildcard=massive_wildcard)
             return feeds._build_client(feed_key, feed, symbols)
         manager_kwargs = {"client_factory": _massive_or_eodhd}
+        if massive_wildcard:
+            # The tape is collected whether or not a US symbol is pinned or leased.
+            manager_kwargs["always_on"] = frozenset({"us"})
     manager = FeedManager(key or "", quotes, recorder=recorder, **manager_kwargs)
     leases = LeaseRegistry(manager, ttl=float(os.getenv("LIVE_GRID_LEASE_TTL_S", DEFAULT_TTL)))
     tasks: dict = {}  # background task -> its crashes (L4, supervise)

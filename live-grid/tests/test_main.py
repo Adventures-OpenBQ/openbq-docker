@@ -696,6 +696,27 @@ def test_massive_owner_setting_reaches_the_client(monkeypatch, raw, owner):
     assert _StubMassive.owners == [owner]
 
 
+@pytest.mark.parametrize("raw,always_on", [(None, frozenset()), ("false", frozenset()), ("true", frozenset({"us"}))])
+def test_the_wildcard_keeps_the_us_feed_up_with_no_symbol_wanted(monkeypatch, raw, always_on):
+    import app.massive_feed as mf
+    monkeypatch.setenv("LIVE_GRID_FEEDS", "us=massive")
+    monkeypatch.setenv("MASSIVE_API_KEY", "K")
+    if raw is None:
+        monkeypatch.delenv("LIVE_GRID_MASSIVE_WILDCARD", raising=False)
+    else:
+        monkeypatch.setenv("LIVE_GRID_MASSIVE_WILDCARD", raw)
+    monkeypatch.setattr(mf, "MassiveFeedClient", _StubMassive)
+    manager = _real_factory_client(monkeypatch).app.state.manager
+    assert manager._always_on == always_on
+    assert manager._rebuild_pending is bool(always_on)  # the first sync builds it, nothing pinned
+
+
+def test_the_wildcard_alone_does_not_keep_an_eodhd_us_feed_up(monkeypatch):
+    monkeypatch.delenv("LIVE_GRID_FEEDS", raising=False)
+    monkeypatch.setenv("LIVE_GRID_MASSIVE_WILDCARD", "true")
+    assert _real_factory_client(monkeypatch).app.state.manager._always_on == frozenset()
+
+
 def test_missing_massive_key_leaves_us_down_and_app_up(monkeypatch):
     import asyncio
     monkeypatch.setenv("LIVE_GRID_FEEDS", "us=massive")

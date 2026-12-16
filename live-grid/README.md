@@ -303,8 +303,13 @@ logos from EODHD.
   holds the whole US tape. With it on, a US pin or lease costs no vendor slot:
   `LIVE_GRID_MAX_SYMBOLS` and the `used` count in `/api/subscriptions` then cover
   only the crypto and forex symbols EODHD carries, and a changed US symbol set
-  does not reconnect the socket. The socket still exists only while at least one
-  US symbol is pinned or leased. Size kdb for the tape: about 57 bytes a kept
+  does not reconnect the socket. The socket is opened when live-grid starts and
+  kept whether or not a US symbol is pinned or leased: the tape is collected with
+  no chart open. A socket that fails to start is asked for again every minute,
+  and one that falls silent for 5 minutes is rebuilt on weekdays from 09:00 UTC
+  to midnight UTC, which is inside the extended hours (04:00-20:00 New York) on
+  EST and EDT alike; a market holiday or an early close costs a rebuild every 5
+  minutes while the tape is quiet. Size kdb for the tape: about 57 bytes a kept
   trade, roughly 2 GB a full session measured 2026-12-15.
 - A dropped socket reconnects after 5 seconds (`feeds.us.running` is false until
   it has reconnected and authenticated). After 5 reconnects in a row with no

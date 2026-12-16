@@ -23,12 +23,16 @@ LIVENESS_INTERVAL = 60.0  # seconds between zombie-feed checks
 STALE_AFTER = float(os.getenv("LIVE_GRID_FEED_STALE_S", "300"))
 
 
-def _expect_ticks(feed: str, when: datetime | None = None) -> bool:
+def _expect_ticks(feed: str, when: datetime | None = None, *, whole_tape: bool = False) -> bool:
     """Whether a healthy feed should be delivering ticks right now.
 
     crypto trades around the clock. For us, weekdays 14:30-20:00 UTC is
     inside NYSE regular hours whether the US is on EST or EDT, so silence
     there is never the market's fault.
+
+    `whole_tape`: the client carries every US trade (Massive T.*), extended hours included
+    (04:00-20:00 New York), and some symbol trades in any five minutes of them. Weekdays
+    09:00-24:00 UTC is inside those hours on EST and on EDT alike.
     """
     # ponytail: ignores US market holidays (worst case: one spurious rebuild
     # per STALE_AFTER on a holiday) and never expects forex ticks (feed is
@@ -39,6 +43,8 @@ def _expect_ticks(feed: str, when: datetime | None = None) -> bool:
     if feed != "us":
         return False
     now = when if when is not None else datetime.now(timezone.utc)
+    if whole_tape:
+        return now.weekday() < 5 and now.hour >= 9
     return now.weekday() < 5 and (14, 30) <= (now.hour, now.minute) < (20, 0)
 
 
@@ -92,6 +98,7 @@ class FeedManager:
         rebuild_delay: float = 1.0,
         recorder=None,
         clock=time.monotonic,
+        always_on: frozenset[str] = frozenset(),
     ) -> None:
         self._api_key = api_key
         self.quotes = quotes
@@ -111,7 +118,11 @@ class FeedManager:
         # feed -> EODHD's refusal message while its subscription stands refused, else None
         self._refused: dict[str, str | None] = {feed: None for feed in FEEDS}
         self.bad_messages = 0  # feed messages apply_tick raised on, skipped (L4)
-        self._rebuild_pending = False
+        # Feeds whose client is kept up with no symbol wanted: a collector on the vendor's
+        # every-symbol subscription (LIVE_GRID_MASSIVE_WILDCARD) records the tape whether or not
+        # anything is pinned or leased. The first sync builds them, so one is pending from the start.
+        self._always_on = frozenset(always_on)
+        self._rebuild_pending = bool(self._always_on)
         self._last_rebuild = float("-inf")
         # -inf, not 0.0, and for the same reason as _last_rebuild above:
         # loop.time() is CLOCK_MONOTONIC, so 0.0 is not a harmless "long
@@ -234,11 +245,15 @@ class FeedManager:
         symbols at construction, so a change means stop + new client)."""
         for feed in FEEDS:
             want = self._union(feed)
-            if want == self._active.get(feed, frozenset()):
+            # An always-on feed with no client (never built, failed to start, or dropped as a
+            # zombie) is built even though its wanted set did not change.
+            missing = feed in self._always_on and feed not in self._clients
+            if want == self._active.get(feed, frozenset()) and not missing:
                 continue
             # A client on the vendor's every-symbol subscription (Massive T.*) already carries
-            # any symbol: rebuilding it would drop the whole tape for the reconnect.
-            if want and getattr(self._clients.get(feed), "covers_all", False) is True:
+            # any symbol: rebuilding it would drop the whole tape for the reconnect. An always-on
+            # one is kept when the last symbol goes, too.
+            if (want or feed in self._always_on) and getattr(self._clients.get(feed), "covers_all", False) is True:
                 self._active[feed] = want
                 continue
             client = self._clients.pop(feed, None)
@@ -253,7 +268,8 @@ class FeedManager:
             for sym in sorted(want - rejected):
                 if normalize(sym) != sym:
                     self._reject(feed, sym, "not a feed symbol")
-            while want - rejected:
+            while want - rejected or missing:
+                missing = False  # one attempt; _check_liveness asks again if it fails
                 try:
                     # Construct on the event-loop (main) thread: see _build_client.
                     new = self._client_factory(self._api_key, feed, sorted(want - rejected))
@@ -383,13 +399,17 @@ class FeedManager:
         if now - self._last_liveness < LIVENESS_INTERVAL:
             return
         self._last_liveness = now
+        # An always-on feed that failed to start has no client to find silent: ask for it again.
+        if any(feed not in self._clients for feed in self._always_on):
+            self._rebuild_pending = True
         for feed in list(self._clients):
             # Another connection holds the key's one socket (Massive): a retry would only fight it.
             # An owner (LIVE_GRID_MASSIVE_OWNER) never sets this; its client reconnects by itself.
             if getattr(self._clients[feed], "stopped_reason", None) == "max_connections":
                 continue
             # A refused feed is retried at any hour: the refusal, not the market, keeps it silent.
-            if not (_expect_ticks(feed, when) or self._refused[feed]):
+            whole_tape = getattr(self._clients[feed], "covers_all", False) is True
+            if not (_expect_ticks(feed, when, whole_tape=whole_tape) or self._refused[feed]):
                 continue
             age = now - self._last_tick.get(feed, now)
             if age < STALE_AFTER:

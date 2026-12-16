@@ -47,6 +47,56 @@ class TestSyncFeeds:
         fake_ws_client_factory.built[0].stop.assert_not_called()
         assert m.status()["us"]["symbols"] == ["AAPL", "PLTR"]
 
+    def test_an_always_on_feed_is_built_with_no_symbol_wanted(self, fake_ws_client_factory):
+        m = FeedManager("k", QuoteTable(), client_factory=fake_ws_client_factory, rebuild_delay=0.0,
+                        always_on=frozenset({"us"}))
+        assert m._rebuild_pending  # nothing registers, so the first sync is asked for at once
+        asyncio.run(m._sync_feeds())
+        assert [(c.feed, c.symbols) for c in fake_ws_client_factory.built] == [("us", [])]
+        fake_ws_client_factory.built[0].start.assert_called_once()
+        asyncio.run(m._sync_feeds())
+        assert len(fake_ws_client_factory.built) == 1
+
+    def test_an_always_on_every_symbol_client_outlives_its_last_symbol(self, fake_ws_client_factory):
+        m = FeedManager("k", QuoteTable(), client_factory=fake_ws_client_factory, rebuild_delay=0.0,
+                        always_on=frozenset({"us"}))
+        asyncio.run(m._sync_feeds())
+        client = fake_ws_client_factory.built[0]
+        client.covers_all = True  # Massive T.*
+        m.register("c1", ["AAPL"])
+        asyncio.run(m._sync_feeds())
+        m.unregister("c1")
+        asyncio.run(m._sync_feeds())
+        assert len(fake_ws_client_factory.built) == 1 and m._clients["us"] is client
+        client.stop.assert_not_called()
+        assert m.status()["us"]["symbols"] == []
+
+    def test_an_always_on_feed_that_failed_to_start_is_asked_for_again(self, fake_ws_client_factory):
+        calls = {"n": 0}
+
+        def flaky(api_key, feed, symbols):
+            calls["n"] += 1
+            if calls["n"] == 1:
+                raise KeyError("MASSIVE_API_KEY")
+            return fake_ws_client_factory(api_key, feed, symbols)
+
+        t = {"now": 1000.0}
+        m = FeedManager("k", QuoteTable(), client_factory=flaky, rebuild_delay=0.0,
+                        always_on=frozenset({"us"}), clock=lambda: t["now"])
+        asyncio.run(m._sync_feeds())
+        assert "us" not in m._clients
+        m._rebuild_pending = False
+        asyncio.run(m._check_liveness())
+        assert m._rebuild_pending
+        asyncio.run(m._sync_feeds())
+        assert "us" in m._clients and calls["n"] == 2
+
+    def test_a_feed_that_is_not_always_on_still_waits_for_a_symbol(self, fake_ws_client_factory):
+        m = make_manager(fake_ws_client_factory)
+        assert not m._rebuild_pending
+        asyncio.run(m._sync_feeds())
+        assert fake_ws_client_factory.built == []
+
     def test_union_shrinks_on_unregister(self, fake_ws_client_factory):
         m = make_manager(fake_ws_client_factory)
         m.register("c1", ["AAPL", "MSFT"])
@@ -428,6 +478,35 @@ class TestLiveness:
         client.stop.assert_called_once()
         assert len(fake_ws_client_factory.built) == 2
         assert fake_ws_client_factory.built[1].symbols == ["AAPL", "MSFT"]
+
+    def test_the_whole_tape_is_expected_through_the_extended_hours(self):
+        from datetime import datetime, timezone
+        at = lambda day, hour, minute=0: datetime(2026, 12, day, hour, minute, tzinfo=timezone.utc)  # noqa: E731
+        # Wednesday 2026-12-16 (EST): pre-market from 09:00 UTC, after-hours until 01:00 UTC.
+        assert feeds_mod._expect_ticks("us", at(16, 9), whole_tape=True)
+        assert feeds_mod._expect_ticks("us", at(16, 23, 59), whole_tape=True)
+        assert not feeds_mod._expect_ticks("us", at(16, 8, 59), whole_tape=True)
+        assert not feeds_mod._expect_ticks("us", at(19, 15), whole_tape=True)  # Saturday
+        # Per-symbol feeds keep the regular-hours window.
+        assert not feeds_mod._expect_ticks("us", at(16, 9))
+        assert feeds_mod._expect_ticks("us", at(16, 15))
+
+    def test_a_silent_whole_tape_client_is_rebuilt_before_the_bell(self, fake_ws_client_factory):
+        t = {"now": 1000.0}
+        m = FeedManager("k", QuoteTable(), client_factory=fake_ws_client_factory, rebuild_delay=0.0,
+                        clock=lambda: t["now"], always_on=frozenset({"us"}))
+        asyncio.run(m._sync_feeds())
+        client = fake_ws_client_factory.built[0]
+        client.covers_all = True
+        m._rebuild_pending = False
+        t["now"] += feeds_mod.STALE_AFTER + 1
+        premarket = self.MARKET_OPEN.replace(hour=10)  # 06:00 New York: no per-symbol feed is expected yet
+        assert not feeds_mod._expect_ticks("us", premarket)
+        asyncio.run(m._check_liveness(when=premarket))
+        client.stop.assert_called_once()
+        assert m._rebuild_pending
+        asyncio.run(m._sync_feeds())  # no symbol is wanted, and it is built again all the same
+        assert len(fake_ws_client_factory.built) == 2 and m._clients["us"] is fake_ws_client_factory.built[1]
 
     def test_weekday_gate_excludes_saturday_within_market_hours(self, fake_ws_client_factory):
         assert not feeds_mod._expect_ticks("us", self.MARKET_SATURDAY)
