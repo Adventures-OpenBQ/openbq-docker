@@ -52,6 +52,13 @@ fragment follows the path), nothing cleverer — the same rule bdobb-v2's
 Substack newsletter gets its own), or `null` until it resolves. An icon over
 16 KiB is skipped and stays `null`, so the reply fits the public door's 64 KiB frame.
 
+**Feed update** (server → client, when a feed's favicon resolves after the reply carried `null`; sent to every socket subscribed to the feed):
+
+    {"feed_id": 3, "feed": {"id": 3, "url": "https://feeds.example/markets.rss", "title": "Markets", "favicon": "data:image/png;base64,..."}}
+
+`feed` is the same record as in the reply. `feed_id` is at the top level so the public
+door relays it by its approved-feed rule; a client that predates this frame ignores it.
+
 **Articles** (server → client, every other frame, only for the socket's subscribed feeds; the same shape on `/api/news`):
 
     {"id": 91, "feed_id": 3, "cursor": "...", "title": "...", "link": "...", "summary": "...",
