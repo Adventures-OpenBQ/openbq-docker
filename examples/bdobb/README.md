@@ -16,6 +16,8 @@ param_echo, period_echo, local_table, linked_table, linked_chart) is dropped fro
 API log names the app and the missing widget ids. A provider missing from the image therefore removes
 its examples instead of shipping blank cards.
 
+The [yfinance sector returns example](../sector-heatmap/README.md) uses the V5 sector price widget and a locally approved SQL query. Its pivot and heatmap share the **Report year** group.
+
 ## Logo
 
 The examples' `img` is `/openbq/bdobb-logo.svg`, which the lanes hook serves as `image/svg+xml`
