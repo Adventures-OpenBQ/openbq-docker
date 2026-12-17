@@ -27,3 +27,5 @@ embeds in `img_dark`/`img_light` (it reads this very file), and is byte-identica
 `3588fcde88197d2761bf489208a385d234440da9f59174a113bdae96070d3878`), Copyright 2026
 SecretoftheUniverse.com LLC, Apache-2.0. BDOBB later renamed its title from BDOBB2 to BDOBB (b6c0ce7d);
 the paths are unchanged.
+
+The [sector heatmap example](https://github.com/Adventures-OpenBQ/openbq-docker/tree/release/v10/examples/sector-heatmap) carries the weekly local linked SQL and monthly sector-return demo into V10. Existing V10 Live Grid, News and provider examples retain their own configuration and credentials.
