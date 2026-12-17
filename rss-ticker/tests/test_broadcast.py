@@ -45,6 +45,19 @@ async def test_a_socket_receives_only_its_subscribed_feeds(store):
     assert [m["feed_id"] for m in await drain(s2)] == [b]
 
 
+async def test_a_feed_update_reaches_only_the_sockets_that_named_the_feed(store):
+    a, b = add(store), add(store, url="https://y.example/rss", name="Y")
+    bc = Broadcaster(store)
+    s1, s2 = bc.subscribe(), bc.subscribe()
+    bc.set_feeds(s1, {a})
+    bc.set_feeds(s2, {b})
+    record = {"id": b, "url": "https://y.example/rss", "title": "Y", "favicon": "data:image/png;base64,AA=="}
+    bc.publish_feed(record)
+    assert await drain(s1) == []
+    # feed_id at the top level: the gateway relays a frame only by that key.
+    assert await drain(s2) == [{"feed_id": b, "feed": record}]
+
+
 async def test_payload_shape(store):
     fid = add(store, name="Reuters")
     bc = Broadcaster(store)
