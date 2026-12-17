@@ -235,6 +235,10 @@ Commits scan exact staged bytes; pushes scan current source and every new reacha
 
 Real `credentials.env` files may be used on the NAS, but stay out of Git and Docker build contexts. Example credentials must contain empty values or obvious placeholders; an `.example` suffix does not make a real key safe to publish. The one exception is `credentials.demo.env`, whose public demo values `scripts/check-public.py` allows by exact name and value. Screenshots still need visual review before publication.
 
+## Linked SQL example for BDOBB V6
+
+[Download sector ETF prices and build a paged heatmap](examples/sector-heatmap/README.md) with the private API. The walkthrough shows how to edit the query in BDOBB, inspect its output with **Check SQL** and preview the data. DuckDB runs in the client. The API supplies the prices.
+
 ## Reference backend and provider key status
 
 The stack's API image includes [the Danglewood Yahoo Finance provider](v3/yfinance/README.md),

@@ -857,7 +857,7 @@
   },
   {
     "name": "FX linked surface",
-    "description": "Keyless CFTC EURUSD implied volatility and a surface linked to the same table card. Filter or sort the table to change the chart scope; missing observations stay gaps. Requires this episode\u2019s OpenBQ backend and BDOBB build. Opens in BDOBB 4.0.0 or later.",
+    "description": "Keyless CFTC EURUSD implied volatility and a surface linked to the same table card. Filter or sort the table to change the chart scope; missing observations stay gaps. Requires this episode’s OpenBQ backend and BDOBB build. Opens in BDOBB 4.0.0 or later.",
     "img": "/openbq/bdobb-logo.svg",
     "img_dark": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMDI0IiBoZWlnaHQ9IjEwMjQiIHZpZXdCb3g9IjAgMCAxMjggMTI4IiByb2xlPSJpbWciIGFyaWEtbGFiZWw9IkJET0JCMiBhcHAgaWNvbiI+CiAgPHRpdGxlPkJET0JCMiBhcHAgaWNvbjwvdGl0bGU+CiAgPHBhdGggZmlsbD0iIzEyMTYxZCIgZD0iTTAgMGgxMjh2MTI4SDB6Ii8+PGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMTYgMTYpIHNjYWxlKDMpIj48ZyBmaWxsPSIjMjJjOTliIj48cGF0aCBkPSJNNCA0aDJ2MjJoMjJ2Mkg0eiIvPjxwYXRoIGQ9Ik0xMCAxNmgzdjZoLTN6TTE2IDEwaDN2MTJoLTN6TTIyIDRoM3YxOGgtM3oiLz48L2c+PC9nPgo8L3N2Zz4K",
     "img_light": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMDI0IiBoZWlnaHQ9IjEwMjQiIHZpZXdCb3g9IjAgMCAxMjggMTI4IiByb2xlPSJpbWciIGFyaWEtbGFiZWw9IkJET0JCMiBhcHAgaWNvbiI+CiAgPHRpdGxlPkJET0JCMiBhcHAgaWNvbjwvdGl0bGU+CiAgPHBhdGggZmlsbD0iIzEyMTYxZCIgZD0iTTAgMGgxMjh2MTI4SDB6Ii8+PGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMTYgMTYpIHNjYWxlKDMpIj48ZyBmaWxsPSIjMjJjOTliIj48cGF0aCBkPSJNNCA0aDJ2MjJoMjJ2Mkg0eiIvPjxwYXRoIGQ9Ik0xMCAxNmgzdjZoLTN6TTE2IDEwaDN2MTJoLTN6TTIyIDRoM3YxOGgtM3oiLz48L2c+PC9nPgo8L3N2Zz4K",
@@ -1325,7 +1325,7 @@
   },
   {
     "name": "Example Dashboard - Version 6.0.0",
-    "description": "The v6.0.0 Rita stage: a small board Rita can see and rearrange for you. Set the Rita URL and turn on Context sharing in AI Library \u25b8 Agents so Rita can see these cards, then ask it to work the board \u2014 \"add a note summarising the day\", \"rename this dashboard to Markets\". Every widget is a built-in, so no backend is needed. Rita arrived in 6.0.0, so this needs BDOBB 6.0.0 or later.",
+    "description": "The v6.0.0 Rita stage: a small board Rita can see and rearrange for you. Set the Rita URL and turn on Context sharing in AI Library ▸ Agents so Rita can see these cards, then ask it to work the board — \"add a note summarising the day\", \"rename this dashboard to Markets\". Every widget is a built-in, so no backend is needed. Rita arrived in 6.0.0, so this needs BDOBB 6.0.0 or later.",
     "img": "/openbq/bdobb-logo.svg",
     "img_dark": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMDI0IiBoZWlnaHQ9IjEwMjQiIHZpZXdCb3g9IjAgMCAxMjggMTI4IiByb2xlPSJpbWciIGFyaWEtbGFiZWw9IkJET0JCMiBhcHAgaWNvbiI+CiAgPHRpdGxlPkJET0JCMiBhcHAgaWNvbjwvdGl0bGU+CiAgPHBhdGggZmlsbD0iIzEyMTYxZCIgZD0iTTAgMGgxMjh2MTI4SDB6Ii8+PGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMTYgMTYpIHNjYWxlKDMpIj48ZyBmaWxsPSIjMjJjOTliIj48cGF0aCBkPSJNNCA0aDJ2MjJoMjJ2Mkg0eiIvPjxwYXRoIGQ9Ik0xMCAxNmgzdjZoLTN6TTE2IDEwaDN2MTJoLTN6TTIyIDRoM3YxOGgtM3oiLz48L2c+PC9nPgo8L3N2Zz4K",
     "img_light": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMDI0IiBoZWlnaHQ9IjEwMjQiIHZpZXdCb3g9IjAgMCAxMjggMTI4IiByb2xlPSJpbWciIGFyaWEtbGFiZWw9IkJET0JCMiBhcHAgaWNvbiI+CiAgPHRpdGxlPkJET0JCMiBhcHAgaWNvbjwvdGl0bGU+CiAgPHBhdGggZmlsbD0iIzEyMTYxZCIgZD0iTTAgMGgxMjh2MTI4SDB6Ii8+PGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMTYgMTYpIHNjYWxlKDMpIj48ZyBmaWxsPSIjMjJjOTliIj48cGF0aCBkPSJNNCA0aDJ2MjJoMjJ2Mkg0eiIvPjxwYXRoIGQ9Ik0xMCAxNmgzdjZoLTN6TTE2IDEwaDN2MTJoLTN6TTIyIDRoM3YxOGgtM3oiLz48L2c+PC9nPgo8L3N2Zz4K",
@@ -1343,7 +1343,7 @@
             "h": 10,
             "state": {
               "params": {
-                "text": "# Rita can work this board\n\nWith **Context Sharing** on (AI Library \u25b8 Agents), Rita sees every card here and can author the dashboard for you. Try asking it to:\n\n- **Add a note** \u2014 \"add a note summarising today's session\" (Rita writes a markdown card).\n- **Rename** \u2014 \"rename this dashboard to Markets\", or \"call the clock card World Clock\".\n- **Rearrange** \u2014 \"move the clock to the top\", \"make this note full width\".\n- **Add a tab** \u2014 \"add a Rates tab\".\n- **Add a widget** \u2014 \"add a clock\" (Rita finds it with search_widgets, then adds it).\n\nRita only sees the board while Context Sharing is on, and never sees a Keys widget. Everything it does is one **Undo** away."
+                "text": "# Rita can work this board\n\nWith **Context Sharing** on (AI Library ▸ Agents), Rita sees every card here and can author the dashboard for you. Try asking it to:\n\n- **Add a note** — \"add a note summarising today's session\" (Rita writes a markdown card).\n- **Rename** — \"rename this dashboard to Markets\", or \"call the clock card World Clock\".\n- **Rearrange** — \"move the clock to the top\", \"make this note full width\".\n- **Add a tab** — \"add a Rates tab\".\n- **Add a widget** — \"add a clock\" (Rita finds it with search_widgets, then adds it).\n\nRita only sees the board while Context Sharing is on, and never sees a Keys widget. Everything it does is one **Undo** away."
               }
             }
           },
@@ -1400,7 +1400,7 @@
             "h": 9,
             "state": {
               "params": {
-                "text": "## Try these gestures\n- **No mouse?** Tap the left rail to open it, and tap anywhere outside it to close. With a trackpad or Magic Keyboard it opens on hover, like on desktop.\n- **Two-finger pinch** anywhere to zoom.\n- **Drag** inside the Markdown card to scroll it.\n- **Tap** a card's \u22ef for its menu (with widget controls collapsed, tap the \u2304 first).\n- **Double-tap** a card header's empty background, or tap \u2922, to maximize, and again to restore. Double-tapping the title renames the card.\n- Tap into this note and type \u2014 the pane must not collapse while focused."
+                "text": "## Try these gestures\n- **No mouse?** Tap the left rail to open it, and tap anywhere outside it to close. With a trackpad or Magic Keyboard it opens on hover, like on desktop.\n- **Two-finger pinch** anywhere to zoom.\n- **Drag** inside the Markdown card to scroll it.\n- **Tap** a card's ⋯ for its menu (with widget controls collapsed, tap the ⌄ first).\n- **Double-tap** a card header's empty background, or tap ⤢, to maximize, and again to restore. Double-tapping the title renames the card.\n- Tap into this note and type — the pane must not collapse while focused."
               }
             }
           },
@@ -1576,7 +1576,7 @@
   },
   {
     "name": "Example Dashboard - Version 8.0.0 - Pinned Cards",
-    "description": "The v8.0.0 pinned cards: a Note pinned to the top of the tab and a Clock to the bottom, with a long Markdown card between them that scrolls while the bands stay put and walks through Pin widget \u25b8. The pins travel in BDOBB's v8 extension, so this file opens in BDOBB 8.0.0 or later. Every widget is a built-in, and the file carries no locked widgets, which would replace your own.",
+    "description": "The v8.0.0 pinned cards: a Note pinned to the top of the tab and a Clock to the bottom, with a long Markdown card between them that scrolls while the bands stay put and walks through Pin widget ▸. The pins travel in BDOBB's v8 extension, so this file opens in BDOBB 8.0.0 or later. Every widget is a built-in, and the file carries no locked widgets, which would replace your own.",
     "img": "/openbq/bdobb-logo.svg",
     "img_dark": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMDI0IiBoZWlnaHQ9IjEwMjQiIHZpZXdCb3g9IjAgMCAxMjggMTI4IiByb2xlPSJpbWciIGFyaWEtbGFiZWw9IkJET0JCMiBhcHAgaWNvbiI+CiAgPHRpdGxlPkJET0JCMiBhcHAgaWNvbjwvdGl0bGU+CiAgPHBhdGggZmlsbD0iIzEyMTYxZCIgZD0iTTAgMGgxMjh2MTI4SDB6Ii8+PGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMTYgMTYpIHNjYWxlKDMpIj48ZyBmaWxsPSIjMjJjOTliIj48cGF0aCBkPSJNNCA0aDJ2MjJoMjJ2Mkg0eiIvPjxwYXRoIGQ9Ik0xMCAxNmgzdjZoLTN6TTE2IDEwaDN2MTJoLTN6TTIyIDRoM3YxOGgtM3oiLz48L2c+PC9nPgo8L3N2Zz4K",
     "img_light": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMDI0IiBoZWlnaHQ9IjEwMjQiIHZpZXdCb3g9IjAgMCAxMjggMTI4IiByb2xlPSJpbWciIGFyaWEtbGFiZWw9IkJET0JCMiBhcHAgaWNvbiI+CiAgPHRpdGxlPkJET0JCMiBhcHAgaWNvbjwvdGl0bGU+CiAgPHBhdGggZmlsbD0iIzEyMTYxZCIgZD0iTTAgMGgxMjh2MTI4SDB6Ii8+PGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMTYgMTYpIHNjYWxlKDMpIj48ZyBmaWxsPSIjMjJjOTliIj48cGF0aCBkPSJNNCA0aDJ2MjJoMjJ2Mkg0eiIvPjxwYXRoIGQ9Ik0xMCAxNmgzdjZoLTN6TTE2IDEwaDN2MTJoLTN6TTIyIDRoM3YxOGgtM3oiLz48L2c+PC9nPgo8L3N2Zz4K",
@@ -1594,7 +1594,7 @@
             "h": 7,
             "state": {
               "params": {
-                "text": "## Pinned cards\n\nThis Note is **pinned to the top** of the tab and the Clock to the **bottom**. Scroll the tab: the Markdown card between them moves, and the two bands stay put.\n\nOn any card, **\u22ef \u25b8 Pin widget \u25b8** has **Pin to top**, **Pin to bottom** and **Unpin**. Drag a band's corner grips to make it taller or shorter. One card per edge per tab: pinning a second swaps the first back into the grid."
+                "text": "## Pinned cards\n\nThis Note is **pinned to the top** of the tab and the Clock to the **bottom**. Scroll the tab: the Markdown card between them moves, and the two bands stay put.\n\nOn any card, **⋯ ▸ Pin widget ▸** has **Pin to top**, **Pin to bottom** and **Unpin**. Drag a band's corner grips to make it taller or shorter. One card per edge per tab: pinning a second swaps the first back into the grid."
               },
               "chartView": {
                 "enabled": false,
@@ -1610,7 +1610,7 @@
             "h": 40,
             "state": {
               "params": {
-                "text": "# Scroll me\n\nThis long card sits in the grid between the two pinned bands. Scroll the tab and it moves while the Note above and the Clock below stay in view.\n\n## Try\n\n1. Open this card's **\u22ef** menu and choose **Pin widget \u25b8 Pin to top**. It swaps places with the Note, which goes back into the grid.\n2. Choose **Unpin** on it to put it back where it was.\n3. **Maximize** a pinned card: it covers the bands, and **Escape** puts it back.\n\n## Where a pin travels\n\nA pin is saved with the dashboard and syncs with it. **Save\u2026** in the **BDOBB Workspace** format carries it in BDOBB's v8 extension, which is why this file needs BDOBB 8.0.0 or later. **Duplicate** and **Copy to** never copy a pin.\n\n## Locked widgets are different\n\nA widget along an edge of every dashboard is *locked*, not pinned, and is set up in **Settings \u25b8 Locked Widgets**. This example carries none: importing locked widgets replaces your own.\n\n---\n\nMore room to scroll.\n\n---\n\nAnd a little more."
+                "text": "# Scroll me\n\nThis long card sits in the grid between the two pinned bands. Scroll the tab and it moves while the Note above and the Clock below stay in view.\n\n## Try\n\n1. Open this card's **⋯** menu and choose **Pin widget ▸ Pin to top**. It swaps places with the Note, which goes back into the grid.\n2. Choose **Unpin** on it to put it back where it was.\n3. **Maximize** a pinned card: it covers the bands, and **Escape** puts it back.\n\n## Where a pin travels\n\nA pin is saved with the dashboard and syncs with it. **Save…** in the **BDOBB Workspace** format carries it in BDOBB's v8 extension, which is why this file needs BDOBB 8.0.0 or later. **Duplicate** and **Copy to** never copy a pin.\n\n## Locked widgets are different\n\nA widget along an edge of every dashboard is *locked*, not pinned, and is set up in **Settings ▸ Locked Widgets**. This example carries none: importing locked widgets replaces your own.\n\n---\n\nMore room to scroll.\n\n---\n\nAnd a little more."
               },
               "chartView": {
                 "enabled": false,
@@ -2208,5 +2208,355 @@
     },
     "groups": [],
     "prompts": []
+  },
+  {
+    "name": "yfinance sector returns",
+    "description": "Monthly sector ETF returns from Yahoo Finance. Review the query on Sector returns SQL and choose Enable locally. Scroll over the focused heatmap to change the year in both the chart and the Monthly matrix pivot.",
+    "img": "/openbq/bdobb-logo.svg",
+    "img_dark": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMDI0IiBoZWlnaHQ9IjEwMjQiIHZpZXdCb3g9IjAgMCAxMjggMTI4IiByb2xlPSJpbWciIGFyaWEtbGFiZWw9IkJET0JCMiBhcHAgaWNvbiI+CiAgPHRpdGxlPkJET0JCMiBhcHAgaWNvbjwvdGl0bGU+CiAgPHBhdGggZmlsbD0iIzEyMTYxZCIgZD0iTTAgMGgxMjh2MTI4SDB6Ii8+PGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMTYgMTYpIHNjYWxlKDMpIj48ZyBmaWxsPSIjMjJjOTliIj48cGF0aCBkPSJNNCA0aDJ2MjJoMjJ2Mkg0eiIvPjxwYXRoIGQ9Ik0xMCAxNmgzdjZoLTN6TTE2IDEwaDN2MTJoLTN6TTIyIDRoM3YxOGgtM3oiLz48L2c+PC9nPgo8L3N2Zz4K",
+    "img_light": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMDI0IiBoZWlnaHQ9IjEwMjQiIHZpZXdCb3g9IjAgMCAxMjggMTI4IiByb2xlPSJpbWciIGFyaWEtbGFiZWw9IkJET0JCMiBhcHAgaWNvbiI+CiAgPHRpdGxlPkJET0JCMiBhcHAgaWNvbjwvdGl0bGU+CiAgPHBhdGggZmlsbD0iIzEyMTYxZCIgZD0iTTAgMGgxMjh2MTI4SDB6Ii8+PGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMTYgMTYpIHNjYWxlKDMpIj48ZyBmaWxsPSIjMjJjOTliIj48cGF0aCBkPSJNNCA0aDJ2MjJoMjJ2Mkg0eiIvPjxwYXRoIGQ9Ik0xMCAxNmgzdjZoLTN6TTE2IDEwaDN2MTJoLTN6TTIyIDRoM3YxOGgtM3oiLz48L2c+PC9nPgo8L3N2Zz4K",
+    "allowCustomization": true,
+    "tabs": {
+      "t1": {
+        "id": "t1",
+        "name": "2016–2025",
+        "layout": [
+          {
+            "i": "openbq_sector_prices",
+            "x": 0,
+            "y": 22,
+            "w": 12,
+            "h": 14,
+            "state": {
+              "params": {},
+              "chartView": {
+                "enabled": false,
+                "chartType": "line"
+              },
+              "extensions": {
+                "bdobb": {
+                  "schemaVersion": 1,
+                  "profile": "v3",
+                  "title": "Daily prices"
+                }
+              }
+            }
+          },
+          {
+            "i": "linked_table",
+            "x": 12,
+            "y": 22,
+            "w": 28,
+            "h": 14,
+            "state": {
+              "params": {},
+              "chartView": {
+                "enabled": false,
+                "chartType": "line"
+              },
+              "extensions": {
+                "bdobb": {
+                  "schemaVersion": 1,
+                  "profile": "v3",
+                  "title": "Sector returns SQL"
+                }
+              }
+            }
+          },
+          {
+            "i": "linked_chart",
+            "x": 0,
+            "y": 0,
+            "w": 40,
+            "h": 11,
+            "groups": [
+              "Report year"
+            ],
+            "groupBindings": [
+              {
+                "group": "Report year",
+                "paramName": "chart:page:Year"
+              }
+            ],
+            "state": {
+              "params": {},
+              "chartView": {
+                "enabled": false,
+                "chartType": "line"
+              },
+              "extensions": {
+                "bdobb": {
+                  "schemaVersion": 1,
+                  "profile": "v3",
+                  "title": "Monthly sector returns (%) · 2016–2025 · Yahoo Finance"
+                }
+              }
+            }
+          },
+          {
+            "i": "linked_table",
+            "x": 0,
+            "y": 11,
+            "w": 40,
+            "h": 11,
+            "state": {
+              "params": {},
+              "chartView": {
+                "enabled": false,
+                "chartType": "line"
+              },
+              "extensions": {
+                "bdobb": {
+                  "schemaVersion": 1,
+                  "profile": "v3",
+                  "title": "Monthly matrix (%)"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    "groups": [
+      {
+        "name": "Report year",
+        "type": "param",
+        "paramName": "Year",
+        "defaultValue": "2025",
+        "groupType": "Year"
+      }
+    ],
+    "prompts": [],
+    "extensions": {
+      "bdobb": {
+        "schemaVersion": 1,
+        "profile": "v4",
+        "base": {
+          "schemaVersion": 1,
+          "profile": "v3",
+          "tabOrder": [
+            "t1"
+          ]
+        },
+        "cards": [
+          {
+            "ref": "c0",
+            "tab": "t1",
+            "index": 0,
+            "extras": {}
+          },
+          {
+            "ref": "c1",
+            "tab": "t1",
+            "index": 1,
+            "extras": {
+              "linkedSql": {
+                "version": 1,
+                "sql": "-- Copyright 2026 SecretoftheUniverse.com LLC. SPDX-License-Identifier: AGPL-3.0-only\n-- Each January return needs the preceding December close.\nWITH daily AS (\n  SELECT symbol, CAST(\"date\" AS DATE) AS day_key,\n         CAST(adjusted_close AS DOUBLE) AS px\n  FROM prices\n), month_ends AS (\n  SELECT symbol, year(day_key) AS yr, month(day_key) AS mo, px\n  FROM daily\n  WHERE day_key IS NOT NULL\n  QUALIFY row_number() OVER (\n    PARTITION BY symbol, year(day_key), month(day_key) ORDER BY day_key DESC\n  ) = 1\n), returns AS (\n  SELECT a.symbol, a.yr, a.mo,\n         round(100 * (a.px / nullif(b.px, 0) - 1), 2) AS pct\n  FROM month_ends a\n  LEFT JOIN month_ends b ON a.symbol = b.symbol\n    AND a.yr * 12 + a.mo = b.yr * 12 + b.mo + 1\n)\nSELECT yr AS \"Year\", CASE\n         WHEN symbol = 'XLB' THEN 'Materials'\n         WHEN symbol = 'XLC' THEN 'Communication services'\n         WHEN symbol = 'XLE' THEN 'Energy'\n         WHEN symbol = 'XLF' THEN 'Financials'\n         WHEN symbol = 'XLI' THEN 'Industrials'\n         WHEN symbol = 'XLK' THEN 'Technology'\n         WHEN symbol = 'XLP' THEN 'Consumer staples'\n         WHEN symbol = 'XLRE' THEN 'Real estate'\n         WHEN symbol = 'XLU' THEN 'Utilities'\n         WHEN symbol = 'XLV' THEN 'Health care'\n         WHEN symbol = 'XLY' THEN 'Consumer discretionary'\n         ELSE symbol END AS \"Sector\",\n       max(pct) FILTER (WHERE mo = 1) AS \"Jan\",\n       max(pct) FILTER (WHERE mo = 2) AS \"Feb\",\n       max(pct) FILTER (WHERE mo = 3) AS \"Mar\",\n       max(pct) FILTER (WHERE mo = 4) AS \"Apr\",\n       max(pct) FILTER (WHERE mo = 5) AS \"May\",\n       max(pct) FILTER (WHERE mo = 6) AS \"Jun\",\n       max(pct) FILTER (WHERE mo = 7) AS \"Jul\",\n       max(pct) FILTER (WHERE mo = 8) AS \"Aug\",\n       max(pct) FILTER (WHERE mo = 9) AS \"Sep\",\n       max(pct) FILTER (WHERE mo = 10) AS \"Oct\",\n       max(pct) FILTER (WHERE mo = 11) AS \"Nov\",\n       max(pct) FILTER (WHERE mo = 12) AS \"Dec\"\nFROM returns\nGROUP BY yr, symbol\nORDER BY \"Year\", \"Sector\"\n",
+                "sources": [
+                  {
+                    "alias": "prices",
+                    "sourceRef": "c0"
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "ref": "c2",
+            "tab": "t1",
+            "index": 2,
+            "extras": {
+              "linkedChart": {
+                "type": "heatmap",
+                "display": "grouped",
+                "category": "Sector",
+                "pageField": "Year",
+                "measures": [
+                  "Jan",
+                  "Feb",
+                  "Mar",
+                  "Apr",
+                  "May",
+                  "Jun",
+                  "Jul",
+                  "Aug",
+                  "Sep",
+                  "Oct",
+                  "Nov",
+                  "Dec"
+                ],
+                "heatmapPercent": true
+              },
+              "sourceRef": "c1"
+            }
+          },
+          {
+            "ref": "c3",
+            "tab": "t1",
+            "index": 3,
+            "extras": {
+              "compactRows": true,
+              "tableDefinition": {
+                "table": {
+                  "widths": {
+                    "\u001egroup": 196,
+                    "rJan": 73,
+                    "rFeb": 73,
+                    "rMar": 73,
+                    "rApr": 73,
+                    "rMay": 73,
+                    "rJun": 73,
+                    "rJul": 73,
+                    "rAug": 73,
+                    "rSep": 73,
+                    "rOct": 73,
+                    "rNov": 73,
+                    "rDec": 73
+                  }
+                },
+                "search": "",
+                "analytical": {
+                  "schemaVersion": 1,
+                  "enabled": true,
+                  "params": {
+                    "promotePage": true,
+                    "filters": []
+                  },
+                  "categories": [
+                    {
+                      "id": "catSector",
+                      "name": "Sector",
+                      "sourceFieldId": "Sector",
+                      "transform": "native"
+                    },
+                    {
+                      "id": "catYear",
+                      "name": "Year",
+                      "sourceFieldId": "Year",
+                      "transform": "native"
+                    }
+                  ],
+                  "measures": [
+                    {
+                      "id": "rJan",
+                      "sourceFieldId": "Jan",
+                      "customLabel": "Jan",
+                      "aggregation": "max"
+                    },
+                    {
+                      "id": "rFeb",
+                      "sourceFieldId": "Feb",
+                      "customLabel": "Feb",
+                      "aggregation": "max"
+                    },
+                    {
+                      "id": "rMar",
+                      "sourceFieldId": "Mar",
+                      "customLabel": "Mar",
+                      "aggregation": "max"
+                    },
+                    {
+                      "id": "rApr",
+                      "sourceFieldId": "Apr",
+                      "customLabel": "Apr",
+                      "aggregation": "max"
+                    },
+                    {
+                      "id": "rMay",
+                      "sourceFieldId": "May",
+                      "customLabel": "May",
+                      "aggregation": "max"
+                    },
+                    {
+                      "id": "rJun",
+                      "sourceFieldId": "Jun",
+                      "customLabel": "Jun",
+                      "aggregation": "max"
+                    },
+                    {
+                      "id": "rJul",
+                      "sourceFieldId": "Jul",
+                      "customLabel": "Jul",
+                      "aggregation": "max"
+                    },
+                    {
+                      "id": "rAug",
+                      "sourceFieldId": "Aug",
+                      "customLabel": "Aug",
+                      "aggregation": "max"
+                    },
+                    {
+                      "id": "rSep",
+                      "sourceFieldId": "Sep",
+                      "customLabel": "Sep",
+                      "aggregation": "max"
+                    },
+                    {
+                      "id": "rOct",
+                      "sourceFieldId": "Oct",
+                      "customLabel": "Oct",
+                      "aggregation": "max"
+                    },
+                    {
+                      "id": "rNov",
+                      "sourceFieldId": "Nov",
+                      "customLabel": "Nov",
+                      "aggregation": "max"
+                    },
+                    {
+                      "id": "rDec",
+                      "sourceFieldId": "Dec",
+                      "customLabel": "Dec",
+                      "aggregation": "max"
+                    }
+                  ],
+                  "formulas": [],
+                  "layout": {
+                    "rows": [
+                      "catSector"
+                    ],
+                    "columns": [],
+                    "values": [
+                      "rJan",
+                      "rFeb",
+                      "rMar",
+                      "rApr",
+                      "rMay",
+                      "rJun",
+                      "rJul",
+                      "rAug",
+                      "rSep",
+                      "rOct",
+                      "rNov",
+                      "rDec"
+                    ],
+                    "page": {
+                      "categoryId": "catYear",
+                      "memberKeys": [
+                        "[\"bigint\",\"2025\"]"
+                      ]
+                    }
+                  },
+                  "checklists": [],
+                  "resultFilters": [],
+                  "subtotals": {
+                    "grandTotal": false,
+                    "groups": false
+                  }
+                }
+              },
+              "sourceRef": "c1",
+              "pivotBindings": [
+                {
+                  "group": "Report year",
+                  "paramName": "pivot:page"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    }
   }
 ]
