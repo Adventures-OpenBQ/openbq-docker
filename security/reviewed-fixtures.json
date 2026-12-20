@@ -712,5 +712,11 @@
     "rule": "generic-api-key",
     "content_sha256": "4e7a26e963fea83c5a9b34f06cbeb0cbbedf0406f673724ee43c37b000345479",
     "reason": "All prior package source digests preserved. Only new value is the upstream IMF dispatcher SHA256 verified in V3; the flagged OpenAPI source digest is unchanged."
+  },
+  {
+    "path": "provider-fixes/original-sha256.json",
+    "rule": "generic-api-key",
+    "content_sha256": "30f05347464f9650aa5f9f2fa628960466fc50fca3a161b30d2ebdf0cdc29c87",
+    "reason": "Exact provider integrity manifest. Existing source digests unchanged, with three published SHA-256 values verified against the pinned Richmond survey, Treasury auction and Nasdaq IPO source files."
   }
 ]

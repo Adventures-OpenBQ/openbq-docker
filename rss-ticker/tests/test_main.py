@@ -98,6 +98,23 @@ def test_new_feed_resolves_its_favicon_in_the_background(tmp_path, monkeypatch):
     assert calls == ["https://a.example/rss"]
 
 
+def test_an_open_socket_is_sent_the_feed_record_once_its_favicon_resolves(tmp_path, monkeypatch):
+    async def fake_resolve(client, url):
+        return "data:image/png;base64,AA=="
+
+    monkeypatch.setattr("rss_ticker.favicon.resolve_favicon", fake_resolve)
+    with TestClient(app_for(tmp_path)) as client:
+        with client.websocket_connect("/ws/news") as ws:
+            ws.send_json({"subscribe": [{"url": "https://a.example/rss", "name": "A"}]})
+            reply = ws.receive_json()["feeds"][0]
+            assert reply["favicon"] is None
+            update = ws.receive_json()
+    assert update == {
+        "feed_id": reply["id"],
+        "feed": {**reply, "favicon": "data:image/png;base64,AA=="},
+    }
+
+
 def test_database_persists_across_builds(tmp_path):
     cfg = tmp_path / "config.yaml"
     cfg.write_text(CONFIG)
