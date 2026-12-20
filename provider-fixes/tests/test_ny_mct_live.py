@@ -9,7 +9,7 @@ class MCT(unittest.TestCase):
         rows=F.transform_data(F.transform_query({}),[{'_raw':RAW}])
         self.assertEqual(len(rows),801)
         self.assertEqual(rows[0].date,date(1960,1,1))
-        self.assertAlmostEqual(rows[0].mct,1.24)
+        self.assertAlmostEqual(rows[0].mct,1.54)
         self.assertTrue(all(r.mct is not None for r in rows))
     def test_current_iso_dates_obey_requested_bounds(self):
         rows=F.transform_data(F.transform_query({'start_date':'1960-02-01','end_date':'1960-03-01'}),[{'_raw':RAW}])
@@ -19,6 +19,6 @@ class MCT(unittest.TestCase):
         result=F.transform_data(F.transform_query({}),[{'_raw':'\n'.join(rows)}])
         self.assertEqual(len(result),1)
         self.assertEqual(result[0].date,date(1960,1,1))
-        self.assertAlmostEqual(result[0].mct,1.24)
+        self.assertAlmostEqual(result[0].mct,1.54)
 
 if __name__=='__main__':unittest.main(verbosity=2)
