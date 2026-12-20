@@ -1708,5 +1708,11 @@
     "rule": "generic-api-key",
     "content_sha256": "3cfb22300f083bc6e3387aed4f2679591eb3442d5abc1c212a99d48ae0740c24",
     "reason": "Same RFC 6455 sample Sec-WebSocket-Key as the existing reviewed entries, line unchanged. The only edit extends the approved-subscription relay test with two feed-update frames (one dropped, one forwarded). Exact normalized full test file only; approved by the owner 2026-12-16."
+  },
+  {
+    "path": "provider-fixes/original-sha256.json",
+    "rule": "generic-api-key",
+    "content_sha256": "964bc91649d78bfd70d25c471f4f44110aa97666816a49362925f57146f0fa90",
+    "reason": "Exact provider integrity manifest. Existing source digests unchanged, with three published SHA-256 values verified against the pinned Richmond survey, Treasury auction and Nasdaq IPO source files."
   }
 ]
