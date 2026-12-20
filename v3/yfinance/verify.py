@@ -100,6 +100,68 @@ yf.Ticker.get_info = lambda self: {
 }
 
 client = TestClient(app)
+
+
+def check_ipo_filters():
+    """Exercise the installed route and Yahoo query builder without external traffic."""
+    from unittest.mock import patch
+    from yfinance.data import YfData
+
+    try:
+        metadata.version("openbb-equity")
+    except metadata.PackageNotFoundError:
+        widget = "yfinance_equity_calendar_ipo_yfinance_obb"
+    else:
+        widget = "equity_calendar_ipo_yfinance_obb"
+    endpoint = widgets[widget]["endpoint"]
+    dates = {"start_date": "2026-11-01", "end_date": "2026-12-30"}
+    alternatives = {
+        "operator": "OR",
+        "operands": [
+            {"operator": "GTELT", "operands": [field, "2026-11-01", "2026-12-30"]}
+            for field in ("startdatetime", "filingdate", "amendeddate")
+        ],
+    }
+    labels = ["Symbol", "Date", "Filing Date", "Amended Date",
+              "Price From", "Price To", "Price", "Shares"]
+    # Deliberately return extra rows, including a non-match before the requested IPO.
+    document = {
+        "columns": [{"label": label} for label in labels],
+        "rows": [[ticker, "2026-12-21", None, None, 1, 2, 1, 500]
+                 for ticker in ("TRMD", "DIVZ", "CNTM")],
+    }
+    with patch.object(YfData, "post") as post:
+        post.return_value.json.return_value = {"finance": {"result": [{"documents": [document]}]}}
+
+        def request(**filters):
+            post.reset_mock()
+            response = client.get(endpoint, params={**dates, "provider": "yfinance", **filters})
+            post.assert_called_once()
+            return response, post.call_args.kwargs["body"]
+
+        response, body = request(symbol="divz", limit=1)
+        assert body["query"] == {
+            "operator": "AND",
+            "operands": [alternatives, {"operator": "EQ", "operands": ["ticker", "DIVZ"]}],
+        }, body
+        assert body["size"] == 1, body
+        assert response.status_code == 200, response.text
+        assert [row["symbol"] for row in response.json()["results"]] == ["DIVZ"], response.text
+
+        response, body = request(limit=2)
+        assert body["query"] == alternatives and body["size"] == 2, body
+        assert [row["symbol"] for row in response.json()["results"]] == ["TRMD", "DIVZ"]
+        response, body = request()
+        assert body["size"] == 100, body
+        assert [row["symbol"] for row in response.json()["results"]] == ["TRMD", "DIVZ", "CNTM"]
+        response, body = request(symbol="ZZZZ", limit=150)
+        assert body["size"] == 100, body
+        assert response.status_code == 204 and not response.content, response.status_code
+
+
+check_ipo_filters()
+print("PASS: Yahoo IPO symbol before limit, dates, default cap, index and no match")
+
 r = client.get(
     "/api/v1/yfinance/equity/historical",
     params={
