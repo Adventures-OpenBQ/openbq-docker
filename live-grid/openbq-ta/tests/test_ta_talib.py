@@ -103,10 +103,6 @@ def test_stochastics_fast_and_slow(frame, ohlcv):
     _same(slow["stoch_d"], d, EXACT)
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "the engine's mean deviation averages each bar's distance from its OWN mean; "
-    "the standard takes the window's distances from the CURRENT mean. Up to 80 "
-    "CCI points apart on this fixture. Engine fix pending a decision."))
 def test_cci(frame, ohlcv):
     _same(_run(frame, "cci", period=20)["cci"],
           talib.CCI(ohlcv["high"], ohlcv["low"], ohlcv["close"], 20), EXACT)
