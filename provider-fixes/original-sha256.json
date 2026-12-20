@@ -154,5 +154,8 @@
   "openbb_us_eia/models/short_term_energy_outlook.py": "d600286d0d3fc2e1e7a6df442e0019801a3737671b5264b482aa2371c1ab4021",
   "openbb_us_eia/utils/catalog.py": "baf09d0355483b1d20bb99c0fc4d4b7ae089ea05d2ead784343382a9569563df",
   "openbb_us_eia/utils/generate_catalog.py": "b769c7506f4159c673395ef18646a6d319451b88dec1ce4c757970daa83d3cbb",
-  "openbb_us_eia/utils/international.py": null
+  "openbb_us_eia/utils/international.py": null,
+  "openbb_federal_reserve/models/regional/richmond_service_sector.py": "935c6a2eee07ab562e89fa62fac64fda142ce654eb3121bfd9d0694953624b4f",
+  "openbb_government_us/treasury/models/treasury_auctions.py": "ae8f40b17d052de45bd9f22feb4124027b6ac1de6b43628f04a4517e696ec546",
+  "openbb_nasdaq/models/calendar_ipo.py": "b4ea625e34f7bce97e2820e1342005c4e44e5b46844a2a0c1b67ab14e3a0cca6"
 }
