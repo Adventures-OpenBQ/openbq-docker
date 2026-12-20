@@ -15,7 +15,7 @@ import httpx
 import uvicorn
 from fastapi import FastAPI
 
-from .api import create_app
+from .api import create_app, feed_record
 from .broadcast import Broadcaster
 from .config import ConfigError, load_config
 from .favicon import refresh_favicons, resolve_and_store
@@ -58,11 +58,19 @@ def build(config_path: Path, db_path: str, env: Mapping[str, str] | None = None)
     # configured, which makes /widgets.json {} and /api/live/* 404.
     live = LiveTV(config.live_tv, client_getter=lambda: holder.get("client")) if config.live_tv else None
 
+    async def resolve_and_announce(client: httpx.AsyncClient, feed: Feed) -> None:
+        # The subscribe reply went out before this lookup began, so the socket that
+        # added the feed has a record with no favicon: send it the finished one.
+        await resolve_and_store(store, client, feed)
+        fresh = store.get_feed(feed.id)
+        if fresh is not None and fresh.favicon:
+            broadcaster.publish_feed(feed_record(fresh))
+
     def on_feed_added(feed: Feed) -> None:
         client = holder.get("client")
         if client is None:
             return
-        task = asyncio.create_task(resolve_and_store(store, client, feed))
+        task = asyncio.create_task(resolve_and_announce(client, feed))
         background.add(task)
         task.add_done_callback(background.discard)
 

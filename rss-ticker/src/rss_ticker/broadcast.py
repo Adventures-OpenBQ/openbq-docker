@@ -93,14 +93,22 @@ class Broadcaster:
             if article.feed_id not in names:
                 feed = self.store.get_feed(article.feed_id)
                 names[article.feed_id] = feed.name if feed else None
-            payload = article_payload(article, names[article.feed_id])
-            for sub in list(self._subs):
-                if article.feed_id not in sub.feed_ids:
-                    continue
-                try:
-                    sub.queue.put_nowait(payload)
-                except asyncio.QueueFull:
-                    sub.dropped = True
-                    sub.closed.set()
-                    self.unsubscribe(sub)
-                    log.warning("Dropped a slow subscriber")
+            self._send(article.feed_id, article_payload(article, names[article.feed_id]))
+
+    def publish_feed(self, record: dict) -> None:
+        """A feed's record, changed after the subscribe reply carried it (its favicon
+        resolved), to the sockets that named the feed. `feed_id` sits at the top level
+        because the gateway relays a frame only by that key."""
+        self._send(record["id"], {"feed_id": record["id"], "feed": record})
+
+    def _send(self, feed_id: int, payload: dict) -> None:
+        for sub in list(self._subs):
+            if feed_id not in sub.feed_ids:
+                continue
+            try:
+                sub.queue.put_nowait(payload)
+            except asyncio.QueueFull:
+                sub.dropped = True
+                sub.closed.set()
+                self.unsubscribe(sub)
+                log.warning("Dropped a slow subscriber")
