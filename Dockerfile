@@ -51,12 +51,15 @@ FROM api AS v3
 COPY v3/yfinance/requirements.extra.lock /tmp/yfinance-extra.lock
 COPY --from=yfinance-build /wheels/openbq_yfinance_compat-1.0.2-py3-none-any.whl /tmp/openbq_yfinance_compat-1.0.2-py3-none-any.whl
 COPY key-maint/LICENSE /usr/share/doc/openbb-yfinance/COPYING
+COPY v3/yfinance/data-repairs /usr/share/doc/openbb-yfinance/data-repairs
 COPY v3/yfinance/source.json v3/yfinance/attach_compat.py /usr/share/doc/openbb-yfinance/
 COPY v3/yfinance/compat /usr/share/doc/openbb-yfinance/compat
 RUN python -m pip install --no-deps -r /tmp/yfinance-extra.lock \
     && python -m pip install --no-deps /tmp/openbq_yfinance_compat-1.0.2-py3-none-any.whl \
     && python /usr/share/doc/openbb-yfinance/attach_compat.py \
     && python -m pip check && cd / && openbb-build
+COPY v3/yfinance/verify_provider_data.py /tmp/verify_provider_data.py
+RUN python /tmp/verify_provider_data.py && rm /tmp/verify_provider_data.py
 COPY v3/yfinance/verify.py /tmp/verify-yfinance.py
 COPY v3/yfinance/test_news_transport.py /tmp/test-news-transport.py
 COPY v3/yfinance/verify_selected_chain.py /tmp/verify-selected-chain.py

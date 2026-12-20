@@ -1,0 +1,5 @@
+Derived from openbb-yfinance 2.1.0, https://github.com/deeleeramone/openbb-danglewood
+AGPL-3.0-only. See ../COPYING in the installed source distribution.
+Changes to dividend yield, splits pagination and reported EPS are from
+Danglewood PRs 6, 7 and 9 respectively. The SHA-256 checks in attach_compat.py
+bind the original wheel sources and the replacement source files.
