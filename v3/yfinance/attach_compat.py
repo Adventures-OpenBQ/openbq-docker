@@ -88,6 +88,37 @@ if sha256(installed).hexdigest() != patched:
         raise RuntimeError("Unexpected Yahoo IPO calendar patch")
     changes.append((ipo, content))
 
+# Source-reviewed corrections to openbb-yfinance 2.1.0. Validate the complete
+# set before replacing any installed inode, just like the route attachments.
+repairs = {
+    "calendar_earnings.py": (
+        "45f1fe136c84b2f48b0240cbae2abe5f8d6d66bf8370d5465e9ac7e91916ca8b",
+        "848ef4fbcd42a4acf22fe678c49547ac6abae92709fcc98a8c6eb83724e5e843",
+    ),
+    "calendar_splits.py": (
+        "db68252a0306225342ddb52b2127c3bc129e9492ec086d7cb91020b83c07aed5",
+        "60b612f1f22fcdd61b47c143157e6a1d837103ee1e16869fa4200d28af4a8584",
+    ),
+    "equity_profile.py": (
+        "868b452408e9ba5661ae2637e31c4ff968aa35f3dfa0e249ff46d9ab9f4c6175",
+        "2a929e0dde9dbbedcbb73cc358f5b2e26c64fe0c1478a791c5cf4032d61ca6fd",
+    ),
+    "key_metrics.py": (
+        "85594ff2e0e24daa60c88c3d1110f135f5288f2ec2aa7ae93e48915e1d5d625d",
+        "cff20ac9b8241bc2a66c7c7f258b9f3f2881099c065c2329c6e7d19bfb6f0f6d",
+    ),
+}
+for name, (before, after) in repairs.items():
+    path = provider.locate_file(f"openbb_yfinance/models/{name}")
+    replacement = (Path(__file__).with_name("data-repairs") / name).read_bytes()
+    if sha256(replacement).hexdigest() != after:
+        raise RuntimeError(f"Unexpected Yahoo repair: {name}")
+    digest = sha256(path.read_bytes()).hexdigest()
+    if digest not in (before, after):
+        raise RuntimeError(f"Unexpected Yahoo provider source: {name}")
+    if digest == before:
+        changes.append((path, replacement))
+
 for path, content in changes:
     # A local resolver may hard-link a wheel from its cache into the environment.
     # Replace the installed inode so attaching here also preserves that cache.

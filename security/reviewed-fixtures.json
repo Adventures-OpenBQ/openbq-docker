@@ -718,5 +718,11 @@
     "rule": "generic-api-key",
     "content_sha256": "bb36d25c8846ff3c187358744af8d8522aa80a9308d3c733c31dcbdf13f5dcb0",
     "reason": "Exact source-integrity manifest after IMF Sankey layout carry: all previous release-specific original hashes unchanged; only added verified openbb-imf imf_views.py original hash. Values remain64hex or null, no credentials. Exact file/hash/rule only."
+  },
+  {
+    "path": "provider-fixes/original-sha256.json",
+    "rule": "generic-api-key",
+    "content_sha256": "382083d2ddda7343abbeb6564144d2d67fb282d82888bbac8c0576e13d4d1839",
+    "reason": "Exact provider integrity manifest. Existing source digests unchanged, with three published SHA-256 values verified against the pinned Richmond survey, Treasury auction and Nasdaq IPO source files."
   }
 ]
