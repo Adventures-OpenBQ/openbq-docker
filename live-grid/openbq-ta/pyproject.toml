@@ -14,7 +14,7 @@ license = { text = "Apache-2.0" }
 dependencies = ["polars>=2.0,<3"]
 
 [project.optional-dependencies]
-dev = ["pytest", "ruff==0.15.22"]
+dev = ["pytest", "ruff==0.15.22", "TA-Lib>=0.6"]
 
 [tool.setuptools]
 packages = ["openbq_ta"]
