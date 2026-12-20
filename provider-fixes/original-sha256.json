@@ -169,5 +169,8 @@
   "openbb_government_us/treasury/assets/apps.json": "4d6406d21555d0d87c7c32b72ba9f936ac705084bc74b47536b96c7441e328b0",
   "openbb_ecb/ecb_router.py": "bba32e67391007ddebf27e873ebcf8a280c0af01da11ce9e0450c85e6615793c",
   "openbb_government_us/usda/usda_router.py": "615732b9381be2bd6dd59d02a50e4847808cbf2434f6133cab808dddeb5b553b",
-  "openbb_tmx/routers/etf.py": "7c6c272adf395b3b0dd1eebe4796324ffe89b1aaec05f0c59b03af79bee7915d"
+  "openbb_tmx/routers/etf.py": "7c6c272adf395b3b0dd1eebe4796324ffe89b1aaec05f0c59b03af79bee7915d",
+  "openbb_federal_reserve/models/regional/richmond_service_sector.py": "935c6a2eee07ab562e89fa62fac64fda142ce654eb3121bfd9d0694953624b4f",
+  "openbb_government_us/treasury/models/treasury_auctions.py": "ae8f40b17d052de45bd9f22feb4124027b6ac1de6b43628f04a4517e696ec546",
+  "openbb_nasdaq/models/calendar_ipo.py": "b4ea625e34f7bce97e2820e1342005c4e44e5b46844a2a0c1b67ab14e3a0cca6"
 }

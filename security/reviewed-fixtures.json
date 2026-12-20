@@ -1678,5 +1678,11 @@
     "rule": "generic-api-key",
     "content_sha256": "3417686021cd34fbfb9a7cd6e3761fc78965b2653825c98c7ca3f75396ea83c4",
     "reason": "Exact union of both public provider preimage manifests. Every value is null for a new module or a64-digit SHA256 of a source file; values exactly match public main/V10 records. Not API credentials."
+  },
+  {
+    "path": "provider-fixes/original-sha256.json",
+    "rule": "generic-api-key",
+    "content_sha256": "b4a2f3c31a55450331b7f8381191dc6f066394fcb67b45866793e0ec6971ccf3",
+    "reason": "Exact provider integrity manifest. Existing source digests unchanged, with three published SHA-256 values verified against the pinned Richmond survey, Treasury auction and Nasdaq IPO source files."
   }
 ]
