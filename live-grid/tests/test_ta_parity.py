@@ -24,7 +24,10 @@ pytestmark = pytest.mark.network
 
 SYMBOL = "SPY.US"
 TOLERANCE = 2e-4
-RATE_BASED = {"sar": (0.99, 1e-6), "stochrsi": (0.99, 1e-5), "macd": (0.98, 1e-5)}
+RATE_BASED = {"sar": (0.99, 1e-6), "stochrsi": (0.99, 1e-5), "macd": (0.98, 1e-5),
+              # CCI crosses zero, where four printed decimals are a large RELATIVE error
+              # on a bar or two; the values themselves agree to those four decimals.
+              "cci": (0.99, 1e-5)}
 # EodhdSource sends no from/to, so EODHD computes over its FULL history and its
 # indicators have long since converged, while ours start cold at the window's
 # first bar. Triple-smoothed indicators converge far slower than the default
@@ -52,6 +55,8 @@ CASES = [
     # stochrsi's scaling convention is unverified -- its own EodhdMap note says
     # so. This is where that gets settled.
     ("stochrsi", {"period": 14}, ["stochrsi"]),
+    # Left out until 2026-12-21: the mean deviation was not the standard one.
+    ("cci", {"period": 20}, ["cci"]),
 ]
 
 

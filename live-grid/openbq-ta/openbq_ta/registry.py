@@ -677,10 +677,12 @@ register(Indicator(
     deps=lambda p: [],
     build=_cci_build,
     render={"cci": _line("#d19a66")},
-    # No eodhd map. It was left out when EODHD's CCI disagreed with this one by
-    # a median of 28.5% -- measured against the mean deviation this used to
-    # compute, which was not the standard one. It has not been re-measured since
-    # the fix, so CCI stays local-only until the parity oracle has a CCI case.
+    # CCI was local-only while its mean deviation was the non-standard one: it
+    # sat a median 26% from EODHD's. With the standard deviation it equals
+    # EODHD's on raw OHLC to their four printed decimals (SPY and AAPL, 916
+    # bars each, 2026-12-21); on adjusted OHLC it does not.
+    eodhd=EodhdMap("cci", {"period": "period"}, {"cci": "cci"}, "raw",
+                   "EODHD cci is raw OHLC, standard mean deviation."),
 ))
 
 # --- Williams %R ------------------------------------------------------------
