@@ -36,7 +36,7 @@ const MAX_SOCKET = 65536;
 const MAX_NEWS_REPLY = 2 * 1024 * 1024;
 const MAX_CHART_SOCKET = 8 * 1024 * 1024;
 /**
- * A hard ceiling per grid socket on validated CLIENT frames on /grid/live_grid_ws, for as
+ * A hard ceiling per grid socket on validated subscription frames on /grid/live_grid_ws, for as
  * long as the socket is open. It is NOT configurable. With no daily or per-minute budget
  * (removed 2026-10-17) it and maxSockets are what bound the paid seeds one socket can ask for.
  * 60 is generous for a human changing a watchlist and far below what a script can send.
@@ -1304,6 +1304,7 @@ export function createGateway(config, { requestJson = getJson, openNews = connec
       socket.setTimeout(0);
       let upstream, subscribed = false, pending = null, frames = 0;
       let chartWindow = 0, chartFrames = 0;
+      let paced = false, creditWindow = 0, credits = 0;
       // A ticket admits a socket; it does not time it. A socket stays open while it answers pings.
       const close = () => { client.terminate(); upstream?.terminate(); };
       // No lifetime: a socket stays open while its client answers. A ping every pingMs that
@@ -1369,8 +1370,25 @@ export function createGateway(config, { requestJson = getJson, openNews = connec
         // every symbol change, re-validated each time -- but it is a keyless local fixture, so
         // no vendor meter applies: FRAME_CAP bounds it.
         if (binary || ta || charts || (!grid && !ref && subscribed)) return close();
+        // Only exact display credits can bypass subscription accounting. They
+        // cannot connect, seed, change symbols or replace a pending subscription.
+        if (paced && data.length <= 15) {
+          const text = data.toString();
+          if (text !== '{"quoteHz":60}' && text !== '{"quoteHz":120}') return close();
+          const second = Math.floor(now() / 1000);
+          if (creditWindow !== second) { creditWindow = second; credits = 0; }
+          if (++credits > 150 || upstream?.readyState !== WebSocket.OPEN ||
+              upstream.bufferedAmount > 262144) return close();
+          upstream.send(text);
+          return;
+        }
         const frame = chart ? chartStreamControl(data) : grid ? liveGridSubscription(data) : ref ? refSubscription(data) : newsSubscription(data, config);
         if (!frame) return close();
+        if (route === "/grid/live_grid_ws") {
+          const next = JSON.parse(frame).params.paced === true;
+          if (subscribed && next !== paced) return close();
+          paced = next;
+        }
         // FRAME_CAP is the one per-socket bound left (the daily and per-minute budgets were
         // removed 2026-10-17); a frame past it closes the relay, as a frame outside the
         // contract does -- the door has no way to answer 429 on an open socket.

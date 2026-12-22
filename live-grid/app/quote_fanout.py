@@ -73,3 +73,12 @@ class QuoteFanout:
             text = self._text(symbol, row)  # no await until immutable text is ready
             await ws.send_text(text)
         self._counts["sent_rows"] += 1
+
+    async def send_batch(self, ws, rows):
+        if self._clients < 2:
+            self._counts["encode_attempts"] += 1
+            await ws.send_json(rows)
+        else:
+            text = "[" + ",".join(self._text(row["symbol"], row) for row in rows) + "]"
+            await ws.send_text(text)
+        self._counts["sent_rows"] += len(rows)

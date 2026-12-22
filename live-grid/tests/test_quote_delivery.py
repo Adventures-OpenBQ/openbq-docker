@@ -407,3 +407,48 @@ async def test_buffered_quote_can_publish_while_prior_recorder_flush_is_blocked(
         await asyncio.gather(task, return_exceptions=True)
         m.unregister('a')
         fanout.disconnect()
+
+
+def test_paced_grid_uses_credits_without_reseeding_or_losing_ticks(monkeypatch):
+    import time
+    from tests.test_main import FakeRest, make_client, _receive_json
+    rest = FakeRest()
+    with make_client(monkeypatch, seed_client=rest) as client:
+        assert client.get("/widgets.json").json()["live_grid"]["extra_metadata"]["display_pacing_v1"]
+        m = client.app.state.manager
+        recorded = []
+        m.quotes._on_tick = lambda *tick: recorded.append(tick)
+        with client.websocket_connect("/live_grid_ws") as ws:
+            ws.send_json({"params": {"symbol": "AAPL,TSLA", "paced": True}})
+            deadline = time.monotonic() + 2
+            while ("us" not in m._clients or len(rest.calls) != 2) and time.monotonic() < deadline:
+                time.sleep(.005)
+            buf = m._clients["us"].data_list
+            buf.extend([{"s": "AAPL", "p": 101}, {"s": "TSLA", "p": 102}])
+            assert [r["price"] for r in _receive_json(ws)] == [101, 102]
+            buf.append({"s": "AAPL", "p": 103})
+            time.sleep(.04)
+            buf.append({"s": "AAPL", "p": 104})
+            ws.send_json({"quoteHz": 120})
+            assert [r["price"] for r in _receive_json(ws)] == [104]
+            ws.send_json({"quoteHz": 60})
+            buf.append({"s": "TSLA", "p": 105})
+            assert [r["price"] for r in _receive_json(ws)] == [105]
+            assert len(rest.calls) == 2
+            assert [r[1] for r in recorded] == [101, 102, 103, 104, 105]
+        assert not m._display_clients and m._display_timer is None
+
+
+def test_display_credit_limit_and_invalid_rates():
+    from app.quote_delivery import DisplayCredits
+    c = DisplayCredits()
+    for hz in (True, 60.0, 61, -1, 240, "120", None):
+        assert not c.grant(hz)
+    assert c.count == 1
+    for _ in range(11):
+        assert c.grant(60)
+    assert not c.grant(120)
+    for _ in range(12):
+        c.spend()
+    assert not c.ready.is_set()
+    assert c.grant(120) and c.ready.is_set()
