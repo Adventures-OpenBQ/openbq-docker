@@ -148,14 +148,17 @@ socket, a ticket) plus this route contract.
 no per-minute budget. EODHD's own limits (the plan's daily calls, 50 streamed symbols per key)
 still apply, and a request EODHD refuses surfaces as the upstream's error.
 
-**Frame cap.** `FRAME_CAP = 60` client frames per `live_grid_ws` socket, hard-coded. `ta_chart_ws`
+**Frame cap.** `FRAME_CAP = 60` subscription frames per `live_grid_ws` socket, hard-coded. `ta_chart_ws`
 pushes are not capped: a tick chart streams while it is open. Both directions are bounded at
 64 KiB a frame and 256 KiB of back-pressure; while live-grid's handshake is in flight only the
 newest pending params frame is held.
 
 **Frames.** `/grid/live_grid_ws` takes `{"params":{"symbol":"A,B"}}` on open and on every
-parameter change; `liveGridSubscription` validates every frame and forwards one rebuilt from the
-single value that passed. `/grid/ta_chart_ws` reads no frame at all: the door dials upstream at
+parameter change. A paced subscription adds the literal `"paced":true` inside
+`params`. The mode cannot change on an open socket. The gateway validates and
+rebuilds every subscription. Only after connecting a paced subscription does it
+allow the exact display credits `{"quoteHz":60}` and `{"quoteHz":120}`. Credits are
+limited to 150 per second per socket and never authorize subscriptions or seed requests. `/grid/ta_chart_ws` reads no frame at all: the door dials upstream at
 upgrade with the query `socketTarget` re-serialised, and any client frame closes the relay.
 
 **Not here.** `/grid/ta_registry`, `/grid/live_grid_studies` and the study sockets (later

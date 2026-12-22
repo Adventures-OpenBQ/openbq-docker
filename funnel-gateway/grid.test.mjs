@@ -1217,3 +1217,22 @@ test("chart stream: a ticketed socket outlives its ticket", async t => {
   await new Promise(resolve=>setTimeout(resolve,600));
   assert.equal(ws.readyState,WebSocket.OPEN);
 });
+
+test("display credits never spend subscription slots or carry a symbol", async t => {
+  const f = await gridFixture(t);
+  const { ws } = await gridConnect(f);
+  ws.send(JSON.stringify({ params: { paced: true, symbol: "AAPL" } }));
+  const up = await f.nextConnection();
+  const first = await within(up, "message");
+  assert.deepEqual(JSON.parse(first[0]), { params: { symbol: "AAPL", paced: true } });
+  for (let i = 0; i < 65; i++) {
+    const next = within(up, "message");
+    const credit = JSON.stringify({ quoteHz: i % 2 ? 60 : 120 });
+    ws.send(credit);
+    assert.equal((await next)[0].toString(), credit);
+  }
+  const closed = within(ws, "close");
+  ws.send(JSON.stringify({ quoteHz: 60, params: { symbol: "TSLA" } }));
+  await closed;
+  await gridSlotReleased(f);
+});

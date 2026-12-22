@@ -102,6 +102,8 @@ class FeedManager:
         self._conns: dict[str, dict[str, set[str]]] = {}  # conn_id -> feed -> symbols
         self._dirty: dict[str, set[str]] = {}  # conn_id -> symbols with fresh ticks
         self._quote_ready: dict[str, asyncio.Event] = {}  # only actual quote publishers
+        self._display_clients = set()
+        self._display_timer = None
         self._delivery = dict(wait_calls=0, dirty_notifications=0)
         self._subscribers: dict[str, dict[str, set[str]]] = {feed: {} for feed in FEEDS}
         self._clients: dict[str, object] = {}  # feed -> SDK WebSocketClient
@@ -153,7 +155,29 @@ class FeedManager:
                 if not subscribers:
                     del self._subscribers[feed][symbol]
 
+    def enable_display(self, conn_id: str) -> None:
+        # A single timer drains the SDK buffers between maintenance passes.
+        # Leave recorder flushing, liveness and feed rebuilds on their old clock.
+        self._display_clients.add(conn_id)
+        if self._display_timer is None:
+            self._schedule_display()
+
+    def _schedule_display(self):
+        loop = asyncio.get_running_loop()
+        self._display_timer = loop.call_later(1 / 240, self._display_drain)
+
+    def _display_drain(self):
+        self._schedule_display()
+        self.drain_pending()
+
+    def disable_display(self, conn_id: str) -> None:
+        self._display_clients.discard(conn_id)
+        if not self._display_clients and self._display_timer is not None:
+            self._display_timer.cancel()
+            self._display_timer = None
+
     def unregister(self, conn_id: str) -> None:
+        self.disable_display(conn_id)
         self._remove_subscriber(conn_id)
         self._conns.pop(conn_id, None)
         self._dirty.pop(conn_id, None)

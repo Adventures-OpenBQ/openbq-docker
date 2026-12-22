@@ -42,7 +42,7 @@ from app import openbb_client
 from app.openbb_client import feed_vendor, fetch_series
 from app.quotes import QuoteTable
 from app.quote_fanout import QuoteFanout
-from app.quote_delivery import publish_quotes
+from app.quote_delivery import DisplayCredits, publish_display, publish_quotes
 from app.sector_map import (
     SECTOR_ETFS,
     WeightsUnavailable,
@@ -598,6 +598,7 @@ def create_app(*, api_key: str | None = None, seed_client=None, client_factory=N
             chart = spec.get("live_chart", {})
             chart.setdefault("extra_metadata", {})["chart_stream_v1"] = True
             chart["wsEndpoint"] = "chart_stream_ws"
+        spec.get("live_grid", {}).setdefault("extra_metadata", {})["display_pacing_v1"] = True
         if app.state.study_proxy.configured:
             spec.get("live_grid", {}).setdefault("extra_metadata", {})["study_columns_v1"] = True
         if "subscriptions" in spec:
@@ -1238,14 +1239,28 @@ def create_app(*, api_key: str | None = None, seed_client=None, client_factory=N
         await ws.accept()
         conn_id = uuid.uuid4().hex
         stop = asyncio.Event()
+        subscribed = asyncio.Event()
+        credits = None
 
         async def consume() -> None:
             """Workspace sends {"params": {"symbol": "A,B"}} on connect and on
             every param change."""
+            nonlocal credits
             try:
                 while True:
                     msg = await ws.receive_json()
+                    if isinstance(msg, dict) and "quoteHz" in msg:
+                        if (credits is None or len(msg) != 1
+                                or not credits.grant(msg["quoteHz"])):
+                            await ws.close(code=1008, reason="invalid display credit")
+                            return
+                        manager.enable_display(conn_id)
+                        continue
                     params = msg.get("params") if isinstance(msg, dict) else None
+                    paced = isinstance(params, dict) and params.get("paced") is True
+                    if subscribed.is_set() and paced != (credits is not None):
+                        await ws.close(code=1008, reason="display mode changed")
+                        return
                     raw = params.get("symbol", "") if isinstance(params, dict) else ""
                     symbols = _parse_symbols(str(raw))
                     try:
@@ -1255,6 +1270,10 @@ def create_app(*, api_key: str | None = None, seed_client=None, client_factory=N
                         stop.set()
                         return
                     manager.register(conn_id, symbols)
+                    if paced and credits is None:
+                        credits = DisplayCredits()
+                        manager.enable_display(conn_id)
+                    subscribed.set()
                     # Seed baselines for symbols the GET never saw (a param
                     # change adds symbols without a fresh GET) — off-loop, the
                     # SDK REST client is blocking.
@@ -1275,6 +1294,10 @@ def create_app(*, api_key: str | None = None, seed_client=None, client_factory=N
         async def produce() -> None:
             """Dirty-data wake-up, with bounded coalescing and per-socket backpressure."""
             try:
+                await subscribed.wait()
+                if credits is not None:
+                    await publish_display(ws, conn_id, manager, quotes, quote_fanout, credits)
+                    return
                 await publish_quotes(ws, conn_id, manager, quotes, quote_fanout, stop,
                                      interval=FLUSH_INTERVAL)
             except (WebSocketDisconnect, RuntimeError):

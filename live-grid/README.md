@@ -37,7 +37,15 @@ a chart that joins cached history to bars built from the live feed.
   (previous close is cached as the change baseline).
 - `WS /live_grid_ws` — Workspace sends `{"params":{"symbol":"A,B"}}` on
   connect and on every param change; the backend streams one row dict per
-  update, coalesced to ~4 flushes/second per connection.
+  update, coalesced to ~4 flushes/second per connection for legacy clients.
+  Clients that discover `live_grid.extra_metadata.display_pacing_v1` may send
+  `{"params":{"symbol":"AAPL,MSFT","paced":true}}` on open and symbol changes.
+  Keep the mode fixed for the socket lifetime. The first subscription grants
+  one array of changed quote rows. Each subsequent `{"quoteHz":60}` or
+  `{"quoteHz":120}` grants one more array at the requested rate ceiling.
+  Up to 12 unused credits may be outstanding. Empty batches are never sent.
+  A blocked display coalesces dirty symbols while tick recording continues.
+  Only the live quote table opts in. Day charts keep their existing protocol.
 - `GET /snapshot?symbol=AAPL` — one symbol's delayed REST snapshot (EODHD,
   15-20 minutes behind), for callers that want a quote without the live feed.
 - `GET /health` — per-feed connection state and `feeds_bad_messages` (feed
@@ -492,3 +500,17 @@ closure with PyKX 4.1.0, Arrow 25.0.1, Delta Lake 1.6.6 and Polars 2.1.0.
 The effective Requests trust-bundle check also runs during both image builds.
 Host source tests do not replace the original recipe/image qualification on either
 Linux architecture or licensed q integration.
+
+## Display pacing rollout
+
+Upgrade the funnel gateway first, then live-grid and the bdobb client.
+An older gateway will reject the new optional subscription flag. An older
+client or a backend without the advertised capability uses the old protocol.
+Refresh widget discovery after upgrading. Revert the client first to roll back.
+
+The display starts at 60 Hz. A client observing sustained fast animation frames
+can request 120 Hz and fall back when frame times rise. These rates cap delivery.
+Quotes still depend on vendor activity, network conditions and rendering cost.
+The subscription symbol limit and ticket checks still apply. Each batch covers
+changed symbols in the admitted watchlist. The protocol does not expose an
+unlimited market universe or perform server-side sorting.

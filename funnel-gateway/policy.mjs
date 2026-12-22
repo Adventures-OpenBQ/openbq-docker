@@ -400,7 +400,7 @@ export function newsSubscription(data, config) {
  * re-validated rather than close the socket -- which is why this rule exists
  * as its own function: every frame goes through it, not just the first.
  *
- * The frame that reaches live-grid is rebuilt from the one value that passed,
+ * The frame is rebuilt from the symbol and optional literal paced:true flag,
  * so no extra property, no second key and no display name of the caller's is
  * ever forwarded. Returns the frame to forward, or null to close the socket.
  */
@@ -409,10 +409,12 @@ export function liveGridSubscription(data) {
   try { frame = JSON.parse(data.toString()); } catch { return null; }
   if (!frame || typeof frame !== "object" || Object.keys(frame).join() !== "params") return null;
   const params = frame.params;
-  if (!params || typeof params !== "object" || Object.keys(params).join() !== "symbol") return null;
+  if (!params || typeof params !== "object") return null;
+  const paced = params.paced === true;
+  if (Object.keys(params).sort().join() !== (paced ? "paced,symbol" : "symbol")) return null;
   const raw = params.symbol;
   if (typeof raw !== "string" || !SYMBOL_LIST_RE.test(raw)) return null;
-  return JSON.stringify({ params: { symbol: raw } });
+  return JSON.stringify({ params: paced ? { symbol: raw, paced: true } : { symbol: raw } });
 }
 
 /**
