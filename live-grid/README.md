@@ -345,14 +345,16 @@ by anything mocked here. See that script and `v10/kdb/source/README.md`.
 ## Technical Chart (`ta_chart`)
 
 Indicators over the same cached OHLCV the other charts use, in stacked Plotly
-panes. 22 tier-1 indicators; 12 of them can also be drawn from EODHD's own
-pre-calculated values by setting `source=eodhd`, and every one of those 12 is
+panes. 22 tier-1 indicators; 13 of them can also be drawn from EODHD's own
+pre-calculated values by setting `source=eodhd`, and every one of those 13 is
 checked against EODHD's numbers by a network-gated parity test.
 
-CCI is deliberately local-only. EODHD's CCI disagrees with the standard
-definition by a median of 28.5%, so offering both sources for it would mean the
-line jumped when you toggled `source`. It computes locally and says so in the
-legend.
+CCI joined them on 2026-12-21. Until then its mean deviation was not the
+standard one -- each bar's distance from its own average, averaged, rather than
+the window's distances from the current average -- which put it a median 26%
+from EODHD's and up to 80 points from TA-Lib. **CCI lines drawn before that date
+will not match lines drawn after it.** The corrected CCI equals EODHD's to their
+four printed decimals and TA-Lib's to rounding noise.
 
 Layouts are **macros** — YAML files in `macros/`, one pane per entry:
 

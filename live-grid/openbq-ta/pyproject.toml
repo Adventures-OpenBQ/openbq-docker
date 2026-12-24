@@ -11,10 +11,10 @@ version = "0.2.0"
 description = "The OpenBQ study engine: registry, two-pass compute, built-in studies and the @study decorator"
 requires-python = ">=3.12"
 license = { text = "Apache-2.0" }
-dependencies = ["polars>=1.20"]
+dependencies = ["polars>=2.0,<3"]
 
 [project.optional-dependencies]
-dev = ["pytest", "ruff==0.15.22"]
+dev = ["pytest", "ruff==0.15.22", "TA-Lib>=0.6"]
 
 [tool.setuptools]
 packages = ["openbq_ta"]

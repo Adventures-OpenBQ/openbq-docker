@@ -656,9 +656,13 @@ def _cci_build(p: dict, b: dict[str, Base]) -> list[pl.Expr]:
     n = p["period"]
     tp = (pl.col("high") + pl.col("low") + pl.col("close")) / 3
     sma_tp = tp.rolling_mean(n)
-    # Mean absolute deviation about the rolling mean. Polars has no rolling MAD,
-    # so this is the explicit form rather than a clever one.
-    mad = (tp - sma_tp).abs().rolling_mean(n)
+    # Mean absolute deviation of the window's typical prices about THIS bar's
+    # mean. Averaging each bar's distance from its own mean instead -- one
+    # rolling_mean of another -- is a different, smoother number: it read up to
+    # 80 points away from TA-Lib on the 300-bar fixture. Polars has no rolling
+    # MAD, so this is the explicit form.
+    mad = pl.sum_horizontal([(tp.shift(k) - sma_tp).abs() for k in range(n)]) / n
+    mad = pl.when(sma_tp.is_null()).then(None).otherwise(mad)
     # MAD is zero on a flat window, giving 0/0.
     return [((tp - sma_tp) / (0.015 * mad)).fill_nan(None).alias("cci")]
 
@@ -668,17 +672,17 @@ register(Indicator(
     price_basis="raw", guides=[-100.0, 100.0],
     convention=(
         "(typical price - SMA) / (0.015 * mean absolute deviation), raw OHLC. "
-        "MAD is taken about the rolling mean, not the rolling median."
+        "MAD is the window's mean distance from the current SMA (TA-Lib's CCI)."
     ),
     deps=lambda p: [],
     build=_cci_build,
     render={"cci": _line("#d19a66")},
-    # No eodhd map, deliberately. EODHD's CCI disagrees with the standard
-    # definition by a median of 28.5% across 754 bars, and the ratio is not
-    # constant (0.21-1.24), so it is not the 0.015 divisor. No period offset
-    # (19-22, 40) and no MAD/stddev denominator variant reconciles it. Spec D6
-    # requires that toggling `source` not move the line; here it would move it
-    # by a quarter. So CCI is local-only and says so in the legend.
+    # CCI was local-only while its mean deviation was the non-standard one: it
+    # sat a median 26% from EODHD's. With the standard deviation it equals
+    # EODHD's on raw OHLC to their four printed decimals (SPY and AAPL, 916
+    # bars each, 2026-12-21); on adjusted OHLC it does not.
+    eodhd=EodhdMap("cci", {"period": "period"}, {"cci": "cci"}, "raw",
+                   "EODHD cci is raw OHLC, standard mean deviation."),
 ))
 
 # --- Williams %R ------------------------------------------------------------
